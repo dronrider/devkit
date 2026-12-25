@@ -11,7 +11,7 @@
       "В tools/agentctl/attest.go:324 дочерние контексты используют общий срок.",
       "В internal/reviewaudit/observation_failure.go:109 локальный исход хранится отдельно от проверенного доказательства.",
       "В tools/dashboard/task_audit_wait.go:18 кэш карточки привязан к отчёту, постановке и состоянию настройки.",
-      "Тест internal/reviewaudit/naming_runtime_publication_test.go:312 подтверждает отказ выпуска при открытом обязательстве и принятой квитанции.",
+      "Тест internal/reviewaudit/naming_runtime_publication_test.go:317 подтверждает отказ выпуска при открытом обязательстве и принятой квитанции.",
       "Поиск в internal/reviewaudit/observation_failure.go:181 возвращает значение и признак актуальности. Обработчик передаёт в JSON необязательный указатель.",
       "В docs/tasks/DK-1839-repro.sh:5 указан новый путь к историческому драйверу Go в testdata пакета. Перенос сохраняет его содержимое.",
       "Исправленная тестовая запись в tools/taskctl/sql_returning_test.go:206 описывает реально возвращаемое значение. Независимо подтверждены положительный проход и 12 отрицательных SQL-контролей.",
@@ -19,8 +19,8 @@
     ]
   },
   "base_sha": "ce0d631d7c49c88c41535e15657b25ce09dd58f7",
-  "code_hash": "af3b692ca13a8428f5350784a2560548c68204ff5a54d132816363a354549238",
-  "head_sha": "331b1ed848015e40d2407660249ab2b227ad3580",
+  "code_hash": "73789e0cc0364ec88ba406bc103ed0d1abd2376737fd57f85913276b555adab5",
+  "head_sha": "07d8483d1099d11c8c5a1226a24cbcb665cdecfc",
   "id": "DK-1839",
   "rules": [
     {
@@ -1158,7 +1158,7 @@
                 "text": "Прежнее назначение результата readRevision с квитанцией V2 в общей партии."
               },
               {
-                "location": "internal/reviewaudit/naming_runtime_publication_test.go:285",
+                "location": "internal/reviewaudit/naming_runtime_publication_test.go:290",
                 "case": "Публикация V3",
                 "text": "Отдельное назначение os.Link с двумя наблюдениями по одному конечному пути."
               },
@@ -1191,7 +1191,7 @@
                 "text": "Запись результата сохраняется вместе с квитанцией записи. Оба формата подписываются в прежнем виде."
               },
               {
-                "location": "internal/reviewaudit/naming_runtime_publication_test.go:291",
+                "location": "internal/reviewaudit/naming_runtime_publication_test.go:296",
                 "case": "Публикация V3",
                 "forms": [
                   "saved"
@@ -1428,7 +1428,7 @@
         },
         {
           "object": "Проверка исходника",
-          "location": "internal/reviewaudit/naming_runtime_publication.go:145",
+          "location": "internal/reviewaudit/naming_runtime_publication.go:147",
           "observation": "Проверяющий сопоставляет рабочий файл с Git-объектом проверяемой ревизии и проверяет точные аргументы.",
           "result": "checked"
         },
@@ -3760,10 +3760,10 @@
             "returned": "append([][]RuntimeTarget{legacy}, publications...)",
             "return_at": "internal/reviewaudit/attest.go:62",
             "consumer": "Тест проверяет, что смешанный вход даёт две партии.",
-            "consumer_at": "internal/reviewaudit/naming_runtime_publication_test.go:260",
+            "consumer_at": "internal/reviewaudit/naming_runtime_publication_test.go:265",
             "flow": {
-              "caller": "internal/reviewaudit/naming_runtime_publication_test.go:235",
-              "call_at": "internal/reviewaudit/naming_runtime_publication_test.go:259",
+              "caller": "internal/reviewaudit/naming_runtime_publication_test.go:240",
+              "call_at": "internal/reviewaudit/naming_runtime_publication_test.go:264",
               "value": "batches",
               "use_expression": "len(batches)"
             }
@@ -4323,24 +4323,24 @@
           "observation": "Сигнатура func TestRuntimePublicationUsesObservedFileAndOccupiedControl(t *testing.T) не возвращает значения. Исход сценария сообщает тестовый раннер."
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication_test.go:235#TestRuntimePublicationUsesPendingCallAndOwnBatch",
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:240#TestRuntimePublicationUsesPendingCallAndOwnBatch",
           "check": "result",
           "result": "not_applicable",
-          "location": "internal/reviewaudit/naming_runtime_publication_test.go:235",
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:240",
           "observation": "Сигнатура func TestRuntimePublicationUsesPendingCallAndOwnBatch(t *testing.T) не возвращает значения. Исход сценария сообщает тестовый раннер."
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication_test.go:277#TestAgentctlAttestRecordsPublication",
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:282#TestAgentctlAttestRecordsPublication",
           "check": "result",
           "result": "not_applicable",
-          "location": "internal/reviewaudit/naming_runtime_publication_test.go:277",
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:282",
           "observation": "Сигнатура func TestAgentctlAttestRecordsPublication(t *testing.T) не возвращает значения. Исход сценария сообщает тестовый раннер."
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication_test.go:315#TestAgentctlAttestRecordsPublicationFailures",
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:320#TestAgentctlAttestRecordsPublicationFailures",
           "check": "result",
           "result": "not_applicable",
-          "location": "internal/reviewaudit/naming_runtime_publication_test.go:315",
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:320",
           "observation": "Сигнатура func TestAgentctlAttestRecordsPublicationFailures(t *testing.T) не возвращает значения. Исход сценария сообщает тестовый раннер."
         },
         {
@@ -4617,24 +4617,24 @@
           "observation": "Единственный результат имеет тип error и сообщает исход операции; отдельного прикладного значения нет. Исходная сигнатура: func (run nameRuntimePublicationRecord) checkEvidence(e Evidence, task, declaration string) error"
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication.go:125#nameRuntimePublicationRecord.checkSource",
+          "object": "internal/reviewaudit/naming_runtime_publication.go:127#nameRuntimePublicationRecord.checkSource",
           "check": "result",
           "result": "not_applicable",
-          "location": "internal/reviewaudit/naming_runtime_publication.go:125",
+          "location": "internal/reviewaudit/naming_runtime_publication.go:127",
           "observation": "Единственный результат имеет тип error и сообщает исход операции; отдельного прикладного значения нет. Исходная сигнатура: func (run nameRuntimePublicationRecord) checkSource(e Evidence, source *evidenceSource) error"
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication_test.go:340#checkPublicationGate",
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:345#checkPublicationGate",
           "check": "result",
           "result": "not_applicable",
-          "location": "internal/reviewaudit/naming_runtime_publication_test.go:340",
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:345",
           "observation": "В сигнатуре отсутствует список возвращаемых значений. Исходная сигнатура: func checkPublicationGate(t *testing.T, bin, root, base, want string)"
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication_test.go:391#setPublicationPayload",
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:396#setPublicationPayload",
           "check": "result",
           "result": "not_applicable",
-          "location": "internal/reviewaudit/naming_runtime_publication_test.go:391",
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:396",
           "observation": "В сигнатуре отсутствует список возвращаемых значений. Исходная сигнатура: func setPublicationPayload(t *testing.T, entry Evidence, run nameRuntimePublicationRecord)"
         },
         {
@@ -12325,47 +12325,9 @@
           ]
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication.go:107#namePublicationRun.hasReadAtDestination",
+          "object": "internal/reviewaudit/naming_runtime_publication.go:115#validPublicationDigest",
           "check": "meaning",
-          "location": "internal/reviewaudit/naming_runtime_publication.go:107",
-          "observation": "Имя обещает признак чтения результата по конечному пути. Метод проверяет отметку попытки, валидность путей и хешей, различие временного и конечного путей и чтение по конечному пути.",
-          "result": "checked",
-          "symbol": "hasReadAtDestination",
-          "word_checks": [
-            {
-              "word": "has",
-              "meaning": "признак наличия",
-              "fact": "Выражение возвращает bool; requires run.Attempted.",
-              "location": "internal/reviewaudit/naming_runtime_publication.go:108",
-              "result": "checked"
-            },
-            {
-              "word": "Read",
-              "meaning": "чтение",
-              "fact": "Проверяется формат хеша результата чтения.",
-              "location": "internal/reviewaudit/naming_runtime_publication.go:110",
-              "result": "checked"
-            },
-            {
-              "word": "At",
-              "meaning": "место",
-              "fact": "run.ReadPath сопоставляется с run.DestinationPath.",
-              "location": "internal/reviewaudit/naming_runtime_publication.go:109",
-              "result": "checked"
-            },
-            {
-              "word": "Destination",
-              "meaning": "конечный путь",
-              "fact": "Тот же DestinationPath сравнивается с TemporaryPath и ReadPath.",
-              "location": "internal/reviewaudit/naming_runtime_publication.go:109",
-              "result": "checked"
-            }
-          ]
-        },
-        {
-          "object": "internal/reviewaudit/naming_runtime_publication.go:113#validPublicationDigest",
-          "check": "meaning",
-          "location": "internal/reviewaudit/naming_runtime_publication.go:113",
+          "location": "internal/reviewaudit/naming_runtime_publication.go:115",
           "observation": "Имя обещает булеву проверку хеша публикации. Функция допускает только строчный шестнадцатеричный SHA-256 нужной длины.",
           "result": "checked",
           "symbol": "validPublicationDigest",
@@ -12374,7 +12336,7 @@
               "word": "valid",
               "meaning": "валидность",
               "fact": "Успех декодирования hex превращается в true.",
-              "location": "internal/reviewaudit/naming_runtime_publication.go:118",
+              "location": "internal/reviewaudit/naming_runtime_publication.go:120",
               "result": "checked"
             },
             {
@@ -12388,46 +12350,15 @@
               "word": "Digest",
               "meaning": "хеш",
               "fact": "Длина сверяется с удвоенным размером sha256 и требуется нижний регистр.",
-              "location": "internal/reviewaudit/naming_runtime_publication.go:114",
+              "location": "internal/reviewaudit/naming_runtime_publication.go:116",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication.go:121#validPublicationPath",
+          "object": "internal/reviewaudit/naming_runtime_publication.go:127#nameRuntimePublicationRecord.checkSource",
           "check": "meaning",
-          "location": "internal/reviewaudit/naming_runtime_publication.go:121",
-          "observation": "Имя обещает булеву проверку допустимого пути публикации. Функция проверяет относительный путь по правилам fs.ValidPath и исключает неподдерживаемые символы.",
-          "result": "checked",
-          "symbol": "validPublicationPath",
-          "word_checks": [
-            {
-              "word": "valid",
-              "meaning": "валидность",
-              "fact": "Результат сочетает fs.ValidPath, исключение точки и проверку символов.",
-              "location": "internal/reviewaudit/naming_runtime_publication.go:122",
-              "result": "checked"
-            },
-            {
-              "word": "Publication",
-              "meaning": "публикация",
-              "fact": "Функцию применяют к временному и конечному путям опубликованного объекта.",
-              "location": "internal/reviewaudit/naming_runtime_publication.go:108",
-              "result": "checked"
-            },
-            {
-              "word": "Path",
-              "meaning": "путь",
-              "fact": "Проверяется только строка name, без обратной косой, двоеточия и NUL.",
-              "location": "internal/reviewaudit/naming_runtime_publication.go:122",
-              "result": "checked"
-            }
-          ]
-        },
-        {
-          "object": "internal/reviewaudit/naming_runtime_publication.go:125#nameRuntimePublicationRecord.checkSource",
-          "check": "meaning",
-          "location": "internal/reviewaudit/naming_runtime_publication.go:125",
+          "location": "internal/reviewaudit/naming_runtime_publication.go:127",
           "observation": "Имя обещает проверить исходник для наблюдения. Метод ищет точный os.Link и его аргументы в файле объявления неизменяемого коммита.",
           "result": "checked",
           "symbol": "checkSource",
@@ -12436,14 +12367,14 @@
               "word": "check",
               "meaning": "проверить",
               "fact": "Сравниваются точная строка, выражение вызова и оба аргумента os.Link.",
-              "location": "internal/reviewaudit/naming_runtime_publication.go:173",
+              "location": "internal/reviewaudit/naming_runtime_publication.go:175",
               "result": "checked"
             },
             {
               "word": "Source",
               "meaning": "исходный код",
               "fact": "nameRuntimeBlob получает файл из run.Commit, а :145 сверяет его с рабочим деревом.",
-              "location": "internal/reviewaudit/naming_runtime_publication.go:137",
+              "location": "internal/reviewaudit/naming_runtime_publication.go:139",
               "result": "checked"
             }
           ]
@@ -12470,23 +12401,16 @@
           "result": "not_applicable"
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication.go:107#namePublicationRun.hasReadAtDestination",
+          "object": "internal/reviewaudit/naming_runtime_publication.go:115#validPublicationDigest",
           "check": "writes",
-          "location": "internal/reviewaudit/naming_runtime_publication.go:108",
-          "observation": "Метод читает поля полученной по значению структуры, проверяет строки и возвращает bool.",
-          "result": "not_applicable"
-        },
-        {
-          "object": "internal/reviewaudit/naming_runtime_publication.go:113#validPublicationDigest",
-          "check": "writes",
-          "location": "internal/reviewaudit/naming_runtime_publication.go:117",
+          "location": "internal/reviewaudit/naming_runtime_publication.go:119",
           "observation": "Декодирование проверяет неизменяемую строку и держит результат локально; вызывающему передаётся признак успеха.",
           "result": "not_applicable"
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication.go:121#validPublicationPath",
+          "object": "internal/reviewaudit/naming_runtime_publication.go:123#validPublicationPath",
           "check": "writes",
-          "location": "internal/reviewaudit/naming_runtime_publication.go:122",
+          "location": "internal/reviewaudit/naming_runtime_publication.go:124",
           "observation": "Вычисляется булево выражение над строкой; вызовы fs.ValidPath и strings.ContainsAny её не изменяют.",
           "result": "not_applicable"
         },
@@ -15258,85 +15182,9 @@
           }
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication.go:107#namePublicationRun.hasReadAtDestination",
+          "object": "internal/reviewaudit/naming_runtime_publication.go:115#validPublicationDigest",
           "check": "result",
-          "location": "internal/reviewaudit/naming_runtime_publication.go:108",
-          "observation": "run.Attempted \u0026\u0026 validPublicationPath(run.TemporaryPath) \u0026\u0026 validPublicationPath(run.DestinationPath) \u0026\u0026 run.TemporaryPath != run.DestinationPath \u0026\u0026 run.ReadPath == run.DestinationPath \u0026\u0026 validPublicationDigest(run.InputSHA256) \u0026\u0026 validPublicationDigest(run.ReadSHA256)",
-          "result": "checked",
-          "object_comparison": {
-            "expected": [
-              "has",
-              "Read",
-              "At",
-              "Destination"
-            ],
-            "actual": "run.Attempted \u0026\u0026 validPublicationPath(run.TemporaryPath) \u0026\u0026 validPublicationPath(run.DestinationPath) \u0026\u0026 run.TemporaryPath != run.DestinationPath \u0026\u0026 run.ReadPath == run.DestinationPath \u0026\u0026 validPublicationDigest(run.InputSHA256) \u0026\u0026 validPublicationDigest(run.ReadSHA256)",
-            "actual_at": "internal/reviewaudit/naming_runtime_publication.go:108",
-            "proof": {
-              "expression": "run.Attempted \u0026\u0026 validPublicationPath(run.TemporaryPath) \u0026\u0026 validPublicationPath(run.DestinationPath) \u0026\u0026 run.TemporaryPath != run.DestinationPath \u0026\u0026 run.ReadPath == run.DestinationPath \u0026\u0026 validPublicationDigest(run.InputSHA256) \u0026\u0026 validPublicationDigest(run.ReadSHA256)",
-              "type": "bool",
-              "words": [
-                {
-                  "word": "has",
-                  "role": "condition",
-                  "fact": {
-                    "location": "internal/reviewaudit/naming_runtime_publication.go:108",
-                    "quote": "return run.Attempted",
-                    "value": "run.Attempted",
-                    "text": "Проверяется, что запуск был."
-                  }
-                },
-                {
-                  "word": "Read",
-                  "role": "object",
-                  "fact": {
-                    "location": "internal/reviewaudit/naming_runtime_publication.go:110",
-                    "quote": "validPublicationDigest(run.ReadSHA256)",
-                    "value": "run.ReadSHA256",
-                    "text": "Для прочитанных байтов требуется полноценный SHA-256."
-                  }
-                },
-                {
-                  "word": "At",
-                  "role": "condition",
-                  "fact": {
-                    "location": "internal/reviewaudit/naming_runtime_publication.go:109",
-                    "quote": "run.ReadPath == run.DestinationPath",
-                    "value": "run.ReadPath",
-                    "text": "Проверяется, откуда прочитали."
-                  }
-                },
-                {
-                  "word": "Destination",
-                  "role": "object",
-                  "fact": {
-                    "location": "internal/reviewaudit/naming_runtime_publication.go:109",
-                    "quote": "run.ReadPath == run.DestinationPath",
-                    "value": "run.DestinationPath",
-                    "text": "Путь чтения обязан совпасть с конечным."
-                  }
-                }
-              ]
-            }
-          },
-          "result_evidence": {
-            "word": "Read",
-            "returned": "run.Attempted \u0026\u0026 validPublicationPath(run.TemporaryPath) \u0026\u0026 validPublicationPath(run.DestinationPath) \u0026\u0026 run.TemporaryPath != run.DestinationPath \u0026\u0026 run.ReadPath == run.DestinationPath \u0026\u0026 validPublicationDigest(run.InputSHA256) \u0026\u0026 validPublicationDigest(run.ReadSHA256)",
-            "return_at": "internal/reviewaudit/naming_runtime_publication.go:108",
-            "consumer": "checkEvidence",
-            "consumer_at": "internal/reviewaudit/naming_runtime_publication.go:94",
-            "flow": {
-              "caller": "internal/reviewaudit/naming_runtime_publication.go:77",
-              "call_at": "internal/reviewaudit/naming_runtime_publication.go:94",
-              "value": "",
-              "use_expression": "!main.hasReadAtDestination() || main.Outcome != \"published\" || !main.TemporaryGoneAtRead || main.PriorSHA256 != \"\" || main.ReadSHA256 != main.InputSHA256"
-            }
-          }
-        },
-        {
-          "object": "internal/reviewaudit/naming_runtime_publication.go:113#validPublicationDigest",
-          "check": "result",
-          "location": "internal/reviewaudit/naming_runtime_publication.go:118",
+          "location": "internal/reviewaudit/naming_runtime_publication.go:120",
           "observation": "err == nil",
           "result": "checked",
           "object_comparison": {
@@ -15346,7 +15194,7 @@
               "Digest"
             ],
             "actual": "err == nil",
-            "actual_at": "internal/reviewaudit/naming_runtime_publication.go:118",
+            "actual_at": "internal/reviewaudit/naming_runtime_publication.go:120",
             "proof": {
               "expression": "err == nil",
               "type": "bool",
@@ -15355,7 +15203,7 @@
                   "word": "valid",
                   "role": "condition",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_runtime_publication.go:118",
+                    "location": "internal/reviewaudit/naming_runtime_publication.go:120",
                     "quote": "return err == nil",
                     "value": "err == nil",
                     "text": "Булев результат проверки декодирования."
@@ -15365,7 +15213,7 @@
                   "word": "Publication",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_runtime_publication.go:117",
+                    "location": "internal/reviewaudit/naming_runtime_publication.go:119",
                     "quote": "hex.DecodeString(digest)",
                     "value": "digest",
                     "text": "Проверяется хеш одной из публикационных проб, см. :100 и :110."
@@ -15375,7 +15223,7 @@
                   "word": "Digest",
                   "role": "object",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_runtime_publication.go:117",
+                    "location": "internal/reviewaudit/naming_runtime_publication.go:119",
                     "quote": "hex.DecodeString(digest)",
                     "value": "digest",
                     "text": "Вычисление допускает только шестнадцатеричную запись хеша после проверки длины и регистра на :114."
@@ -15387,7 +15235,7 @@
           "result_evidence": {
             "word": "Digest",
             "returned": "err == nil",
-            "return_at": "internal/reviewaudit/naming_runtime_publication.go:118",
+            "return_at": "internal/reviewaudit/naming_runtime_publication.go:120",
             "consumer": "checkEvidence",
             "consumer_at": "internal/reviewaudit/naming_runtime_publication.go:98",
             "flow": {
@@ -15966,14 +15814,14 @@
               "word": "Test",
               "meaning": "тест",
               "fact": "Варианты неверной квитанции вынесены в подтесты.",
-              "location": "internal/reviewaudit/naming_runtime_publication_test.go:185",
+              "location": "internal/reviewaudit/naming_runtime_publication_test.go:190",
               "result": "checked"
             },
             {
               "word": "Runtime",
               "meaning": "независимый прогон",
               "fact": "Передаёт квитанцию AttestRuntime.",
-              "location": "internal/reviewaudit/naming_runtime_publication_test.go:189",
+              "location": "internal/reviewaudit/naming_runtime_publication_test.go:194",
               "result": "checked"
             },
             {
@@ -15987,7 +15835,7 @@
               "word": "Uses",
               "meaning": "использует",
               "fact": "Подтверждение передаётся тому же пути аудита.",
-              "location": "internal/reviewaudit/naming_runtime_publication_test.go:219",
+              "location": "internal/reviewaudit/naming_runtime_publication_test.go:224",
               "result": "checked"
             },
             {
@@ -16001,36 +15849,36 @@
               "word": "File",
               "meaning": "файл",
               "fact": "Подмена хеша прочитанных байтов отклоняется.",
-              "location": "internal/reviewaudit/naming_runtime_publication_test.go:179",
+              "location": "internal/reviewaudit/naming_runtime_publication_test.go:184",
               "result": "checked"
             },
             {
               "word": "And",
               "meaning": "оба условия",
               "fact": "Отдельный случай проверяет, что контроль действительно пытался выполнить публикацию.",
-              "location": "internal/reviewaudit/naming_runtime_publication_test.go:181",
+              "location": "internal/reviewaudit/naming_runtime_publication_test.go:186",
               "result": "checked"
             },
             {
               "word": "Occupied",
               "meaning": "занятый путь",
               "fact": "Сценарий подменяет сохранённые прежние байты входными.",
-              "location": "internal/reviewaudit/naming_runtime_publication_test.go:182",
+              "location": "internal/reviewaudit/naming_runtime_publication_test.go:187",
               "result": "checked"
             },
             {
               "word": "Control",
               "meaning": "контроль",
               "fact": "Ожидается сообщение об os.ErrExist для отличающей контрольную пробу проверки.",
-              "location": "internal/reviewaudit/naming_runtime_publication_test.go:181",
+              "location": "internal/reviewaudit/naming_runtime_publication_test.go:186",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication_test.go:235#TestRuntimePublicationUsesPendingCallAndOwnBatch",
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:240#TestRuntimePublicationUsesPendingCallAndOwnBatch",
           "check": "meaning",
-          "location": "internal/reviewaudit/naming_runtime_publication_test.go:235",
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:240",
           "observation": "Имя обещает тест назначения по месту открытого вызова отдельной партией. Тест добавляет pending записи результата и записи и проверяет разбиение на две партии.",
           "result": "checked",
           "symbol": "TestRuntimePublicationUsesPendingCallAndOwnBatch",
@@ -16039,71 +15887,71 @@
               "word": "Test",
               "meaning": "тест",
               "fact": "Проверка требует две партии по одной цели.",
-              "location": "internal/reviewaudit/naming_runtime_publication_test.go:260",
+              "location": "internal/reviewaudit/naming_runtime_publication_test.go:265",
               "result": "checked"
             },
             {
               "word": "Runtime",
               "meaning": "независимый прогон",
               "fact": "Вызывает RuntimeTargets для этой фикстуры.",
-              "location": "internal/reviewaudit/naming_runtime_publication_test.go:258",
+              "location": "internal/reviewaudit/naming_runtime_publication_test.go:263",
               "result": "checked"
             },
             {
               "word": "Publication",
               "meaning": "публикация",
               "fact": "Выбирает runtimeHardLinkObservation.",
-              "location": "internal/reviewaudit/naming_runtime_publication_test.go:264",
+              "location": "internal/reviewaudit/naming_runtime_publication_test.go:269",
               "result": "checked"
             },
             {
               "word": "Uses",
               "meaning": "использует",
               "fact": "Вызывает ResumeCheck на отчёте с незакрытыми доказательствами.",
-              "location": "internal/reviewaudit/naming_runtime_publication_test.go:253",
+              "location": "internal/reviewaudit/naming_runtime_publication_test.go:258",
               "result": "checked"
             },
             {
               "word": "Pending",
               "meaning": "открытая проверка",
               "fact": "Запись writes переводится в pending.",
-              "location": "internal/reviewaudit/naming_runtime_publication_test.go:247",
+              "location": "internal/reviewaudit/naming_runtime_publication_test.go:252",
               "result": "checked"
             },
             {
               "word": "Call",
               "meaning": "место вызова",
               "fact": "Location назначения совпадает с координатой candidate.Location.",
-              "location": "internal/reviewaudit/naming_runtime_publication_test.go:264",
+              "location": "internal/reviewaudit/naming_runtime_publication_test.go:269",
               "result": "checked"
             },
             {
               "word": "And",
               "meaning": "обе части",
               "fact": "Legacy результат и публикационная запись сопоставляются отдельно.",
-              "location": "internal/reviewaudit/naming_runtime_publication_test.go:263",
+              "location": "internal/reviewaudit/naming_runtime_publication_test.go:268",
               "result": "checked"
             },
             {
               "word": "Own",
               "meaning": "собственная",
               "fact": "Объединённое назначение ожидаемо отвергается.",
-              "location": "internal/reviewaudit/naming_runtime_publication_test.go:268",
+              "location": "internal/reviewaudit/naming_runtime_publication_test.go:273",
               "result": "checked"
             },
             {
               "word": "Batch",
               "meaning": "партия",
               "fact": "Каждая отдельная партия проходит matchRuntimeAssignment.",
-              "location": "internal/reviewaudit/naming_runtime_publication_test.go:270",
+              "location": "internal/reviewaudit/naming_runtime_publication_test.go:275",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication_test.go:277#TestAgentctlAttestRecordsPublication",
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:282#TestAgentctlAttestRecordsPublication",
           "check": "meaning",
-          "location": "internal/reviewaudit/naming_runtime_publication_test.go:277",
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:282",
           "observation": "Имя описывает, что agentctl attest записывает доказательство публикации. Тест вызывает CLI и затем проверяет принятую квитанцию и независимое условие ворот.",
           "result": "checked",
           "symbol": "TestAgentctlAttestRecordsPublication",
@@ -16112,43 +15960,43 @@
               "word": "Test",
               "meaning": "тест",
               "fact": "Validate проверяет отчёт после запуска.",
-              "location": "internal/reviewaudit/naming_runtime_publication_test.go:291",
+              "location": "internal/reviewaudit/naming_runtime_publication_test.go:296",
               "result": "checked"
             },
             {
               "word": "Agentctl",
               "meaning": "agentctl",
               "fact": "Запускается интеграционный помощник команды.",
-              "location": "internal/reviewaudit/naming_runtime_publication_test.go:290",
+              "location": "internal/reviewaudit/naming_runtime_publication_test.go:295",
               "result": "checked"
             },
             {
               "word": "Attest",
               "meaning": "attest",
               "fact": "Передаются --required и выбранная цель.",
-              "location": "internal/reviewaudit/naming_runtime_publication_test.go:290",
+              "location": "internal/reviewaudit/naming_runtime_publication_test.go:295",
               "result": "checked"
             },
             {
               "word": "Records",
               "meaning": "записывает",
               "fact": "Отчёт с принятой квитанцией записывается в тестовый коммит.",
-              "location": "internal/reviewaudit/naming_runtime_publication_test.go:302",
+              "location": "internal/reviewaudit/naming_runtime_publication_test.go:307",
               "result": "checked"
             },
             {
               "word": "Publication",
               "meaning": "публикация",
               "fact": "Запускается тестовая публикационная проба для доказательства.",
-              "location": "internal/reviewaudit/naming_runtime_publication_test.go:285",
+              "location": "internal/reviewaudit/naming_runtime_publication_test.go:290",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication_test.go:315#TestAgentctlAttestRecordsPublicationFailures",
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:320#TestAgentctlAttestRecordsPublicationFailures",
           "check": "meaning",
-          "location": "internal/reviewaudit/naming_runtime_publication_test.go:315",
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:320",
           "observation": "Имя описывает тест записи отказов наблюдения публикации через agentctl attest. Фикстура вызывает проверку режима --required с подготовленным пакетом и веткой ошибок.",
           "result": "checked",
           "symbol": "TestAgentctlAttestRecordsPublicationFailures",
@@ -16157,7 +16005,7 @@
               "word": "Test",
               "meaning": "тест",
               "fact": "Передаётся checkFailures=true.",
-              "location": "internal/reviewaudit/naming_runtime_publication_test.go:323",
+              "location": "internal/reviewaudit/naming_runtime_publication_test.go:328",
               "result": "checked"
             },
             {
@@ -16171,7 +16019,7 @@
               "word": "Attest",
               "meaning": "attest",
               "fact": "К помощнику передаётся флаг attest --required.",
-              "location": "internal/reviewaudit/naming_runtime_publication_test.go:323",
+              "location": "internal/reviewaudit/naming_runtime_publication_test.go:328",
               "result": "checked"
             },
             {
@@ -16185,7 +16033,7 @@
               "word": "Publication",
               "meaning": "публикация",
               "fact": "Для цели сформирована публикационная квитанция.",
-              "location": "internal/reviewaudit/naming_runtime_publication_test.go:321",
+              "location": "internal/reviewaudit/naming_runtime_publication_test.go:326",
               "result": "checked"
             },
             {
@@ -16198,9 +16046,9 @@
           ]
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication_test.go:326#buildPublicationGate",
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:331#buildPublicationGate",
           "check": "meaning",
-          "location": "internal/reviewaudit/naming_runtime_publication_test.go:326",
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:331",
           "observation": "Имя обещает собрать бинарь для проверки ворот публикации. Помощник собирает shipctl в временный каталог и возвращает путь к исполняемому файлу.",
           "result": "checked",
           "symbol": "buildPublicationGate",
@@ -16209,29 +16057,29 @@
               "word": "build",
               "meaning": "собрать",
               "fact": "Вызов go build -o bin создаёт бинарь.",
-              "location": "internal/reviewaudit/naming_runtime_publication_test.go:331",
+              "location": "internal/reviewaudit/naming_runtime_publication_test.go:336",
               "result": "checked"
             },
             {
               "word": "Publication",
               "meaning": "публикационное наблюдение",
               "fact": "Собранный бинарь используют в тесте принятого наблюдения публикации после коммита отчёта.",
-              "location": "internal/reviewaudit/naming_runtime_publication_test.go:304",
+              "location": "internal/reviewaudit/naming_runtime_publication_test.go:309",
               "result": "checked"
             },
             {
               "word": "Gate",
               "meaning": "ворота",
               "fact": "Потребитель передаёт shipctl push --check-only.",
-              "location": "internal/reviewaudit/naming_runtime_publication_test.go:344",
+              "location": "internal/reviewaudit/naming_runtime_publication_test.go:349",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication_test.go:340#checkPublicationGate",
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:345#checkPublicationGate",
           "check": "meaning",
-          "location": "internal/reviewaudit/naming_runtime_publication_test.go:340",
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:345",
           "observation": "Имя обещает проверить ворота для публикационного наблюдения. Функция запускает shipctl --check-only, сравнивает статус и убеждается, что main сохранился.",
           "result": "checked",
           "symbol": "checkPublicationGate",
@@ -16240,29 +16088,29 @@
               "word": "check",
               "meaning": "проверить",
               "fact": "Сравниваются ошибка команды и ожидаемый маркер вывода.",
-              "location": "internal/reviewaudit/naming_runtime_publication_test.go:347",
+              "location": "internal/reviewaudit/naming_runtime_publication_test.go:352",
               "result": "checked"
             },
             {
               "word": "Publication",
               "meaning": "публикационное наблюдение",
               "fact": "Вызов проверяет ветку после сохранения квитанции публикации.",
-              "location": "internal/reviewaudit/naming_runtime_publication_test.go:305",
+              "location": "internal/reviewaudit/naming_runtime_publication_test.go:310",
               "result": "checked"
             },
             {
               "word": "Gate",
               "meaning": "ворота",
               "fact": "Команда получает разрешённый диапазон для push --check-only.",
-              "location": "internal/reviewaudit/naming_runtime_publication_test.go:344",
+              "location": "internal/reviewaudit/naming_runtime_publication_test.go:349",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication_test.go:356#publicationFixturePacket",
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:361#publicationFixturePacket",
           "check": "meaning",
-          "location": "internal/reviewaudit/naming_runtime_publication_test.go:356",
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:361",
           "observation": "Имя обещает подготовить пакет для фикстуры публикации. Помощник прикладывает два наблюдения и возвращает data для проверки, связав их с ожидаемым конечным путём.",
           "result": "checked",
           "symbol": "publicationFixturePacket",
@@ -16271,29 +16119,29 @@
               "word": "publication",
               "meaning": "публикация",
               "fact": "Квитанция получает runtimePublicationVersion.",
-              "location": "internal/reviewaudit/naming_runtime_publication_test.go:361",
+              "location": "internal/reviewaudit/naming_runtime_publication_test.go:366",
               "result": "checked"
             },
             {
               "word": "Fixture",
               "meaning": "фикстура",
               "fact": "Вызывает observePublicationFixture.",
-              "location": "internal/reviewaudit/naming_runtime_publication_test.go:358",
+              "location": "internal/reviewaudit/naming_runtime_publication_test.go:363",
               "result": "checked"
             },
             {
               "word": "Packet",
               "meaning": "пакет",
               "fact": "Возврат состоит из записи Evidence и тела квитанции.",
-              "location": "internal/reviewaudit/naming_runtime_publication_test.go:370",
+              "location": "internal/reviewaudit/naming_runtime_publication_test.go:375",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication_test.go:373#publicationFixtureKey",
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:378#publicationFixtureKey",
           "check": "meaning",
-          "location": "internal/reviewaudit/naming_runtime_publication_test.go:373",
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:378",
           "observation": "Имя обещает ключ для фикстуры публикации. Производится тестовый ключ, его открытая часть добавляется к разрешённым подписантам, путь приватной части возвращается фикстуре.",
           "result": "checked",
           "symbol": "publicationFixtureKey",
@@ -16309,22 +16157,22 @@
               "word": "Fixture",
               "meaning": "фикстура",
               "fact": "Список допуска размещается во временном каталоге теста.",
-              "location": "internal/reviewaudit/naming_runtime_publication_test.go:376",
+              "location": "internal/reviewaudit/naming_runtime_publication_test.go:381",
               "result": "checked"
             },
             {
               "word": "Key",
               "meaning": "ключ",
               "fact": "Ключ генерируется nameRuntimeTestKey.",
-              "location": "internal/reviewaudit/naming_runtime_publication_test.go:375",
+              "location": "internal/reviewaudit/naming_runtime_publication_test.go:380",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication_test.go:382#publicationGoCache",
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:387#publicationGoCache",
           "check": "meaning",
-          "location": "internal/reviewaudit/naming_runtime_publication_test.go:382",
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:387",
           "observation": "Имя обещает получить кеш Go для проб публикации. Помощник узнаёт GOCACHE из go env, очищает пробелы и возвращает путь строкой.",
           "result": "checked",
           "symbol": "publicationGoCache",
@@ -16340,22 +16188,22 @@
               "word": "Go",
               "meaning": "Go",
               "fact": "Запускается команда go env.",
-              "location": "internal/reviewaudit/naming_runtime_publication_test.go:384",
+              "location": "internal/reviewaudit/naming_runtime_publication_test.go:389",
               "result": "checked"
             },
             {
               "word": "Cache",
               "meaning": "кеш сборки",
               "fact": "В строке остаётся путь к кешу, без перевода строки.",
-              "location": "internal/reviewaudit/naming_runtime_publication_test.go:388",
+              "location": "internal/reviewaudit/naming_runtime_publication_test.go:393",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication_test.go:391#setPublicationPayload",
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:396#setPublicationPayload",
           "check": "meaning",
-          "location": "internal/reviewaudit/naming_runtime_publication_test.go:391",
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:396",
           "observation": "Имя обещает заполнить полезную нагрузку публикационной квитанции. Функция сериализует запись наблюдения и обновляет поле Payload в переданной записи Evidence.",
           "result": "checked",
           "symbol": "setPublicationPayload",
@@ -16364,36 +16212,36 @@
               "word": "set",
               "meaning": "установить",
               "fact": "Присваивает строку полю Payload.",
-              "location": "internal/reviewaudit/naming_runtime_publication_test.go:397",
+              "location": "internal/reviewaudit/naming_runtime_publication_test.go:402",
               "result": "checked"
             },
             {
               "word": "Publication",
               "meaning": "публикация",
               "fact": "Сериализуется run типа nameRuntimePublicationRecord.",
-              "location": "internal/reviewaudit/naming_runtime_publication_test.go:393",
+              "location": "internal/reviewaudit/naming_runtime_publication_test.go:398",
               "result": "checked"
             },
             {
               "word": "Payload",
               "meaning": "полезная нагрузка",
               "fact": "Данные JSON записываются в ObjectComparison.Proof.Runtime.Payload.",
-              "location": "internal/reviewaudit/naming_runtime_publication_test.go:397",
+              "location": "internal/reviewaudit/naming_runtime_publication_test.go:402",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication_test.go:340#checkPublicationGate",
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:345#checkPublicationGate",
           "check": "writes",
-          "location": "internal/reviewaudit/naming_runtime_publication_test.go:344",
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:349",
           "observation": "Запускается shipctl push --check-only. В tools/shipctl/push.go:44-46 выбран checkOnlyVerdict, читающий состояние Git и рубежи с :93-137. Тест дополнительно читает тот же main на :339 и :346.",
           "result": "not_applicable"
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication_test.go:382#publicationGoCache",
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:387#publicationGoCache",
           "check": "writes",
-          "location": "internal/reviewaudit/naming_runtime_publication_test.go:384",
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:389",
           "observation": "Вызывается go env GOCACHE и обрабатывается stdout. Помощник не создаёт публикацию или кеш, а передаёт путь вызывающим.",
           "result": "not_applicable"
         },
@@ -21204,19 +21052,19 @@
             "returned": "Возвращает runs из двух элементов, полученных после реального прогона кода фикстуры. Некорректное число или JSON завершают тест.",
             "return_at": "internal/reviewaudit/naming_runtime_publication_test.go:93",
             "consumer": "Первый и второй элементы становятся Published и Occupied сформированной квитанции.",
-            "consumer_at": "internal/reviewaudit/naming_runtime_publication_test.go:363",
+            "consumer_at": "internal/reviewaudit/naming_runtime_publication_test.go:368",
             "flow": {
-              "caller": "internal/reviewaudit/naming_runtime_publication_test.go:356",
-              "call_at": "internal/reviewaudit/naming_runtime_publication_test.go:358",
+              "caller": "internal/reviewaudit/naming_runtime_publication_test.go:361",
+              "call_at": "internal/reviewaudit/naming_runtime_publication_test.go:363",
               "value": "runs",
               "use_expression": "runs[0]"
             }
           }
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication_test.go:326#buildPublicationGate",
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:331#buildPublicationGate",
           "check": "result",
-          "location": "internal/reviewaudit/naming_runtime_publication_test.go:337",
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:342",
           "observation": "Возвращает путь bin к собранному исполняемому файлу shipctl. При сбое сборки тест завершён.",
           "result": "checked",
           "object_comparison": {
@@ -21225,7 +21073,7 @@
               "Gate"
             ],
             "actual": "bin",
-            "actual_at": "internal/reviewaudit/naming_runtime_publication_test.go:337",
+            "actual_at": "internal/reviewaudit/naming_runtime_publication_test.go:342",
             "proof": {
               "expression": "bin",
               "type": "string",
@@ -21234,7 +21082,7 @@
                   "word": "Publication",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_runtime_publication_test.go:337",
+                    "location": "internal/reviewaudit/naming_runtime_publication_test.go:342",
                     "quote": "bin",
                     "value": "bin",
                     "text": "Бинарь собирается для проверки прохождения наблюдения публикации в синтетической задаче."
@@ -21244,7 +21092,7 @@
                   "word": "Gate",
                   "role": "object",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_runtime_publication_test.go:337",
+                    "location": "internal/reviewaudit/naming_runtime_publication_test.go:342",
                     "quote": "bin",
                     "value": "bin",
                     "text": "Результат bin содержит путь к собранному shipctl, который проверяет диапазон."
@@ -21256,21 +21104,21 @@
           "result_evidence": {
             "word": "Gate",
             "returned": "Возвращает путь bin к собранному исполняемому файлу shipctl. При сбое сборки тест завершён.",
-            "return_at": "internal/reviewaudit/naming_runtime_publication_test.go:337",
+            "return_at": "internal/reviewaudit/naming_runtime_publication_test.go:342",
             "consumer": "Вызов получает именно этот бинарь для прогона shipctl push --check-only.",
-            "consumer_at": "internal/reviewaudit/naming_runtime_publication_test.go:305",
+            "consumer_at": "internal/reviewaudit/naming_runtime_publication_test.go:310",
             "flow": {
-              "caller": "internal/reviewaudit/naming_runtime_publication_test.go:277",
-              "call_at": "internal/reviewaudit/naming_runtime_publication_test.go:304",
+              "caller": "internal/reviewaudit/naming_runtime_publication_test.go:282",
+              "call_at": "internal/reviewaudit/naming_runtime_publication_test.go:309",
               "value": "gate",
               "use_expression": "checkPublicationGate(t, gate, root, report.BaseSHA, \"\")"
             }
           }
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication_test.go:356#publicationFixturePacket",
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:361#publicationFixturePacket",
           "check": "result",
-          "location": "internal/reviewaudit/naming_runtime_publication_test.go:370",
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:375",
           "observation": "Вторая часть результата run содержит версию, задачу, коммит, вызов и оба прогона; первая часть entry содержит Evidence, его поля обновляются для той же публикации.",
           "result": "checked",
           "object_comparison": {
@@ -21280,7 +21128,7 @@
               "Packet"
             ],
             "actual": "run",
-            "actual_at": "internal/reviewaudit/naming_runtime_publication_test.go:370",
+            "actual_at": "internal/reviewaudit/naming_runtime_publication_test.go:375",
             "proof": {
               "expression": "run",
               "type": "nameRuntimePublicationRecord",
@@ -21289,7 +21137,7 @@
                   "word": "publication",
                   "role": "object",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_runtime_publication_test.go:370",
+                    "location": "internal/reviewaudit/naming_runtime_publication_test.go:375",
                     "quote": "run",
                     "value": "run",
                     "text": "Запись связывается с результатами наблюдения публикации в run."
@@ -21299,7 +21147,7 @@
                   "word": "Fixture",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_runtime_publication_test.go:370",
+                    "location": "internal/reviewaudit/naming_runtime_publication_test.go:375",
                     "quote": "run",
                     "value": "run",
                     "text": "Обе пробы получены через observePublicationFixture."
@@ -21309,7 +21157,7 @@
                   "word": "Packet",
                   "role": "object",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_runtime_publication_test.go:370",
+                    "location": "internal/reviewaudit/naming_runtime_publication_test.go:375",
                     "quote": "run",
                     "value": "run",
                     "text": "Данные пакета состоят из структур Evidence и nameRuntimePublicationRecord."
@@ -21321,21 +21169,21 @@
           "result_evidence": {
             "word": "publication",
             "returned": "Вторая часть результата run содержит версию, задачу, коммит, вызов и оба прогона; первая часть entry содержит Evidence, его поля обновляются для той же публикации.",
-            "return_at": "internal/reviewaudit/naming_runtime_publication_test.go:370",
+            "return_at": "internal/reviewaudit/naming_runtime_publication_test.go:375",
             "consumer": "Полученная квитанция сериализуется и прикладывается к Evidence.",
-            "consumer_at": "internal/reviewaudit/naming_runtime_publication_test.go:289",
+            "consumer_at": "internal/reviewaudit/naming_runtime_publication_test.go:294",
             "flow": {
-              "caller": "internal/reviewaudit/naming_runtime_publication_test.go:277",
-              "call_at": "internal/reviewaudit/naming_runtime_publication_test.go:285",
+              "caller": "internal/reviewaudit/naming_runtime_publication_test.go:282",
+              "call_at": "internal/reviewaudit/naming_runtime_publication_test.go:290",
               "value": "run",
               "use_expression": "setPublicationPayload(t, entry, run)"
             }
           }
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication_test.go:373#publicationFixtureKey",
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:378#publicationFixtureKey",
           "check": "result",
-          "location": "internal/reviewaudit/naming_runtime_publication_test.go:379",
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:384",
           "observation": "Возвращает путь key к ключу тестового подписанта. Registry допустимых подписантов стенда содержит публичную часть.",
           "result": "checked",
           "object_comparison": {
@@ -21345,7 +21193,7 @@
               "Key"
             ],
             "actual": "key",
-            "actual_at": "internal/reviewaudit/naming_runtime_publication_test.go:379",
+            "actual_at": "internal/reviewaudit/naming_runtime_publication_test.go:384",
             "proof": {
               "expression": "key",
               "type": "string",
@@ -21354,7 +21202,7 @@
                   "word": "publication",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_runtime_publication_test.go:379",
+                    "location": "internal/reviewaudit/naming_runtime_publication_test.go:384",
                     "quote": "key",
                     "value": "key",
                     "text": "Ключ создаётся для подтверждения наблюдения публикации."
@@ -21364,7 +21212,7 @@
                   "word": "Fixture",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_runtime_publication_test.go:379",
+                    "location": "internal/reviewaudit/naming_runtime_publication_test.go:384",
                     "quote": "key",
                     "value": "key",
                     "text": "Открытая часть ключа допущена временным файлом стенда."
@@ -21374,7 +21222,7 @@
                   "word": "Key",
                   "role": "object",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_runtime_publication_test.go:379",
+                    "location": "internal/reviewaudit/naming_runtime_publication_test.go:384",
                     "quote": "key",
                     "value": "key",
                     "text": "Ключ представлен путём key в выделенном каталоге."
@@ -21386,21 +21234,21 @@
           "result_evidence": {
             "word": "Key",
             "returned": "Возвращает путь key к ключу тестового подписанта. Registry допустимых подписантов стенда содержит публичную часть.",
-            "return_at": "internal/reviewaudit/naming_runtime_publication_test.go:379",
+            "return_at": "internal/reviewaudit/naming_runtime_publication_test.go:384",
             "consumer": "Полученный ключ передаётся интеграционному помощнику CLI как аргумент.",
-            "consumer_at": "internal/reviewaudit/naming_runtime_publication_test.go:290",
+            "consumer_at": "internal/reviewaudit/naming_runtime_publication_test.go:295",
             "flow": {
-              "caller": "internal/reviewaudit/naming_runtime_publication_test.go:277",
-              "call_at": "internal/reviewaudit/naming_runtime_publication_test.go:290",
+              "caller": "internal/reviewaudit/naming_runtime_publication_test.go:282",
+              "call_at": "internal/reviewaudit/naming_runtime_publication_test.go:295",
               "value": "",
               "use_expression": "runRuntimeFixtureCLI(t, root, path, publicationFixtureKey(t), commit, targets, []Evidence{entry}, false, \"--required\", \"--object\", entry.Object)"
             }
           }
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication_test.go:382#publicationGoCache",
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:387#publicationGoCache",
           "check": "result",
-          "location": "internal/reviewaudit/naming_runtime_publication_test.go:388",
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:393",
           "observation": "Возвращает string(bytes.TrimSpace(data)), путь GOCACHE из go env без хвостового пробела.",
           "result": "checked",
           "object_comparison": {
@@ -21410,7 +21258,7 @@
               "Cache"
             ],
             "actual": "string",
-            "actual_at": "internal/reviewaudit/naming_runtime_publication_test.go:388",
+            "actual_at": "internal/reviewaudit/naming_runtime_publication_test.go:393",
             "proof": {
               "expression": "string(bytes.TrimSpace(data))",
               "type": "string",
@@ -21419,7 +21267,7 @@
                   "word": "publication",
                   "role": "context",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_runtime_publication_test.go:388",
+                    "location": "internal/reviewaudit/naming_runtime_publication_test.go:393",
                     "quote": "string(bytes.TrimSpace(data))",
                     "value": "string(bytes.TrimSpace(data))",
                     "text": "Путь применяется к дочернему go test для прогона публикации."
@@ -21429,7 +21277,7 @@
                   "word": "Go",
                   "role": "source",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_runtime_publication_test.go:388",
+                    "location": "internal/reviewaudit/naming_runtime_publication_test.go:393",
                     "quote": "string(bytes.TrimSpace(data))",
                     "value": "string(bytes.TrimSpace(data))",
                     "text": "GOCACHE прочитан командой Go."
@@ -21439,7 +21287,7 @@
                   "word": "Cache",
                   "role": "object",
                   "fact": {
-                    "location": "internal/reviewaudit/naming_runtime_publication_test.go:388",
+                    "location": "internal/reviewaudit/naming_runtime_publication_test.go:393",
                     "quote": "string(bytes.TrimSpace(data))",
                     "value": "string(bytes.TrimSpace(data))",
                     "text": "Возвращается очищенный текст значения, пути к кешу."
@@ -21451,7 +21299,7 @@
           "result_evidence": {
             "word": "Cache",
             "returned": "Возвращает string(bytes.TrimSpace(data)), путь GOCACHE из go env без хвостового пробела.",
-            "return_at": "internal/reviewaudit/naming_runtime_publication_test.go:388",
+            "return_at": "internal/reviewaudit/naming_runtime_publication_test.go:393",
             "consumer": "Полученный cache передаётся помощнику, который устанавливает GOCACHE дочернему go test.",
             "consumer_at": "internal/reviewaudit/naming_runtime_publication_test.go:168",
             "flow": {
@@ -22419,10 +22267,10 @@
             "returned": "Возвращает корень, путь аудита, HEAD отчёта и candidate. Запись Evidence содержит цель, точку записи, назначение и способ сравнения результата публикации.",
             "return_at": "internal/reviewaudit/naming_runtime_publication_test.go:152",
             "consumer": "В тесте отдельной партии координата из возвращённой записи становится координатой проверки.",
-            "consumer_at": "internal/reviewaudit/naming_runtime_publication_test.go:250",
+            "consumer_at": "internal/reviewaudit/naming_runtime_publication_test.go:255",
             "flow": {
-              "caller": "internal/reviewaudit/naming_runtime_publication_test.go:235",
-              "call_at": "internal/reviewaudit/naming_runtime_publication_test.go:236",
+              "caller": "internal/reviewaudit/naming_runtime_publication_test.go:240",
+              "call_at": "internal/reviewaudit/naming_runtime_publication_test.go:241",
               "value": "candidate",
               "use_expression": "candidate.Location"
             }
@@ -23019,7 +22867,7 @@
           }
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication_test.go:235#TestRuntimePublicationUsesPendingCallAndOwnBatch",
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:240#TestRuntimePublicationUsesPendingCallAndOwnBatch",
           "check": "writes",
           "location": "internal/reviewaudit/audit_test.go:21",
           "observation": "Тест записывает в отчёт фикстуры открытые проверки result и writes. ResumeCheck читает этот файл на :253 и выделяет запись отдельной партией.",
@@ -23145,7 +22993,7 @@
             },
             "calls": [
               {
-                "at": "internal/reviewaudit/naming_runtime_publication_test.go:252",
+                "at": "internal/reviewaudit/naming_runtime_publication_test.go:257",
                 "declaration": "internal/reviewaudit/audit_test.go:56",
                 "bindings": [
                   {
@@ -23184,7 +23032,7 @@
           }
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication_test.go:277#TestAgentctlAttestRecordsPublication",
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:282#TestAgentctlAttestRecordsPublication",
           "check": "writes",
           "location": "internal/reviewaudit/audit_test.go:21",
           "observation": "После подтверждения отчёта CLI тест пишет отметку ревью в синтетическую карточку и передаёт её с отчётом в тестовые ворота. На :295 это единственный файл назначения конкретной операции.",
@@ -23266,7 +23114,7 @@
             },
             "calls": [
               {
-                "at": "internal/reviewaudit/naming_runtime_publication_test.go:299",
+                "at": "internal/reviewaudit/naming_runtime_publication_test.go:304",
                 "declaration": "internal/reviewaudit/audit_test.go:16",
                 "bindings": [
                   {
@@ -23287,7 +23135,7 @@
           }
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication_test.go:315#TestAgentctlAttestRecordsPublicationFailures",
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:320#TestAgentctlAttestRecordsPublicationFailures",
           "check": "writes",
           "location": "internal/reviewaudit/audit_test.go:21",
           "observation": "Сценарий ошибок сначала сохраняет незавершённый отчёт в синтетическом репозитории. После запуска CLI отказ сохраняется отдельно от отчёта, что проверяется на attest_test.go:246 и :259.",
@@ -23380,7 +23228,7 @@
             },
             "calls": [
               {
-                "at": "internal/reviewaudit/naming_runtime_publication_test.go:316",
+                "at": "internal/reviewaudit/naming_runtime_publication_test.go:321",
                 "declaration": "internal/reviewaudit/naming_runtime_publication_test.go:96",
                 "bindings": [
                   {
@@ -23429,7 +23277,7 @@
           }
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication_test.go:356#publicationFixturePacket",
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:361#publicationFixturePacket",
           "check": "writes",
           "location": "internal/reviewaudit/audit_test.go:21",
           "observation": "Два наблюдения запускаются на копии исходника. Временный publication.go записывается из коммита перед go test, без записи в рабочий репозиторий.",
@@ -23489,7 +23337,7 @@
             },
             "calls": [
               {
-                "at": "internal/reviewaudit/naming_runtime_publication_test.go:358",
+                "at": "internal/reviewaudit/naming_runtime_publication_test.go:363",
                 "declaration": "internal/reviewaudit/naming_runtime_publication_test.go:73",
                 "bindings": [
                   {
@@ -23532,7 +23380,7 @@
           }
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication_test.go:373#publicationFixtureKey",
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:378#publicationFixtureKey",
           "check": "writes",
           "location": "internal/reviewaudit/audit_test.go:21",
           "observation": "Ключ используется в синтетической публикации. Открытая часть становится записью в отдельном временном списке доверенных подписантов, путь к которому задаётся в :371.",
@@ -23592,7 +23440,7 @@
             },
             "calls": [
               {
-                "at": "internal/reviewaudit/naming_runtime_publication_test.go:377",
+                "at": "internal/reviewaudit/naming_runtime_publication_test.go:382",
                 "declaration": "internal/reviewaudit/naming_runtime_test.go:338",
                 "bindings": [
                   {
@@ -25063,7 +24911,7 @@
           }
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication.go:125#nameRuntimePublicationRecord.checkSource",
+          "object": "internal/reviewaudit/naming_runtime_publication.go:127#nameRuntimePublicationRecord.checkSource",
           "check": "writes",
           "location": "internal/reviewaudit/naming.go:1189",
           "observation": "При первой проверке исходника переданный source получает кэш списка отслеживаемых файлов. На :1189 заполняются имена, на :1192 по тому же кэшу проверяется путь из квитанции.",
@@ -25122,7 +24970,7 @@
             "write_at": "internal/reviewaudit/naming.go:1189",
             "calls": [
               {
-                "at": "internal/reviewaudit/naming_runtime_publication.go:141",
+                "at": "internal/reviewaudit/naming_runtime_publication.go:143",
                 "declaration": "internal/reviewaudit/naming.go:1175",
                 "bindings": [
                   {
@@ -35374,6 +35222,239 @@
           },
           "kind": "contract",
           "heading": "### Открытые подпроверки имён"
+        },
+        {
+          "object": "internal/reviewaudit/naming_effect.go:469#nameStateSource.nameFreshAssignmentInstance",
+          "check": "writes",
+          "result": "not_applicable",
+          "location": "internal/reviewaudit/naming_effect.go:469",
+          "observation": "Читает готовые сведения о типах и AST. Новые срезы имён создаются локально. Входные узлы и связи используются для булева сравнения без присваиваний в них."
+        },
+        {
+          "object": "internal/reviewaudit/naming_runtime_publication.go:123#validPublicationPath",
+          "check": "result",
+          "result": "checked",
+          "location": "internal/reviewaudit/naming_runtime_publication.go:123",
+          "observation": "Результат проверки имени входит в предикат чтения результата публикации. По нему проверяется основной прогон.",
+          "object_comparison": {
+            "expected": [
+              "valid",
+              "Publication",
+              "Path"
+            ],
+            "actual": "name != \".\" \u0026\u0026 fs.ValidPath(name) \u0026\u0026 !strings.ContainsAny(name, \"\\\\:\\x00\")",
+            "actual_at": "internal/reviewaudit/naming_runtime_publication.go:124",
+            "proof": {
+              "expression": "name != \".\" \u0026\u0026 fs.ValidPath(name) \u0026\u0026 !strings.ContainsAny(name, \"\\\\:\\x00\")",
+              "type": "bool",
+              "words": [
+                {
+                  "word": "valid",
+                  "role": "condition",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_runtime_publication.go:124",
+                    "quote": "return name != \".\" \u0026\u0026 fs.ValidPath(name) \u0026\u0026 !strings.ContainsAny(name, \"\\\\:\\x00\")",
+                    "value": "fs.ValidPath(name)",
+                    "text": "Проверяется форма относительного пути."
+                  }
+                },
+                {
+                  "word": "Publication",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_runtime_publication.go:124",
+                    "quote": "return name != \".\" \u0026\u0026 fs.ValidPath(name) \u0026\u0026 !strings.ContainsAny(name, \"\\\\:\\x00\")",
+                    "value": "name != \".\"",
+                    "text": "Путь публикации не может быть каталогом текущего процесса."
+                  }
+                },
+                {
+                  "word": "Path",
+                  "role": "object",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_runtime_publication.go:124",
+                    "quote": "return name != \".\" \u0026\u0026 fs.ValidPath(name) \u0026\u0026 !strings.ContainsAny(name, \"\\\\:\\x00\")",
+                    "value": "name",
+                    "text": "На вход подаётся строка пути."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Path",
+            "returned": "name != \".\" \u0026\u0026 fs.ValidPath(name) \u0026\u0026 !strings.ContainsAny(name, \"\\\\:\\x00\")",
+            "return_at": "internal/reviewaudit/naming_runtime_publication.go:124",
+            "consumer": "checkEvidence",
+            "consumer_at": "internal/reviewaudit/naming_runtime_publication.go:94",
+            "flow": {
+              "caller": "internal/reviewaudit/naming_runtime_publication.go:107",
+              "call_at": "internal/reviewaudit/naming_runtime_publication.go:109",
+              "value": "",
+              "consumer": "",
+              "use_expression": "!main.hasReadAtDestination() || main.Outcome != \"published\" || !main.TemporaryGoneAtRead || main.PriorSHA256 != \"\" || main.ReadSHA256 != main.InputSHA256",
+              "forward": [
+                {
+                  "return_at": "internal/reviewaudit/naming_runtime_publication.go:108",
+                  "caller": "internal/reviewaudit/naming_runtime_publication.go:77",
+                  "call_at": "internal/reviewaudit/naming_runtime_publication.go:94",
+                  "value": ""
+                }
+              ]
+            }
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_runtime_publication.go:107#namePublicationRun.hasReadAtDestination",
+          "check": "meaning",
+          "location": "internal/reviewaudit/naming_runtime_publication.go:107",
+          "observation": "Имя обещает признак чтения результата по конечному пути. Метод проверяет отметку попытки, валидность путей и хешей, различие временного и конечного путей и чтение по конечному пути.",
+          "result": "checked",
+          "symbol": "hasReadAtDestination",
+          "word_checks": [
+            {
+              "word": "has",
+              "meaning": "признак наличия",
+              "fact": "Выражение возвращает bool; requires run.Attempted.",
+              "location": "internal/reviewaudit/naming_runtime_publication.go:108",
+              "result": "checked"
+            },
+            {
+              "word": "Read",
+              "meaning": "чтение",
+              "fact": "Проверяется формат хеша результата чтения.",
+              "location": "internal/reviewaudit/naming_runtime_publication.go:112",
+              "result": "checked"
+            },
+            {
+              "word": "At",
+              "meaning": "место",
+              "fact": "run.ReadPath сопоставляется с run.DestinationPath.",
+              "location": "internal/reviewaudit/naming_runtime_publication.go:111",
+              "result": "checked"
+            },
+            {
+              "word": "Destination",
+              "meaning": "конечный путь",
+              "fact": "Тот же DestinationPath сравнивается с TemporaryPath и ReadPath.",
+              "location": "internal/reviewaudit/naming_runtime_publication.go:111",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/naming_runtime_publication.go:123#validPublicationPath",
+          "check": "meaning",
+          "location": "internal/reviewaudit/naming_runtime_publication.go:123",
+          "observation": "Имя обещает булеву проверку допустимого пути публикации. Функция проверяет относительный путь по правилам fs.ValidPath и исключает неподдерживаемые символы.",
+          "result": "checked",
+          "symbol": "validPublicationPath",
+          "word_checks": [
+            {
+              "word": "valid",
+              "meaning": "валидность",
+              "fact": "Результат сочетает fs.ValidPath, исключение точки и проверку символов.",
+              "location": "internal/reviewaudit/naming_runtime_publication.go:124",
+              "result": "checked"
+            },
+            {
+              "word": "Publication",
+              "meaning": "публикация",
+              "fact": "Функцию применяют к временному и конечному путям опубликованного объекта.",
+              "location": "internal/reviewaudit/naming_runtime_publication.go:109",
+              "result": "checked"
+            },
+            {
+              "word": "Path",
+              "meaning": "путь",
+              "fact": "Проверяется только строка name, без обратной косой, двоеточия и NUL.",
+              "location": "internal/reviewaudit/naming_runtime_publication.go:124",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/naming_runtime_publication.go:107#namePublicationRun.hasReadAtDestination",
+          "check": "writes",
+          "location": "internal/reviewaudit/naming_runtime_publication.go:108",
+          "observation": "Метод читает поля полученной по значению структуры, проверяет строки и возвращает bool.",
+          "result": "not_applicable"
+        },
+        {
+          "object": "internal/reviewaudit/naming_runtime_publication.go:107#namePublicationRun.hasReadAtDestination",
+          "check": "result",
+          "location": "internal/reviewaudit/naming_runtime_publication.go:108",
+          "observation": "run.Attempted \u0026\u0026 validPublicationPath(run.TemporaryPath) \u0026\u0026 validPublicationPath(run.DestinationPath) \u0026\u0026 run.TemporaryPath != run.DestinationPath \u0026\u0026 run.ReadPath == run.DestinationPath \u0026\u0026 validPublicationDigest(run.InputSHA256) \u0026\u0026 validPublicationDigest(run.ReadSHA256)",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "has",
+              "Read",
+              "At",
+              "Destination"
+            ],
+            "actual": "run.Attempted \u0026\u0026 validPublicationPath(run.TemporaryPath) \u0026\u0026 validPublicationPath(run.DestinationPath) \u0026\u0026 run.TemporaryPath != run.DestinationPath \u0026\u0026 run.ReadPath == run.DestinationPath \u0026\u0026 validPublicationDigest(run.InputSHA256) \u0026\u0026 validPublicationDigest(run.ReadSHA256)",
+            "actual_at": "internal/reviewaudit/naming_runtime_publication.go:108",
+            "proof": {
+              "expression": "run.Attempted \u0026\u0026 validPublicationPath(run.TemporaryPath) \u0026\u0026 validPublicationPath(run.DestinationPath) \u0026\u0026 run.TemporaryPath != run.DestinationPath \u0026\u0026 run.ReadPath == run.DestinationPath \u0026\u0026 validPublicationDigest(run.InputSHA256) \u0026\u0026 validPublicationDigest(run.ReadSHA256)",
+              "type": "bool",
+              "words": [
+                {
+                  "word": "has",
+                  "role": "condition",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_runtime_publication.go:108",
+                    "quote": "return run.Attempted",
+                    "value": "run.Attempted",
+                    "text": "Проверяется, что запуск был."
+                  }
+                },
+                {
+                  "word": "Read",
+                  "role": "object",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_runtime_publication.go:112",
+                    "quote": "validPublicationDigest(run.ReadSHA256)",
+                    "value": "run.ReadSHA256",
+                    "text": "Для прочитанных байтов требуется полноценный SHA-256."
+                  }
+                },
+                {
+                  "word": "At",
+                  "role": "condition",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_runtime_publication.go:111",
+                    "quote": "run.ReadPath == run.DestinationPath",
+                    "value": "run.ReadPath",
+                    "text": "Проверяется, откуда прочитали."
+                  }
+                },
+                {
+                  "word": "Destination",
+                  "role": "object",
+                  "fact": {
+                    "location": "internal/reviewaudit/naming_runtime_publication.go:111",
+                    "quote": "run.ReadPath == run.DestinationPath",
+                    "value": "run.DestinationPath",
+                    "text": "Путь чтения обязан совпасть с конечным."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Read",
+            "returned": "run.Attempted \u0026\u0026 validPublicationPath(run.TemporaryPath) \u0026\u0026 validPublicationPath(run.DestinationPath) \u0026\u0026 run.TemporaryPath != run.DestinationPath \u0026\u0026 run.ReadPath == run.DestinationPath \u0026\u0026 validPublicationDigest(run.InputSHA256) \u0026\u0026 validPublicationDigest(run.ReadSHA256)",
+            "return_at": "internal/reviewaudit/naming_runtime_publication.go:108",
+            "consumer": "checkEvidence",
+            "consumer_at": "internal/reviewaudit/naming_runtime_publication.go:94",
+            "flow": {
+              "caller": "internal/reviewaudit/naming_runtime_publication.go:77",
+              "call_at": "internal/reviewaudit/naming_runtime_publication.go:94",
+              "value": "",
+              "use_expression": "!main.hasReadAtDestination() || main.Outcome != \"published\" || !main.TemporaryGoneAtRead || main.PriorSHA256 != \"\" || main.ReadSHA256 != main.InputSHA256"
+            }
+          }
         }
       ],
       "files": [
@@ -35628,9 +35709,9 @@
             "internal/reviewaudit/naming_runtime_publication.go:63#readNameRuntimePublication",
             "internal/reviewaudit/naming_runtime_publication.go:77#nameRuntimePublicationRecord.checkEvidence",
             "internal/reviewaudit/naming_runtime_publication.go:107#namePublicationRun.hasReadAtDestination",
-            "internal/reviewaudit/naming_runtime_publication.go:113#validPublicationDigest",
-            "internal/reviewaudit/naming_runtime_publication.go:121#validPublicationPath",
-            "internal/reviewaudit/naming_runtime_publication.go:125#nameRuntimePublicationRecord.checkSource"
+            "internal/reviewaudit/naming_runtime_publication.go:115#validPublicationDigest",
+            "internal/reviewaudit/naming_runtime_publication.go:123#validPublicationPath",
+            "internal/reviewaudit/naming_runtime_publication.go:127#nameRuntimePublicationRecord.checkSource"
           ]
         },
         {
@@ -35639,15 +35720,15 @@
             "internal/reviewaudit/naming_runtime_publication_test.go:73#observePublicationFixture",
             "internal/reviewaudit/naming_runtime_publication_test.go:96#publicationAuditFixture",
             "internal/reviewaudit/naming_runtime_publication_test.go:155#TestRuntimePublicationUsesObservedFileAndOccupiedControl",
-            "internal/reviewaudit/naming_runtime_publication_test.go:235#TestRuntimePublicationUsesPendingCallAndOwnBatch",
-            "internal/reviewaudit/naming_runtime_publication_test.go:277#TestAgentctlAttestRecordsPublication",
-            "internal/reviewaudit/naming_runtime_publication_test.go:315#TestAgentctlAttestRecordsPublicationFailures",
-            "internal/reviewaudit/naming_runtime_publication_test.go:326#buildPublicationGate",
-            "internal/reviewaudit/naming_runtime_publication_test.go:340#checkPublicationGate",
-            "internal/reviewaudit/naming_runtime_publication_test.go:356#publicationFixturePacket",
-            "internal/reviewaudit/naming_runtime_publication_test.go:373#publicationFixtureKey",
-            "internal/reviewaudit/naming_runtime_publication_test.go:382#publicationGoCache",
-            "internal/reviewaudit/naming_runtime_publication_test.go:391#setPublicationPayload"
+            "internal/reviewaudit/naming_runtime_publication_test.go:240#TestRuntimePublicationUsesPendingCallAndOwnBatch",
+            "internal/reviewaudit/naming_runtime_publication_test.go:282#TestAgentctlAttestRecordsPublication",
+            "internal/reviewaudit/naming_runtime_publication_test.go:320#TestAgentctlAttestRecordsPublicationFailures",
+            "internal/reviewaudit/naming_runtime_publication_test.go:331#buildPublicationGate",
+            "internal/reviewaudit/naming_runtime_publication_test.go:345#checkPublicationGate",
+            "internal/reviewaudit/naming_runtime_publication_test.go:361#publicationFixturePacket",
+            "internal/reviewaudit/naming_runtime_publication_test.go:378#publicationFixtureKey",
+            "internal/reviewaudit/naming_runtime_publication_test.go:387#publicationGoCache",
+            "internal/reviewaudit/naming_runtime_publication_test.go:396#setPublicationPayload"
           ]
         },
         {
@@ -36141,21 +36222,21 @@
         "internal/reviewaudit/naming_runtime_publication.go:63#readNameRuntimePublication",
         "internal/reviewaudit/naming_runtime_publication.go:77#nameRuntimePublicationRecord.checkEvidence",
         "internal/reviewaudit/naming_runtime_publication.go:107#namePublicationRun.hasReadAtDestination",
-        "internal/reviewaudit/naming_runtime_publication.go:113#validPublicationDigest",
-        "internal/reviewaudit/naming_runtime_publication.go:121#validPublicationPath",
-        "internal/reviewaudit/naming_runtime_publication.go:125#nameRuntimePublicationRecord.checkSource",
+        "internal/reviewaudit/naming_runtime_publication.go:115#validPublicationDigest",
+        "internal/reviewaudit/naming_runtime_publication.go:123#validPublicationPath",
+        "internal/reviewaudit/naming_runtime_publication.go:127#nameRuntimePublicationRecord.checkSource",
         "internal/reviewaudit/naming_runtime_publication_test.go:73#observePublicationFixture",
         "internal/reviewaudit/naming_runtime_publication_test.go:96#publicationAuditFixture",
         "internal/reviewaudit/naming_runtime_publication_test.go:155#TestRuntimePublicationUsesObservedFileAndOccupiedControl",
-        "internal/reviewaudit/naming_runtime_publication_test.go:235#TestRuntimePublicationUsesPendingCallAndOwnBatch",
-        "internal/reviewaudit/naming_runtime_publication_test.go:277#TestAgentctlAttestRecordsPublication",
-        "internal/reviewaudit/naming_runtime_publication_test.go:315#TestAgentctlAttestRecordsPublicationFailures",
-        "internal/reviewaudit/naming_runtime_publication_test.go:326#buildPublicationGate",
-        "internal/reviewaudit/naming_runtime_publication_test.go:340#checkPublicationGate",
-        "internal/reviewaudit/naming_runtime_publication_test.go:356#publicationFixturePacket",
-        "internal/reviewaudit/naming_runtime_publication_test.go:373#publicationFixtureKey",
-        "internal/reviewaudit/naming_runtime_publication_test.go:382#publicationGoCache",
-        "internal/reviewaudit/naming_runtime_publication_test.go:391#setPublicationPayload",
+        "internal/reviewaudit/naming_runtime_publication_test.go:240#TestRuntimePublicationUsesPendingCallAndOwnBatch",
+        "internal/reviewaudit/naming_runtime_publication_test.go:282#TestAgentctlAttestRecordsPublication",
+        "internal/reviewaudit/naming_runtime_publication_test.go:320#TestAgentctlAttestRecordsPublicationFailures",
+        "internal/reviewaudit/naming_runtime_publication_test.go:331#buildPublicationGate",
+        "internal/reviewaudit/naming_runtime_publication_test.go:345#checkPublicationGate",
+        "internal/reviewaudit/naming_runtime_publication_test.go:361#publicationFixturePacket",
+        "internal/reviewaudit/naming_runtime_publication_test.go:378#publicationFixtureKey",
+        "internal/reviewaudit/naming_runtime_publication_test.go:387#publicationGoCache",
+        "internal/reviewaudit/naming_runtime_publication_test.go:396#setPublicationPayload",
         "internal/reviewaudit/naming_template_source.go:12#nameTemplateFromSource",
         "internal/reviewaudit/naming_template_source.go:49#queryGoSource.templateAt",
         "internal/reviewaudit/naming_template_source.go:53#queryGoSource.durableJSONTemplate",
@@ -36329,6 +36410,8 @@
         "kit/skills/review/audit_progress.py:202#b",
         "kit/skills/review/audit_progress.py:231#diagnostic",
         "kit/skills/review/audit_progress.py:233#reason",
+        "kit/skills/review/audit_progress.py:26#publish_partial_summary",
+        "kit/skills/review/audit_progress.py:81#write_partial_summary",
         "kit/skills/review/audit_progress_test.py:13#mock",
         "kit/skills/review/audit_progress_test.py:21#EXECUTOR",
         "kit/skills/review/audit_progress_test.py:133#test_partial_summary_includes_current_observation_failure",
@@ -36376,9 +36459,7 @@
         "tools/dashboard/testdata/task_audit_wait_browser.mjs:25#value",
         "tools/dashboard/testdata/task_audit_wait_browser.mjs:30#el",
         "tools/dashboard/testdata/task_audit_wait_browser.mjs:31#box",
-        "tools/dashboard/testdata/task_audit_wait_browser.mjs:37#title",
-        "kit/skills/review/audit_progress.py:26#publish_partial_summary",
-        "kit/skills/review/audit_progress.py:81#write_partial_summary"
+        "tools/dashboard/testdata/task_audit_wait_browser.mjs:37#title"
       ],
       "reason": "Валидатор принял доступные доказательства в пакетах. Открытые цели требуют дальнейшей проверки.",
       "result": "pending",
@@ -36910,19 +36991,19 @@
           "location": "internal/reviewaudit/naming_runtime_publication.go:107"
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication.go:113#validPublicationDigest",
+          "object": "internal/reviewaudit/naming_runtime_publication.go:115#validPublicationDigest",
           "symbol": "validPublicationDigest",
-          "location": "internal/reviewaudit/naming_runtime_publication.go:113"
+          "location": "internal/reviewaudit/naming_runtime_publication.go:115"
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication.go:121#validPublicationPath",
+          "object": "internal/reviewaudit/naming_runtime_publication.go:123#validPublicationPath",
           "symbol": "validPublicationPath",
-          "location": "internal/reviewaudit/naming_runtime_publication.go:121"
+          "location": "internal/reviewaudit/naming_runtime_publication.go:123"
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication.go:125#nameRuntimePublicationRecord.checkSource",
+          "object": "internal/reviewaudit/naming_runtime_publication.go:127#nameRuntimePublicationRecord.checkSource",
           "symbol": "checkSource",
-          "location": "internal/reviewaudit/naming_runtime_publication.go:125"
+          "location": "internal/reviewaudit/naming_runtime_publication.go:127"
         },
         {
           "object": "internal/reviewaudit/naming_runtime_publication_test.go:73#observePublicationFixture",
@@ -36940,49 +37021,49 @@
           "location": "internal/reviewaudit/naming_runtime_publication_test.go:155"
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication_test.go:235#TestRuntimePublicationUsesPendingCallAndOwnBatch",
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:240#TestRuntimePublicationUsesPendingCallAndOwnBatch",
           "symbol": "TestRuntimePublicationUsesPendingCallAndOwnBatch",
-          "location": "internal/reviewaudit/naming_runtime_publication_test.go:235"
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:240"
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication_test.go:277#TestAgentctlAttestRecordsPublication",
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:282#TestAgentctlAttestRecordsPublication",
           "symbol": "TestAgentctlAttestRecordsPublication",
-          "location": "internal/reviewaudit/naming_runtime_publication_test.go:277"
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:282"
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication_test.go:315#TestAgentctlAttestRecordsPublicationFailures",
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:320#TestAgentctlAttestRecordsPublicationFailures",
           "symbol": "TestAgentctlAttestRecordsPublicationFailures",
-          "location": "internal/reviewaudit/naming_runtime_publication_test.go:315"
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:320"
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication_test.go:326#buildPublicationGate",
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:331#buildPublicationGate",
           "symbol": "buildPublicationGate",
-          "location": "internal/reviewaudit/naming_runtime_publication_test.go:326"
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:331"
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication_test.go:340#checkPublicationGate",
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:345#checkPublicationGate",
           "symbol": "checkPublicationGate",
-          "location": "internal/reviewaudit/naming_runtime_publication_test.go:340"
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:345"
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication_test.go:356#publicationFixturePacket",
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:361#publicationFixturePacket",
           "symbol": "publicationFixturePacket",
-          "location": "internal/reviewaudit/naming_runtime_publication_test.go:356"
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:361"
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication_test.go:373#publicationFixtureKey",
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:378#publicationFixtureKey",
           "symbol": "publicationFixtureKey",
-          "location": "internal/reviewaudit/naming_runtime_publication_test.go:373"
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:378"
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication_test.go:382#publicationGoCache",
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:387#publicationGoCache",
           "symbol": "publicationGoCache",
-          "location": "internal/reviewaudit/naming_runtime_publication_test.go:382"
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:387"
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication_test.go:391#setPublicationPayload",
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:396#setPublicationPayload",
           "symbol": "setPublicationPayload",
-          "location": "internal/reviewaudit/naming_runtime_publication_test.go:391"
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:396"
         },
         {
           "object": "internal/reviewaudit/naming_template_source.go:12#nameTemplateFromSource",
@@ -37667,7 +37748,7 @@
         },
         {
           "object": "Контракт подготовки квитанции в тесте",
-          "location": "internal/reviewaudit/naming_runtime_publication_test.go:356",
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:361",
           "result": "checked",
           "observation": "Копирует обе изменяемые структуры перед подготовкой записи. Тест сравнивает сериализованные байты входной записи до и после вызова. На старой реализации это утверждение падало."
         },
@@ -38840,34 +38921,28 @@
           "observation": "Привязки параметров читаются в теле. run - internal/reviewaudit/naming_runtime_publication.go:79, e - internal/reviewaudit/naming_runtime_publication.go:78, task - internal/reviewaudit/naming_runtime_publication.go:79, declaration - internal/reviewaudit/naming_runtime_publication.go:79."
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication.go:107#hasReadAtDestination",
-          "location": "internal/reviewaudit/naming_runtime_publication.go:107",
+          "object": "internal/reviewaudit/naming_runtime_publication.go:115#validPublicationDigest",
+          "location": "internal/reviewaudit/naming_runtime_publication.go:115",
           "result": "checked",
-          "observation": "Привязки параметров читаются в теле. run - internal/reviewaudit/naming_runtime_publication.go:108."
+          "observation": "Привязки параметров читаются в теле. digest - internal/reviewaudit/naming_runtime_publication.go:116."
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication.go:113#validPublicationDigest",
-          "location": "internal/reviewaudit/naming_runtime_publication.go:113",
+          "object": "internal/reviewaudit/naming_runtime_publication.go:123#validPublicationPath",
+          "location": "internal/reviewaudit/naming_runtime_publication.go:123",
           "result": "checked",
-          "observation": "Привязки параметров читаются в теле. digest - internal/reviewaudit/naming_runtime_publication.go:114."
+          "observation": "Привязки параметров читаются в теле. name - internal/reviewaudit/naming_runtime_publication.go:124."
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication.go:121#validPublicationPath",
-          "location": "internal/reviewaudit/naming_runtime_publication.go:121",
+          "object": "internal/reviewaudit/naming_runtime_publication.go:127#checkSource",
+          "location": "internal/reviewaudit/naming_runtime_publication.go:127",
           "result": "checked",
-          "observation": "Привязки параметров читаются в теле. name - internal/reviewaudit/naming_runtime_publication.go:122."
+          "observation": "Привязки параметров читаются в теле. run - internal/reviewaudit/naming_runtime_publication.go:128, e - internal/reviewaudit/naming_runtime_publication.go:179, source - internal/reviewaudit/naming_runtime_publication.go:128."
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication.go:125#checkSource",
-          "location": "internal/reviewaudit/naming_runtime_publication.go:125",
+          "object": "internal/reviewaudit/naming_runtime_publication.go:164#локальная функция",
+          "location": "internal/reviewaudit/naming_runtime_publication.go:164",
           "result": "checked",
-          "observation": "Привязки параметров читаются в теле. run - internal/reviewaudit/naming_runtime_publication.go:126, e - internal/reviewaudit/naming_runtime_publication.go:177, source - internal/reviewaudit/naming_runtime_publication.go:126."
-        },
-        {
-          "object": "internal/reviewaudit/naming_runtime_publication.go:162#локальная функция",
-          "location": "internal/reviewaudit/naming_runtime_publication.go:162",
-          "result": "checked",
-          "observation": "Привязки параметров читаются в теле. expr - internal/reviewaudit/naming_runtime_publication.go:163."
+          "observation": "Привязки параметров читаются в теле. expr - internal/reviewaudit/naming_runtime_publication.go:165."
         },
         {
           "object": "internal/reviewaudit/naming_runtime_publication_test.go:73#observePublicationFixture",
@@ -38894,112 +38969,112 @@
           "observation": "Привязки параметров читаются в теле. r - internal/reviewaudit/naming_runtime_publication_test.go:177."
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication_test.go:178#локальная функция",
-          "location": "internal/reviewaudit/naming_runtime_publication_test.go:178",
-          "result": "checked",
-          "observation": "Привязки параметров читаются в теле. r - internal/reviewaudit/naming_runtime_publication_test.go:178."
-        },
-        {
-          "object": "internal/reviewaudit/naming_runtime_publication_test.go:179#локальная функция",
-          "location": "internal/reviewaudit/naming_runtime_publication_test.go:179",
-          "result": "checked",
-          "observation": "Привязки параметров читаются в теле. r - internal/reviewaudit/naming_runtime_publication_test.go:179."
-        },
-        {
-          "object": "internal/reviewaudit/naming_runtime_publication_test.go:180#локальная функция",
-          "location": "internal/reviewaudit/naming_runtime_publication_test.go:180",
-          "result": "checked",
-          "observation": "Привязки параметров читаются в теле. r - internal/reviewaudit/naming_runtime_publication_test.go:180."
-        },
-        {
-          "object": "internal/reviewaudit/naming_runtime_publication_test.go:181#локальная функция",
-          "location": "internal/reviewaudit/naming_runtime_publication_test.go:181",
-          "result": "checked",
-          "observation": "Привязки параметров читаются в теле. r - internal/reviewaudit/naming_runtime_publication_test.go:181."
-        },
-        {
-          "object": "internal/reviewaudit/naming_runtime_publication_test.go:182#локальная функция",
-          "location": "internal/reviewaudit/naming_runtime_publication_test.go:182",
-          "result": "checked",
-          "observation": "Привязки параметров читаются в теле. r - internal/reviewaudit/naming_runtime_publication_test.go:182."
-        },
-        {
           "object": "internal/reviewaudit/naming_runtime_publication_test.go:183#локальная функция",
           "location": "internal/reviewaudit/naming_runtime_publication_test.go:183",
           "result": "checked",
           "observation": "Привязки параметров читаются в теле. r - internal/reviewaudit/naming_runtime_publication_test.go:183."
         },
         {
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:184#локальная функция",
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:184",
+          "result": "checked",
+          "observation": "Привязки параметров читаются в теле. r - internal/reviewaudit/naming_runtime_publication_test.go:184."
+        },
+        {
           "object": "internal/reviewaudit/naming_runtime_publication_test.go:185#локальная функция",
           "location": "internal/reviewaudit/naming_runtime_publication_test.go:185",
           "result": "checked",
-          "observation": "Привязки параметров читаются в теле. t - internal/reviewaudit/naming_runtime_publication_test.go:188."
+          "observation": "Привязки параметров читаются в теле. r - internal/reviewaudit/naming_runtime_publication_test.go:185."
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication_test.go:213#локальная функция",
-          "location": "internal/reviewaudit/naming_runtime_publication_test.go:213",
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:186#локальная функция",
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:186",
           "result": "checked",
-          "observation": "Привязки параметров читаются в теле. payload - internal/reviewaudit/naming_runtime_publication_test.go:214."
+          "observation": "Привязки параметров читаются в теле. r - internal/reviewaudit/naming_runtime_publication_test.go:186."
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication_test.go:219#локальная функция",
-          "location": "internal/reviewaudit/naming_runtime_publication_test.go:219",
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:187#локальная функция",
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:187",
           "result": "checked",
-          "observation": "Привязки параметров читаются в теле. payload - internal/reviewaudit/naming_runtime_publication_test.go:220."
+          "observation": "Привязки параметров читаются в теле. r - internal/reviewaudit/naming_runtime_publication_test.go:187."
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication_test.go:235#TestRuntimePublicationUsesPendingCallAndOwnBatch",
-          "location": "internal/reviewaudit/naming_runtime_publication_test.go:235",
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:188#локальная функция",
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:188",
           "result": "checked",
-          "observation": "Привязки параметров читаются в теле. t - internal/reviewaudit/naming_runtime_publication_test.go:236."
+          "observation": "Привязки параметров читаются в теле. r - internal/reviewaudit/naming_runtime_publication_test.go:188."
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication_test.go:277#TestAgentctlAttestRecordsPublication",
-          "location": "internal/reviewaudit/naming_runtime_publication_test.go:277",
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:190#локальная функция",
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:190",
           "result": "checked",
-          "observation": "Привязки параметров читаются в теле. t - internal/reviewaudit/naming_runtime_publication_test.go:278."
+          "observation": "Привязки параметров читаются в теле. t - internal/reviewaudit/naming_runtime_publication_test.go:193."
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication_test.go:315#TestAgentctlAttestRecordsPublicationFailures",
-          "location": "internal/reviewaudit/naming_runtime_publication_test.go:315",
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:218#локальная функция",
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:218",
           "result": "checked",
-          "observation": "Привязки параметров читаются в теле. t - internal/reviewaudit/naming_runtime_publication_test.go:316."
+          "observation": "Привязки параметров читаются в теле. payload - internal/reviewaudit/naming_runtime_publication_test.go:219."
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication_test.go:326#buildPublicationGate",
-          "location": "internal/reviewaudit/naming_runtime_publication_test.go:326",
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:224#локальная функция",
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:224",
           "result": "checked",
-          "observation": "Привязки параметров читаются в теле. t - internal/reviewaudit/naming_runtime_publication_test.go:327."
+          "observation": "Привязки параметров читаются в теле. payload - internal/reviewaudit/naming_runtime_publication_test.go:225."
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication_test.go:340#checkPublicationGate",
-          "location": "internal/reviewaudit/naming_runtime_publication_test.go:340",
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:240#TestRuntimePublicationUsesPendingCallAndOwnBatch",
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:240",
           "result": "checked",
-          "observation": "Привязки параметров читаются в теле. t - internal/reviewaudit/naming_runtime_publication_test.go:341, bin - internal/reviewaudit/naming_runtime_publication_test.go:344, root - internal/reviewaudit/naming_runtime_publication_test.go:342, base - internal/reviewaudit/naming_runtime_publication_test.go:344, want - internal/reviewaudit/naming_runtime_publication_test.go:347."
+          "observation": "Привязки параметров читаются в теле. t - internal/reviewaudit/naming_runtime_publication_test.go:241."
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication_test.go:356#publicationFixturePacket",
-          "location": "internal/reviewaudit/naming_runtime_publication_test.go:356",
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:282#TestAgentctlAttestRecordsPublication",
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:282",
           "result": "checked",
-          "observation": "Привязки параметров читаются в теле. t - internal/reviewaudit/naming_runtime_publication_test.go:357, root - internal/reviewaudit/naming_runtime_publication_test.go:358, commit - internal/reviewaudit/naming_runtime_publication_test.go:358, entry - internal/reviewaudit/naming_runtime_publication_test.go:360, cache - internal/reviewaudit/naming_runtime_publication_test.go:358."
+          "observation": "Привязки параметров читаются в теле. t - internal/reviewaudit/naming_runtime_publication_test.go:283."
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication_test.go:373#publicationFixtureKey",
-          "location": "internal/reviewaudit/naming_runtime_publication_test.go:373",
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:320#TestAgentctlAttestRecordsPublicationFailures",
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:320",
           "result": "checked",
-          "observation": "Привязки параметров читаются в теле. t - internal/reviewaudit/naming_runtime_publication_test.go:374."
+          "observation": "Привязки параметров читаются в теле. t - internal/reviewaudit/naming_runtime_publication_test.go:321."
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication_test.go:382#publicationGoCache",
-          "location": "internal/reviewaudit/naming_runtime_publication_test.go:382",
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:331#buildPublicationGate",
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:331",
           "result": "checked",
-          "observation": "Привязки параметров читаются в теле. t - internal/reviewaudit/naming_runtime_publication_test.go:383."
+          "observation": "Привязки параметров читаются в теле. t - internal/reviewaudit/naming_runtime_publication_test.go:332."
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication_test.go:391#setPublicationPayload",
-          "location": "internal/reviewaudit/naming_runtime_publication_test.go:391",
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:345#checkPublicationGate",
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:345",
           "result": "checked",
-          "observation": "Привязки параметров читаются в теле. t - internal/reviewaudit/naming_runtime_publication_test.go:392, entry - internal/reviewaudit/naming_runtime_publication_test.go:397, run - internal/reviewaudit/naming_runtime_publication_test.go:393."
+          "observation": "Привязки параметров читаются в теле. t - internal/reviewaudit/naming_runtime_publication_test.go:346, bin - internal/reviewaudit/naming_runtime_publication_test.go:349, root - internal/reviewaudit/naming_runtime_publication_test.go:347, base - internal/reviewaudit/naming_runtime_publication_test.go:349, want - internal/reviewaudit/naming_runtime_publication_test.go:352."
+        },
+        {
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:361#publicationFixturePacket",
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:361",
+          "result": "checked",
+          "observation": "Привязки параметров читаются в теле. t - internal/reviewaudit/naming_runtime_publication_test.go:362, root - internal/reviewaudit/naming_runtime_publication_test.go:363, commit - internal/reviewaudit/naming_runtime_publication_test.go:363, entry - internal/reviewaudit/naming_runtime_publication_test.go:365, cache - internal/reviewaudit/naming_runtime_publication_test.go:363."
+        },
+        {
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:378#publicationFixtureKey",
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:378",
+          "result": "checked",
+          "observation": "Привязки параметров читаются в теле. t - internal/reviewaudit/naming_runtime_publication_test.go:379."
+        },
+        {
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:387#publicationGoCache",
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:387",
+          "result": "checked",
+          "observation": "Привязки параметров читаются в теле. t - internal/reviewaudit/naming_runtime_publication_test.go:388."
+        },
+        {
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:396#setPublicationPayload",
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:396",
+          "result": "checked",
+          "observation": "Привязки параметров читаются в теле. t - internal/reviewaudit/naming_runtime_publication_test.go:397, entry - internal/reviewaudit/naming_runtime_publication_test.go:402, run - internal/reviewaudit/naming_runtime_publication_test.go:398."
         },
         {
           "object": "internal/reviewaudit/naming_template_source.go:12#nameTemplateFromSource",
@@ -40200,6 +40275,12 @@
           "location": "internal/reviewaudit/observation_failure_test.go:12",
           "result": "checked",
           "observation": "Параметр t передаётся синтетической фикстуре и всем веткам сравнения, в том числе t.Fatal при расхождении статуса и audit-progress."
+        },
+        {
+          "object": "internal/reviewaudit/naming_runtime_publication.go:107#hasReadAtDestination",
+          "location": "internal/reviewaudit/naming_runtime_publication.go:107",
+          "result": "checked",
+          "observation": "Привязки параметров читаются в теле. run - internal/reviewaudit/naming_runtime_publication.go:108."
         }
       ],
       "id": "common-style:STYLE-006",
@@ -41843,37 +41924,6 @@
           }
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication.go:25",
-          "location": "internal/reviewaudit/naming_runtime_publication.go:173",
-          "observation": "Объясняет связь результата пары прогонов с конкретным вызовом исходной ревизии и единым относительным путём.",
-          "result": "checked",
-          "comment_quote": "nameRuntimePublicationRecord binds the observer's two runs to an os.Link call in the audited revision.",
-          "facts": {
-            "claim": [
-              {
-                "location": "internal/reviewaudit/naming_runtime_publication.go:173",
-                "text": "Проверка читает исходник из run.Commit, находит именно вызов os.Link на run.At и сверяет оба его аргумента. Заключение о положительном и отрицательном прогонах берётся из одной записи.",
-                "quote": "nameRuntimePublicationRecord binds the observer's two runs to an os.Link call in the audited revision.",
-                "value": "sameNameExpression(call, run.Call)",
-                "verdict": "checked"
-              },
-              {
-                "location": "internal/reviewaudit/naming_runtime_publication.go:108",
-                "text": "И временный, и конечный путь каждого прогона должны иметь переносимый относительный вид. validPublicationPath отвергает точку, абсолютный путь и сегменты .., независимая фикстура строит пути от двух t.TempDir.",
-                "quote": "Paths are relative to each run's fixture root.",
-                "value": "validPublicationPath(run.TemporaryPath)",
-                "verdict": "checked"
-              }
-            ],
-            "purpose": [
-              {
-                "location": "internal/reviewaudit/naming_runtime_publication.go:173",
-                "text": "Объясняет связь результата пары прогонов с конкретным вызовом исходной ревизии и единым относительным путём."
-              }
-            ]
-          }
-        },
-        {
           "object": "internal/reviewaudit/naming_runtime_publication_test.go:23",
           "location": "internal/reviewaudit/naming_runtime_publication_test.go:81",
           "observation": "Тестовый наблюдатель исполняет проверяемый Go-файл и приложенный драйвер в временной директории.",
@@ -43115,15 +43165,15 @@
           }
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication.go:148",
-          "location": "internal/reviewaudit/naming_runtime_publication.go:181",
+          "object": "internal/reviewaudit/naming_runtime_publication.go:150",
+          "location": "internal/reviewaudit/naming_runtime_publication.go:183",
           "observation": "Указывает, что разбор и сопоставление цитат основаны на неизменном исходнике одного коммита.",
           "result": "checked",
           "comment_quote": "Parse and check the words against the same immutable blob.",
           "facts": {
             "claim": [
               {
-                "location": "internal/reviewaudit/naming_runtime_publication.go:181",
+                "location": "internal/reviewaudit/naming_runtime_publication.go:183",
                 "text": "Исходник из Git помещён в frozen.cache и разбирается как body; слова сверяются по этому же cache.",
                 "quote": "Parse and check the words against the same immutable blob.",
                 "value": "\u0026frozen",
@@ -43132,7 +43182,7 @@
             ],
             "purpose": [
               {
-                "location": "internal/reviewaudit/naming_runtime_publication.go:181",
+                "location": "internal/reviewaudit/naming_runtime_publication.go:183",
                 "text": "Указывает, что разбор и сопоставление цитат основаны на неизменном исходнике одного коммита."
               }
             ]
@@ -43955,6 +44005,37 @@
               }
             ]
           }
+        },
+        {
+          "object": "internal/reviewaudit/naming_runtime_publication.go:25",
+          "location": "internal/reviewaudit/naming_runtime_publication.go:175",
+          "observation": "Объясняет связь результата пары прогонов с конкретным вызовом исходной ревизии и единым относительным путём.",
+          "result": "checked",
+          "comment_quote": "nameRuntimePublicationRecord binds the observer's two runs to an os.Link call in the audited revision.",
+          "facts": {
+            "claim": [
+              {
+                "location": "internal/reviewaudit/naming_runtime_publication.go:175",
+                "text": "Проверка читает исходник из run.Commit, находит именно вызов os.Link на run.At и сверяет оба его аргумента. Заключение о положительном и отрицательном прогонах берётся из одной записи.",
+                "quote": "nameRuntimePublicationRecord binds the observer's two runs to an os.Link call in the audited revision.",
+                "value": "sameNameExpression(call, run.Call)",
+                "verdict": "checked"
+              },
+              {
+                "location": "internal/reviewaudit/naming_runtime_publication.go:109",
+                "text": "И временный, и конечный путь каждого прогона должны иметь переносимый относительный вид. validPublicationPath отвергает точку, абсолютный путь и сегменты .., независимая фикстура строит пути от двух t.TempDir.",
+                "quote": "Paths are relative to each run's fixture root.",
+                "value": "validPublicationPath(run.TemporaryPath)",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "internal/reviewaudit/naming_runtime_publication.go:175",
+                "text": "Объясняет связь результата пары прогонов с конкретным вызовом исходной ревизии и единым относительным путём."
+              }
+            ]
+          }
         }
       ],
       "files": [
@@ -44100,7 +44181,7 @@
           "objects": [
             "internal/reviewaudit/naming_runtime_publication.go:22",
             "internal/reviewaudit/naming_runtime_publication.go:25",
-            "internal/reviewaudit/naming_runtime_publication.go:148"
+            "internal/reviewaudit/naming_runtime_publication.go:150"
           ]
         },
         {
@@ -44363,7 +44444,7 @@
         "internal/reviewaudit/naming_python_result.go:102",
         "internal/reviewaudit/naming_runtime_publication.go:22",
         "internal/reviewaudit/naming_runtime_publication.go:25",
-        "internal/reviewaudit/naming_runtime_publication.go:148",
+        "internal/reviewaudit/naming_runtime_publication.go:150",
         "internal/reviewaudit/naming_runtime_publication_test.go:23",
         "internal/reviewaudit/naming_template_source.go:10",
         "internal/reviewaudit/naming_write.go:34",
@@ -44678,9 +44759,9 @@
           ]
         },
         {
-          "object": "internal/reviewaudit/naming_runtime_publication.go:148",
+          "object": "internal/reviewaudit/naming_runtime_publication.go:150",
           "symbol": "nameRuntimePublicationRecord.checkSource",
-          "location": "internal/reviewaudit/naming_runtime_publication.go:148",
+          "location": "internal/reviewaudit/naming_runtime_publication.go:150",
           "comment_fragments": [
             "Parse and check the words against the same immutable blob."
           ]
@@ -45376,7 +45457,7 @@
             ],
             "implementation": [
               {
-                "location": "internal/reviewaudit/naming_runtime_publication_test.go:290",
+                "location": "internal/reviewaudit/naming_runtime_publication_test.go:295",
                 "text": "Синтетический адаптер успешно проходит цепочку назначения, принятия и чтения воротами. Контроли подмены результатов отклоняются отдельно."
               }
             ]
@@ -45429,7 +45510,7 @@
       "evidence": [
         {
           "object": "Протокол квитанций",
-          "location": "internal/reviewaudit/naming_runtime_publication_test.go:277",
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:282",
           "observation": "В тесте проверен вход agentctl attest и решение ворот на коммите с записанной квитанцией.",
           "result": "checked"
         },
@@ -45481,7 +45562,7 @@
         },
         {
           "object": "Диагностика наблюдения",
-          "location": "internal/reviewaudit/naming_runtime_publication_test.go:315",
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:320",
           "observation": "При отключении записи состояния через Go overlay прежнее несоответствие воспроизводится. Фактическое состояние на новой версии проверено через реальную CLI-команду на стенде.",
           "result": "checked"
         },
@@ -45575,19 +45656,19 @@
         },
         {
           "object": "TestAgentctlAttestRecordsPublication",
-          "location": "internal/reviewaudit/naming_runtime_publication_test.go:277",
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:282",
           "observation": "Тест интеграционный: запускает собранный agentctl и адаптер, внешние процессы Git и тестового ssh-agent. Затем отдельно проверяются ворота собранного shipctl.",
           "result": "checked",
           "facts": {
             "test": [
               {
-                "location": "internal/reviewaudit/naming_runtime_publication_test.go:277",
+                "location": "internal/reviewaudit/naming_runtime_publication_test.go:282",
                 "text": "Точка входа тестового сценария."
               }
             ],
             "dependency": [
               {
-                "location": "internal/reviewaudit/naming_runtime_publication_test.go:290",
+                "location": "internal/reviewaudit/naming_runtime_publication_test.go:295",
                 "text": "Тест интеграционный: запускает собранный agentctl и адаптер, внешние процессы Git и тестового ssh-agent. Затем отдельно проверяются ворота собранного shipctl."
               }
             ],
@@ -45934,13 +46015,13 @@
         },
         {
           "object": "Отказы независимого наблюдения",
-          "location": "internal/reviewaudit/naming_runtime_publication_test.go:315",
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:320",
           "result": "checked",
           "observation": "Интеграционный тест запускает отдельный процесс agentctl, shell-адаптер и одноразовый SSH-агент, использует временный Git-проект и синтетический профиль.",
           "facts": {
             "test": [
               {
-                "location": "internal/reviewaudit/naming_runtime_publication_test.go:315",
+                "location": "internal/reviewaudit/naming_runtime_publication_test.go:320",
                 "text": "Точка входа проверяемого сценария."
               }
             ],
@@ -46112,7 +46193,7 @@
             ],
             "search": [
               {
-                "location": "internal/reviewaudit/naming_runtime_publication_test.go:290",
+                "location": "internal/reviewaudit/naming_runtime_publication_test.go:295",
                 "text": "Просмотрены TestAgentctlAttestRecordsPublication и TestAgentctlAttestRecordsPublicationFailures. Они запускают CLI и проверяют квитанции и ошибки, без сравнения дедлайнов партий.",
                 "value": "integration"
               }
@@ -47311,7 +47392,7 @@
         },
         {
           "object": "Восстановление диагностики",
-          "location": "internal/reviewaudit/naming_runtime_publication_test.go:315",
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:320",
           "observation": "Тест отдельно подтверждает причины успешных и неуспешных наблюдений. Контроль с отключённым сохранением воспроизводит прежнее расхождение статусов.",
           "result": "checked"
         }

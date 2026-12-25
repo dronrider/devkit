@@ -3,6 +3,7 @@ package reviewaudit
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"slices"
@@ -17,12 +18,33 @@ type reviewTreePair struct {
 type reviewTreeDelta struct {
 	root       string
 	head, base map[string]bool
+	changes    map[bool]map[string]bool
 	pairs      map[bool]reviewTreePair
 	trees      map[string]map[string]string
 	maps       map[reviewTreePair]map[string]reviewLineMap
 }
 
 func compareReviewTrees(root, path string, old, fresh Report) (*reviewTreeDelta, error) {
+	delta, err := readReviewTrees(root, old, fresh)
+	if err != nil {
+		return nil, err
+	}
+	delta.head = codeChanges(root, path, delta.changes[false])
+	delta.base = codeChanges(root, path, delta.changes[true])
+	return delta, nil
+}
+
+func codeChanges(root, path string, changes map[string]bool) map[string]bool {
+	code := make(map[string]bool)
+	for name := range changes {
+		if !excluded(root, path, name) {
+			code[name] = true
+		}
+	}
+	return code
+}
+
+func readReviewTrees(root string, old, fresh Report) (*reviewTreeDelta, error) {
 	delta := &reviewTreeDelta{
 		root: root,
 		pairs: map[bool]reviewTreePair{
@@ -47,14 +69,16 @@ func compareReviewTrees(root, path string, old, fresh Report) (*reviewTreeDelta,
 		tree := make(map[string]string)
 		for _, row := range strings.Split(body, "\x00") {
 			info, name, ok := strings.Cut(row, "\t")
-			if ok && !excluded(root, path, name) {
+			if ok {
 				tree[name] = info
 			}
 		}
 		delta.trees[rev] = tree
 	}
-	delta.head = changedTreeEntries(delta.trees[old.HeadSHA], delta.trees[fresh.HeadSHA])
-	delta.base = changedTreeEntries(delta.trees[old.BaseSHA], delta.trees[fresh.BaseSHA])
+	delta.changes = map[bool]map[string]bool{
+		false: changedTreeEntries(delta.trees[old.HeadSHA], delta.trees[fresh.HeadSHA]),
+		true:  changedTreeEntries(delta.trees[old.BaseSHA], delta.trees[fresh.BaseSHA]),
+	}
 	return delta, nil
 }
 
@@ -77,10 +101,8 @@ func (d *reviewTreeDelta) transfer(prior, rule *Rule, ev Evidence) (Evidence, st
 	if len(ev.Dependencies) == 0 {
 		return ev, "изменился код или база, граница зависимостей свидетельства неизвестна"
 	}
-	for _, dep := range ev.Dependencies {
-		if reason := d.checkDependency(dep); reason != "" {
-			return ev, reason
-		}
+	if reason := d.checkDependencies(ev.Dependencies, true); reason != "" {
+		return ev, reason
 	}
 	location, err := d.transferReference(ev.Location, ev.Dependencies, true)
 	if err != nil {
@@ -152,7 +174,39 @@ func (d *reviewTreeDelta) matchTarget(prior, rule *Rule, ev, updated Evidence) e
 	return nil
 }
 
-func (d *reviewTreeDelta) checkDependency(dep string) string {
+func checkRecordedDependencies(root string, report, snapshot Report) error {
+	var delta *reviewTreeDelta
+	var issues []error
+	for _, rule := range report.Rules {
+		for _, entry := range rule.Evidence {
+			if len(entry.Dependencies) == 0 {
+				continue
+			}
+			if delta == nil {
+				var err error
+				delta, err = readReviewTrees(root, report, snapshot)
+				if err != nil {
+					return fmt.Errorf("сверка зависимостей аудита: %w", err)
+				}
+			}
+			if reason := delta.checkDependencies(entry.Dependencies, false); reason != "" {
+				issues = append(issues, newObjectIssue(rule.ID, evidenceKey{entry.Object, entry.Check}, "%s", reason))
+			}
+		}
+	}
+	return errors.Join(issues...)
+}
+
+func (d *reviewTreeDelta) checkDependencies(dependencies []string, relocateLines bool) string {
+	for _, dep := range dependencies {
+		if reason := d.checkDependency(dep, relocateLines); reason != "" {
+			return reason
+		}
+	}
+	return ""
+}
+
+func (d *reviewTreeDelta) checkDependency(dep string, relocateLines bool) string {
 	name := strings.TrimSuffix(dep, "/")
 	if name == "." || !filepath.IsLocal(name) || filepath.ToSlash(filepath.Clean(name)) != name {
 		return fmt.Sprintf("недопустимая зависимость %q", dep)
@@ -160,25 +214,35 @@ func (d *reviewTreeDelta) checkDependency(dep string) string {
 	known := false
 	// Consult both sides of a rebase even when HEAD and the task patch match.
 	for _, fromBase := range []bool{true, false} {
-		changes, boundary := d.head, "код"
+		boundary := "код"
 		if fromBase {
-			changes, boundary = d.base, "база"
+			boundary = "база"
 		}
+		changes := d.changes[fromBase]
 		pair := d.pairs[fromBase]
+		old, fresh := d.trees[pair.from], d.trees[pair.to]
+		for parent := filepath.Dir(name); parent != "."; parent = filepath.Dir(parent) {
+			if old[parent] != "" || fresh[parent] != "" {
+				return fmt.Sprintf("зависимость %s проходит через файл или ссылку %s (%s)", dep, parent, boundary)
+			}
+		}
 		if dep == name {
-			previous := d.trees[pair.from][name]
+			previous := old[name]
 			if previous != "" && !regularTreeFile(previous) {
 				return fmt.Sprintf("зависимость %s не является обычным файлом снимка", dep)
 			}
 			known = known || previous != ""
-			if changes[name] && d.lineMap(pair, name).err != nil {
+			if changes[name] && (!relocateLines || d.lineMap(pair, name).err != nil) {
 				return fmt.Sprintf("изменилась зависимость %s (%s)", dep, boundary)
 			}
 			continue
 		}
-		for path := range d.trees[pair.from] {
+		if old[name] != "" || fresh[name] != "" {
+			return fmt.Sprintf("зависимость %s должна быть каталогом (%s)", dep, boundary)
+		}
+		for path, entry := range old {
 			if strings.HasPrefix(path, dep) {
-				if !regularTreeFile(d.trees[pair.from][path]) {
+				if !regularTreeFile(entry) {
 					return fmt.Sprintf("в зависимости %s есть ссылка или подмодуль", dep)
 				}
 				known = true
@@ -246,7 +310,7 @@ func (d *reviewTreeDelta) transferReference(ref string, dependencies []string, r
 		if required || looksLikeFile {
 			return "", fmt.Errorf("место %q не подтверждено прежним деревом", ref)
 		}
-		for _, changed := range []map[string]bool{d.head, d.base} {
+		for _, changed := range d.changes {
 			for path := range changed {
 				if strings.Contains(ref, path+":") {
 					return "", fmt.Errorf("ссылку в свободном тексте нужно сверить после изменения дерева")

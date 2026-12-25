@@ -345,7 +345,9 @@ func retainRuleEntries(prior, rule *Rule, issues incrementalIssues, delta *revie
 			reason = "проверка прежнего свидетельства: " + oneLine(issues.entry(ev).Error())
 		case !sameHead && ev.ObjectComparison != nil && ev.ObjectComparison.Proof != nil && ev.ObjectComparison.Proof.Runtime != nil:
 			reason = "подтверждение исполнения привязано к прежнему HEAD"
-		case !sameScope:
+		case sameScope:
+			reason = delta.checkDependencies(ev.Dependencies, false)
+		default:
 			ev, reason = delta.transfer(prior, rule, ev)
 		}
 		if reason != "" {

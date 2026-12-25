@@ -36,7 +36,7 @@ func CoverageWithNextSteps(root, path, id, summaryPath, request string) ([]strin
 	if err != nil {
 		return nil, errors.Join(gaps, err)
 	}
-	return nameNextSteps(r, errors.Join(gaps, checkArchitecture(r.Architecture),
+	return nameNextSteps(r, errors.Join(gaps, checkRecordedDependencies(root, r, now), checkArchitecture(r.Architecture),
 		checkNames(root, path, output, r), checkCoverage(r, string(summary)),
 		checkQueryEvidence(root, path, output, path, r),
 		checkComments(root, path, output, r), checkMissingFiles(root, r, now),

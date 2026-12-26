@@ -150,9 +150,9 @@ func reserveClone(a, b, id, session string) (tasklink.Link, error) {
 		first, second = second, first
 	}
 	for _, root := range []string{first, second} {
-		release, err := tasklink.BoardFence(root)
+		release, err := tasklink.TryBoardFence(root)
 		if err != nil {
-			return tasklink.Link{}, err
+			return tasklink.Link{}, fmt.Errorf("повторите старт после завершения записи доски %s: %w", root, err)
 		}
 		defer release()
 	}

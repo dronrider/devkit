@@ -101,7 +101,7 @@ func update(root, id string, apply func(*task) error) error {
 		return err
 	}
 	root = plans.BoardRoot(root)
-	release, err := tasklink.Writer(root, id)
+	release, err := tasklink.LockWriter(root, id)
 	if err != nil {
 		return err
 	}

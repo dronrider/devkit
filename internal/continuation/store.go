@@ -12,6 +12,7 @@ import (
 
 	"github.com/dronrider/devkit/internal/drafttx"
 	"github.com/dronrider/devkit/internal/plans"
+	"github.com/dronrider/devkit/internal/tasklink"
 )
 
 type run struct {
@@ -36,6 +37,17 @@ func location(root, id string) (string, error) {
 	if _, err := plans.TaskPath(id); err != nil {
 		return "", err
 	}
+	link, err := tasklink.Lookup(root, id)
+	if err != nil {
+		return "", err
+	}
+	if link != nil && link.Recovered {
+		return filepath.Join(link.Dir(), "owner.json"), nil
+	}
+	return localLocation(root, id)
+}
+
+func localLocation(root, id string) (string, error) {
 	dir, err := drafttx.ServiceDir(root)
 	if err != nil {
 		return "", err

@@ -62,12 +62,16 @@ func RunTests(root, id, key string, argv []string, out, stderr io.Writer) error 
 	if runErr != nil {
 		result = trace.RunFailed
 	}
-	release, err := tasklink.Writer(plans.BoardRoot(root), id)
+	release, err := tasklink.LockWriter(plans.BoardRoot(root), id)
 	if err != nil {
 		return err
 	}
 	defer release()
-	if s.scope != "" {
+	if s.scope == "" {
+		if linked, err := tasklink.Exists(s.root, id); err != nil || linked {
+			return fmt.Errorf("владелец изменился во время прогона. Повторите проверку в рабочей копии %s", id)
+		}
+	} else {
 		current, err := load(root, id)
 		if err != nil {
 			return err

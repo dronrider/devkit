@@ -20,6 +20,7 @@ import (
 	"github.com/dronrider/devkit/internal/plans"
 	"github.com/dronrider/devkit/internal/publication"
 	"github.com/dronrider/devkit/internal/taskhead"
+	"github.com/dronrider/devkit/internal/tasklink"
 )
 
 type codexInput struct {
@@ -64,6 +65,10 @@ func codexSessionPath(root, session string) (string, error) {
 // The task lock cannot serialize two different tasks competing for one chat.
 // Lock a stable sibling because each save replaces the session inode.
 func lockCodexSession(path string) (*os.File, error) {
+	return openCodexLock(path, syscall.LOCK_EX)
+}
+
+func openCodexLock(path string, mode int) (*os.File, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 		return nil, err
 	}
@@ -71,7 +76,7 @@ func lockCodexSession(path string) (*os.File, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX); err != nil {
+	if err := syscall.Flock(int(f.Fd()), mode); err != nil {
 		f.Close()
 		return nil, err
 	}
@@ -116,12 +121,15 @@ func cmdCodex(start string, args []string, in io.Reader) (string, error) {
 		raw, err := json.Marshal(answer)
 		return string(raw), err
 	}
+	if len(args) == 4 && args[0] == "recover" && args[2] == "--from" && args[3] != "" {
+		return codexRecover(start, args[3], strings.ToUpper(args[1]), continuationEngine())
+	}
 	asJSON := len(args) == 3 && args[0] == "bind" && args[2] == "--json"
 	if asJSON {
 		args = args[:2]
 	}
 	if len(args) != 2 || args[0] != "check-link" && args[0] != "bind" && args[0] != "resume" && args[0] != "status" {
-		return "", fmt.Errorf("ожидалось codex bind <ID> [--json], codex resume|status <ID> или codex hook")
+		return "", fmt.Errorf("ожидалось codex bind <ID> [--json], codex recover <ID> --from <копия>, codex resume|status <ID> или codex hook")
 	}
 	msg, err := codexAttach(start, args[0], strings.ToUpper(args[1]), asJSON, continuationEngine())
 	if errors.Is(err, os.ErrPermission) {
@@ -135,6 +143,10 @@ func codexNested() bool {
 }
 
 func codexAttach(start, op, task string, asJSON bool, engine continuation.Engine) (string, error) {
+	return attachCodexFrom(start, op, task, "", asJSON, engine)
+}
+
+func attachCodexFrom(start, op, task, from string, asJSON bool, engine continuation.Engine) (string, error) {
 	root, err := findRoot(start)
 	if err != nil {
 		return "", err
@@ -170,8 +182,8 @@ func codexAttach(start, op, task string, asJSON bool, engine continuation.Engine
 			return "", fmt.Errorf("этот ход принадлежит другому клиенту Codex, вернитесь в исходный чат")
 		}
 	}
-	// A failed session write can leave a committed owner. Keep its task
-	// visible to the next attach even if the session file itself was lost.
+	// Keep the owner discoverable when saving the next session record fails.
+	// If the turn record is missing, a trusted prompt must register it again.
 	pending := path + ".pending"
 	if op != "status" {
 		raw, err := os.ReadFile(pending)
@@ -190,7 +202,7 @@ func codexAttach(start, op, task string, asJSON bool, engine continuation.Engine
 				return "", fmt.Errorf("у чата уже есть активная задача %s. Проверьте agentctl codex status %s и восстановите связь через agentctl codex bind %s", previous, previous, previous)
 			}
 		}
-		if op == "check-link" {
+		if op == "check-link" || from != "" {
 			ok, err := engine.Supported(root, codexRequest(id, "bind", nil).Source)
 			if err != nil {
 				return "", err
@@ -198,9 +210,26 @@ func codexAttach(start, op, task string, asJSON bool, engine continuation.Engine
 			if !ok {
 				return "", fmt.Errorf("проверьте профиль и текущий ход Codex в исходном проекте")
 			}
-			return session.Turn, nil
+			if from == "" {
+				return session.Turn, nil
+			}
+			if session.Task == task && session.Binding != nil {
+				existing, err := tasklink.Lookup(root, task)
+				if err != nil {
+					return "", err
+				}
+				if existing == nil || existing.RunID != session.Binding.RunID {
+					return "", fmt.Errorf("сверьте прежнюю привязку %s в исходном чате", task)
+				}
+			}
+			if err := drafttx.WriteLocal(pending, []byte(task)); err != nil {
+				return "", err
+			}
+			if err := recoverOwner(engine, root, from, task, id); err != nil {
+				return "", err
+			}
 		}
-		if session.Task != task || session.Binding == nil {
+		if from == "" && (session.Task != task || session.Binding == nil) {
 			if err := drafttx.WriteLocal(pending, []byte(task)); err != nil {
 				return "", err
 			}
@@ -215,7 +244,7 @@ func codexAttach(start, op, task string, asJSON bool, engine continuation.Engine
 		return "", err
 	}
 	answer := strings.TrimSpace(strings.Join([]string{res.Stage, res.Reason, res.Resume}, " "))
-	if op == "bind" && !res.CodexBound() {
+	if op == "bind" && !res.CodexBound() && !(from != "" && res.Outcome == "stopped" && res.Binding != nil) {
 		return "", fmt.Errorf("привязка %s не подтверждена. %s", task, answer)
 	}
 	if op != "status" && res.Binding != nil && res.Outcome != "ignored" &&
@@ -244,6 +273,14 @@ func codexAttach(start, op, task string, asJSON bool, engine continuation.Engine
 			return string(raw), err
 		}
 		answer = fmt.Sprintf("%s, чат %s, проект %s, запуск %s. %s", task, id, saved.Binding.ProjectID, saved.Binding.RunID, answer)
+	}
+	if from != "" {
+		answer += " Рабочая копия " + from + "."
+		if res.Outcome == "bound" && res.Delivery == nil {
+			answer += " Автопродолжение подключено. Stop проверит следующий этап."
+		} else {
+			answer += " Автопродолжение приостановлено."
+		}
 	}
 	if res.Assignment != nil {
 		answer += "\n" + res.Assignment.Instruction

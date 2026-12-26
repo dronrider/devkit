@@ -694,7 +694,11 @@ func Put(home, root, id string, s Stage) error {
 		return err
 	}
 	defer release()
+	return PutLocked(home, root, id, s)
+}
 
+// PutLocked вызывается при уже взятом tasklink.Writer для той же задачи.
+func PutLocked(home, root, id string, s Stage) error {
 	if home == "" {
 		return fmt.Errorf("домашней директории не видно, этап записывать некуда")
 	}

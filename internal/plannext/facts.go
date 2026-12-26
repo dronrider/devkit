@@ -47,10 +47,11 @@ type operationFact struct {
 }
 
 type facts struct {
-	Version    int                      `json:"version"`
-	Hold       *Hold                    `json:"hold,omitempty"`
-	Results    map[string]receipt       `json:"results,omitempty"`
-	Operations map[string]operationFact `json:"operations,omitempty"`
+	Assignments map[string]*assignment   `json:"assignments,omitempty"`
+	Version     int                      `json:"version"`
+	Hold        *Hold                    `json:"hold,omitempty"`
+	Results     map[string]receipt       `json:"results,omitempty"`
+	Operations  map[string]operationFact `json:"operations,omitempty"`
 }
 
 func (s *task) track() string {
@@ -203,6 +204,9 @@ func Record(root, id string, r Result) error {
 			return fmt.Errorf("решение изменилось: прочитайте agentctl plan next ещё раз")
 		}
 		step, _ := s.snapshot.Current().Template.Stage(r.StepKey)
+		if s.facts.Assignments[step.Key] != nil && codexRole(step) != "" {
+			return fmt.Errorf("поручение Codex подтверждается через agentctl plan collect")
+		}
 		if !reportable(step) {
 			return fmt.Errorf("этап «%s» подтверждается своим проверяющим", step.Title)
 		}

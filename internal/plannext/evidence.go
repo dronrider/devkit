@@ -118,7 +118,10 @@ func (s *task) operation(step plans.Stage) (outcome, bool) {
 func (s *task) evidence(step plans.Stage) outcome {
 	resume := "Выполнить этап «" + step.Title + "» и подтвердить результат."
 	ready := func(code, why string) outcome { return transition(Ready, code, why, resume) }
-	if !operationTrace(step.Trace) && (trace.PlanException(s.ctx.Doc, step.Title, step.Key, step.Trace) ||
+	if a := s.facts.Assignments[step.Key]; a != nil && codexRole(step) != "" {
+		return s.assignedEvidence(step, a)
+	}
+	if step.Confirm == plans.ConfirmAuto && !operationTrace(step.Trace) && (trace.PlanException(s.ctx.Doc, step.Title, step.Key, step.Trace) ||
 		trace.PlanException(s.boardDoc, step.Title, step.Key, step.Trace)) {
 		return pass("skip_exception", "В карточке записано исключение с причиной.")
 	}
@@ -127,8 +130,12 @@ func (s *task) evidence(step plans.Stage) outcome {
 		return result
 	}
 	if reportable(step) {
-		resume = "После выполнения запишите итог: agentctl plan record " + s.id + " " + step.Key +
-			" --progress <отпечаток> --outcome passed --note <результат>."
+		if codexRole(step) != "" {
+			resume = "В Codex выполните agentctl plan dispatch " + s.id + " " + step.Key + ". Передайте поручение отдельному исполнителю."
+		} else {
+			resume = "После выполнения запишите итог: agentctl plan record " + s.id + " " + step.Key +
+				" --progress <отпечаток> --outcome passed --note <результат>."
+		}
 		r, ok := s.facts.Results[step.Key]
 		if ok && r.Track == s.track() && (r.Tree == "" || r.Tree == s.subject) {
 			switch r.Outcome {
@@ -147,6 +154,7 @@ func (s *task) evidence(step plans.Stage) outcome {
 		return s.testEvidence(step)
 	case trace.WordReview:
 		if err := s.review(); err != nil {
+			resume = "Запустите независимое ревью. В Codex выполните agentctl plan dispatch " + s.id + " " + step.Key + "."
 			return ready("review_required", err.Error())
 		}
 	case trace.WordMerged:
@@ -243,20 +251,25 @@ func (s *task) testEvidence(step plans.Stage) outcome {
 }
 
 func completedStage(s *task, kind string) bool {
+	item, ok := s.latestStage(kind)
+	return ok && item.Ended() && item.Work != ""
+}
+
+func (s *task) latestStage(kind string) (stage.Stage, bool) {
 	lines, pending := s.stageSources()
 	for i := len(pending) - 1; i >= 0; i-- {
 		item := pending[i]
 		if item.Kind == kind {
-			return item.Ended() && item.Work != ""
+			return item, true
 		}
 	}
 	for i := len(lines) - 1; i >= 0; i-- {
 		item, _, ok := stage.ParseLine(lines[i])
 		if ok && item.Kind == kind {
-			return item.Ended() && item.Work != ""
+			return item, true
 		}
 	}
-	return false
+	return stage.Stage{}, false
 }
 
 func (s *task) stageSources() ([]string, []stage.Stage) {
@@ -277,6 +290,10 @@ func (s *task) docFor(heading string) string {
 }
 
 func (s *task) review() error {
+	return s.validateReview(true)
+}
+
+func (s *task) validateReview(requireStage bool) error {
 	if s.head == "" {
 		return fmt.Errorf("нужно рабочее дерево для независимого ревью")
 	}
@@ -290,7 +307,7 @@ func (s *task) review() error {
 	if !s.reviewCurrent(doc) {
 		return fmt.Errorf("нет чистого вердикта независимого ревью на текущей версии")
 	}
-	if !completedStage(s, stage.Review) {
+	if requireStage && !completedStage(s, stage.Review) {
 		return fmt.Errorf("нет завершённого независимого этапа ревью")
 	}
 	audit, err := reviewaudit.Path(s.root, s.id, true)

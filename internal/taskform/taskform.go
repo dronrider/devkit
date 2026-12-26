@@ -350,22 +350,15 @@ func IsReviewLevel(line string) bool {
 	return reviewLevelRe.MatchString(strings.TrimSpace(line))
 }
 
-// Exception говорит, гасит ли файл задачи ворот именем gate пометкой-
-// исключением. Формат тот же, что у override в pick («Модель:»/«Эффорт:»):
-// маркерная строка «- Исключение: <ворота>» с необязательным поясняющим хвостом
-// в скобках, который отбрасывается. Ворота независимы, строк в файле может быть
-// несколько, по каждой берётся своя. Строка внутри ограждённого блока не
-// считается: в файл задачи вкладывается реальный вывод команд, и процитированная
-// пометка не должна гасить ворот. Регистр нестрогий: «тесты» и «Тесты» одно и то
-// же, писать надо имя ворот из списка выше, а не синоним.
-//
-// Разбор общий у ворот слияния (shipctl) и ворот перевода в Check (taskctl):
-// пометку пишет один человек на один файл, и разойтись двум копиям на форме
-// строки значило бы гасить ворота через раз.
+// Exception проверяет общую для плана и ворот строку с причиной.
+// После закрывающей скобки допустима одна точка.
 func Exception(doc, gate string) bool {
+	return HasException(doc, gate)
+}
+
+func HasException(doc string, names ...string) bool {
 	lines := strings.Split(doc, "\n")
 	mask, _ := FenceMask(lines)
-	gate = strings.ToLower(gate)
 	for i, ln := range lines {
 		if mask[i] {
 			continue
@@ -375,15 +368,34 @@ func Exception(doc, gate string) bool {
 		if !ok {
 			continue
 		}
-		v := strings.TrimSpace(rest)
-		if i := strings.Index(v, "("); i >= 0 {
-			v = strings.TrimSpace(v[:i])
+		name, tail, found := strings.Cut(strings.TrimSuffix(strings.TrimSpace(rest), "."), "(")
+		why, closed := strings.CutSuffix(tail, ")")
+		if !found || !closed || strings.TrimSpace(why) == "" || !balanced(why) {
+			continue
 		}
-		if v == gate {
-			return true
+		for _, gate := range names {
+			if strings.TrimSpace(name) != "" && strings.EqualFold(strings.TrimSpace(name), gate) {
+				return true
+			}
 		}
 	}
 	return false
+}
+
+func balanced(reason string) bool {
+	depth := 0
+	for _, r := range reason {
+		switch r {
+		case '(':
+			depth++
+		case ')':
+			depth--
+			if depth < 0 {
+				return false
+			}
+		}
+	}
+	return depth == 0
 }
 
 // Начала строк, которыми `taskctl rehearse` отмечает в разделе «Проверка» свой

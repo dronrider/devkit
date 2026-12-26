@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/dronrider/devkit/internal/drafttx"
@@ -51,6 +52,24 @@ func TreeSubject(root string) (string, error) {
 		}
 	}
 	return fmt.Sprintf("%x", part.Sum(nil)), nil
+}
+
+// TaskTexts covers neighbouring documents omitted from the test subject.
+// The task itself is checked by section, excluding workflow receipts.
+func TaskTexts(root, id string, changed []string) (string, error) {
+	paths := slices.Clone(changed)
+	slices.Sort(paths)
+	hash := sha256.New()
+	for _, name := range slices.Compact(paths) {
+		if !strings.HasPrefix(name, "docs/tasks/") || !strings.HasSuffix(name, ".md") || name == "docs/tasks/"+id+".md" {
+			continue
+		}
+		hash.Write([]byte("\x00" + name + "\x00"))
+		if err := hashFile(hash, filepath.Join(root, name)); err != nil && !os.IsNotExist(err) {
+			return "", err
+		}
+	}
+	return fmt.Sprintf("%x", hash.Sum(nil)), nil
 }
 
 // CommittedSubject identifies the checked content of a recorded revision.

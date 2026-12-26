@@ -1,0 +1,141 @@
+package plannext
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/dronrider/devkit/internal/plans"
+	"github.com/dronrider/devkit/internal/stage"
+	"github.com/dronrider/devkit/internal/tasklink"
+)
+
+const parentChat = "11111111-2222-4333-8444-555555555555"
+const separateChat = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"
+
+const editorStage = `
+[copydesk]
+title = "текст"
+by = "субагент"
+confirm = "auto"
+agent = "proofread"
+trace = "stage:вычитка"
+`
+
+func TestCodexWork(t *testing.T) {
+	t.Run("worktree", func(t *testing.T) { checkCodexWork(t, false) })
+	t.Run("linked", func(t *testing.T) { checkCodexWork(t, true) })
+}
+
+func checkCodexWork(t *testing.T, linked bool) {
+	root, tree := fixture(t, editorStage, true)
+	if linked {
+		chat := filepath.Join(t.TempDir(), "chat")
+		g(t, root, "clone", "--local", "--no-hardlinks", root, chat)
+		link, err := tasklink.Prepare(chat, root, sampleID, parentChat)
+		if err != nil {
+			t.Fatal(err)
+		}
+		path, _ := plans.TaskPath(sampleID)
+		data, err := os.ReadFile(filepath.Join(root, path))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := tasklink.Expect(root, sampleID, link.Token, data); err != nil {
+			t.Fatal(err)
+		}
+		if err := link.Activate(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("CODEX_HOME", t.TempDir())
+	run := func(thread, action string, success bool) string {
+		t.Helper()
+		t.Setenv("CODEX_THREAD_ID", thread)
+		out, err := CodexWork(root, sampleID, "copydesk", action, "passed", "Проверена постановка")
+		if (err == nil) != success {
+			t.Fatalf("%s / %s: %q, ошибка %v", thread, action, out, err)
+		}
+		return out
+	}
+	d := want(t, root, Ready, "copydesk")
+	run(parentChat, "dispatch", true)
+	want(t, root, Waiting, "copydesk")
+	run(parentChat, "dispatch", false)
+	run(parentChat, "report", false)
+	run(parentChat, "collect", false)
+	if err := Record(root, sampleID, Result{StepKey: "copydesk", Progress: d.Progress, Outcome: "passed", Note: "сам"}); err == nil {
+		t.Fatal("диспетчер засчитал свой отчёт")
+	}
+	s, err := load(root, sampleID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := s.facts.Assignments["copydesk"]
+	// Временный профиль проверяет разбор событий. Живой прогон идёт отдельно.
+	log := func(parent, work, events string) {
+		meta := fmt.Sprintf(`{"type":"session_meta","payload":{"id":%q,"source":{"subagent":{"thread_spawn":{"parent_thread_id":%q,"agent_path":"/root/%s"}}}}}`, separateChat, parent, work)
+		start := `{"type":"event_msg","payload":{"type":"task_started","turn_id":"turn"}}`
+		put(t, os.Getenv("CODEX_HOME"), filepath.Join("sessions/2026/12/01", "rollout-test-"+separateChat+".jsonl"), meta+"\n"+start+"\n"+events)
+	}
+	log(parentChat, "other", "")
+	run(separateChat, "report", false)
+	log(separateChat, a.Work, "")
+	run(separateChat, "report", false)
+	log(parentChat, a.Work, "")
+	put(t, tree, "docs/tasks/"+sampleID+".md", "# Стенд\n\n## Чего хотим\n\nПравка редактора.\n")
+	answer := run(separateChat, "report", true)
+	run(separateChat, "collect", false)
+	run(parentChat, "collect", false)
+	want(t, root, Waiting, "copydesk")
+	put(t, tree, "docs/tasks/drafts/XR-006.md", "новая версия после отчёта\n")
+	log(parentChat, a.Work, fmt.Sprintf(`{"type":"event_msg","payload":{"type":"task_complete","turn_id":"turn","last_agent_message":%q}}`, answer))
+	run(parentChat, "collect", false)
+	if err := os.Remove(filepath.Join(tree, "docs/tasks/drafts/XR-006.md")); err != nil {
+		t.Fatal(err)
+	}
+	for _, tail := range []string{
+		`{"type":"event_msg","payload":{"type":"turn_aborted","turn_id":"turn"}}`,
+		`{"type":"event_msg","payload":{"type":"task_complete","turn_id":"old","last_agent_message":"старый"}}`,
+		`{"type":"event_msg","payload":{"type":"task_complete","turn_id":"turn","last_agent_message":"другой"}}`,
+	} {
+		log(parentChat, a.Work, tail)
+		run(parentChat, "collect", false)
+	}
+	log(parentChat, a.Work, fmt.Sprintf(`{"type":"event_msg","payload":{"type":"task_complete","turn_id":"turn","last_agent_message":%q}}`, answer))
+	run(parentChat, "collect", true)
+	run(parentChat, "collect", true)
+	want(t, root, Done, "")
+	rec, err := stage.Load(stage.Path(stage.Home(), s.root, sampleID))
+	if err != nil || len(rec.Stages) != 1 || rec.Stages[0].Session != separateChat {
+		t.Fatalf("круг: %+v %v", rec, err)
+	}
+	put(t, tree, "docs/tasks/"+sampleID+".md", "# Стенд\n\n## Чего хотим\n\nДругая редакция.\n")
+	want(t, root, Ready, "copydesk")
+	run(parentChat, "dispatch", true)
+	run(separateChat, "report", false)
+	run(parentChat, "cancel", true)
+	run(parentChat, "collect", false)
+	want(t, root, Ready, "copydesk")
+}
+
+func TestCodexReviewNeedsAudit(t *testing.T) {
+	root, _ := fixture(t, strings.NewReplacer("copydesk", "independent", "proofread", "review-*", "stage:вычитка", "review").Replace(editorStage), true)
+	t.Setenv("CODEX_THREAD_ID", parentChat)
+	if _, err := CodexWork(root, sampleID, "independent", "dispatch", "", ""); err != nil {
+		t.Fatal(err)
+	}
+	want(t, root, Waiting, "independent")
+	if _, err := CodexWork(root, sampleID, "independent", "report", "passed", "Вердикт автора"); err == nil {
+		t.Fatal("автор подменил ревьювера")
+	}
+	s, err := load(root, sampleID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.validateReview(false); err == nil {
+		t.Fatal("ревью без уровня и аудита прошло")
+	}
+}

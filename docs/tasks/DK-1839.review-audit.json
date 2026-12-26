@@ -19,8 +19,8 @@
     ]
   },
   "base_sha": "ffda8218845aeafb5fbae87ea9e32dd35289cd2a",
-  "code_hash": "35759ae74cbde20b6accdd3e39b3e97c3f4388181c9ed4d0b7712028edb7f8fa",
-  "head_sha": "af02c2a6224de3fd8ca9329a1a1c512b10930bae",
+  "code_hash": "47f9781cef7f629ba1ca3a4e02e69a73628999e1caaa37a4f677e557b23a90a2",
+  "head_sha": "4cda28f82a6b5c6f9b2b85eb211f3f866bffcf5c",
   "id": "DK-1839",
   "rules": [
     {
@@ -7219,7 +7219,7 @@
               "word": "analyzer",
               "meaning": "анализатор",
               "fact": "В частичном итоге присутствует отдельный счётчик ограничения анализатора.",
-              "location": "kit/skills/review/audit_progress_test.py:311",
+              "location": "kit/skills/review/audit_progress_test.py:313",
               "result": "checked"
             },
             {
@@ -7233,14 +7233,14 @@
               "word": "is",
               "meaning": "проверка наличия",
               "fact": "Утверждение читает частичный итог.",
-              "location": "kit/skills/review/audit_progress_test.py:309",
+              "location": "kit/skills/review/audit_progress_test.py:311",
               "result": "checked"
             },
             {
               "word": "saved",
               "meaning": "сохранено",
               "fact": "Проверяется существующий review.partial.md.",
-              "location": "kit/skills/review/audit_progress_test.py:308",
+              "location": "kit/skills/review/audit_progress_test.py:310",
               "result": "checked"
             },
             {
@@ -7815,9 +7815,9 @@
           "observation": "Имя обозначает значение, а не операцию изменения данных. Доказательство его состава записано в meaning."
         },
         {
-          "object": "kit/skills/review/audit_progress_test.py:308#partial",
+          "object": "kit/skills/review/audit_progress_test.py:310#partial",
           "check": "meaning",
-          "location": "kit/skills/review/audit_progress_test.py:308",
+          "location": "kit/skills/review/audit_progress_test.py:310",
           "result": "checked",
           "observation": "Текст файла review.partial.md повторного прогона. По нему проверяются код причины и число подпроверок.",
           "symbol": "partial",
@@ -7826,22 +7826,22 @@
               "word": "partial",
               "meaning": "Текст файла review.partial.md повторного прогона",
               "fact": "Текст файла review.partial.md повторного прогона. По нему проверяются код причины и число подпроверок.",
-              "location": "kit/skills/review/audit_progress_test.py:311",
+              "location": "kit/skills/review/audit_progress_test.py:313",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "kit/skills/review/audit_progress_test.py:308#partial",
+          "object": "kit/skills/review/audit_progress_test.py:310#partial",
           "check": "result",
-          "location": "kit/skills/review/audit_progress_test.py:308",
+          "location": "kit/skills/review/audit_progress_test.py:310",
           "result": "not_applicable",
-          "observation": "Объявление связывает имя со значением для чтения. Потребитель в kit/skills/review/audit_progress_test.py:311."
+          "observation": "Объявление связывает имя со значением для чтения. Потребитель в kit/skills/review/audit_progress_test.py:313."
         },
         {
-          "object": "kit/skills/review/audit_progress_test.py:308#partial",
+          "object": "kit/skills/review/audit_progress_test.py:310#partial",
           "check": "writes",
-          "location": "kit/skills/review/audit_progress_test.py:308",
+          "location": "kit/skills/review/audit_progress_test.py:310",
           "result": "not_applicable",
           "observation": "Имя обозначает значение, а не операцию изменения данных. Доказательство его состава записано в meaning."
         },
@@ -8606,23 +8606,6 @@
               "meaning": "объединение состояний",
               "fact": "Обновлённая карта кандидатов сохраняется в состоянии получателя; свежесть берётся пересечением.",
               "location": "internal/reviewaudit/naming_applicability_write.go:101",
-              "result": "checked"
-            }
-          ]
-        },
-        {
-          "object": "internal/reviewaudit/naming_applicability_write.go:106#nameWriteBindings.restore",
-          "check": "meaning",
-          "location": "internal/reviewaudit/naming_applicability_write.go:106",
-          "result": "checked",
-          "observation": "Заменяет содержимое трёх карт получателя сохранённой копией entry и возвращает управление.",
-          "symbol": "restore",
-          "word_checks": [
-            {
-              "word": "restore",
-              "meaning": "восстановить",
-              "fact": "Для каждой карты выполняются clear и maps.Copy из entry.",
-              "location": "internal/reviewaudit/naming_applicability_write.go:111",
               "result": "checked"
             }
           ]
@@ -9678,165 +9661,6 @@
               "consumer": "",
               "use_expression": "namePackageVariable(variable) || writesThroughPointer \u0026\u0026 nameWriteExternal(bindings, variable, parents)"
             }
-          }
-        },
-        {
-          "object": "tools/dashboard/static/app.js:1296#taskStatusFormBlocks",
-          "check": "result",
-          "result": "checked",
-          "location": "tools/dashboard/static/app.js:1355",
-          "observation": "На исходном коде формы наблюдались два отдельных прогона. При ожидании тот же массив передаёт три узла, включая сообщение о статусе. В контроле форма присоединяет два узла из возвращённого массива. DOM и данные этапа заданы фикстурой.",
-          "object_comparison": {
-            "expected": [
-              "task",
-              "Status",
-              "Form",
-              "Blocks"
-            ],
-            "actual": "blocks",
-            "actual_at": "tools/dashboard/static/app.js:1355",
-            "proof": {
-              "expression": "blocks",
-              "words": [
-                {
-                  "word": "task",
-                  "role": "context",
-                  "fact": {
-                    "location": "tools/dashboard/static/app.js:5715",
-                    "quote": "page.append(...(Array.isArray(node) ? node : [node]));",
-                    "value": "Array.isArray(node) ? node : [node]",
-                    "text": "Форма задачи передаёт массив своему потребителю."
-                  }
-                },
-                {
-                  "word": "Status",
-                  "role": "object",
-                  "fact": {
-                    "location": "tools/dashboard/static/app.js:1355",
-                    "quote": "return blocks;",
-                    "value": "blocks",
-                    "text": "Массив содержит блоки этапа и, при ожидании, сообщение со статусом."
-                  }
-                },
-                {
-                  "word": "Form",
-                  "role": "context",
-                  "fact": {
-                    "location": "tools/dashboard/static/app.js:5715",
-                    "quote": "page.append(...(Array.isArray(node) ? node : [node]));",
-                    "value": "page.append",
-                    "text": "Узлы присоединяются к форме задачи."
-                  }
-                },
-                {
-                  "word": "Blocks",
-                  "role": "object",
-                  "fact": {
-                    "location": "tools/dashboard/static/app.js:1355",
-                    "quote": "return blocks;",
-                    "value": "blocks",
-                    "text": "Функция возвращает тот же массив узлов, который читает форма."
-                  }
-                }
-              ],
-              "runtime": {
-                "runner": "devkit-local-style-review",
-                "payload": "{\"version\": 2, \"task\": \"DK-1839\", \"commit\": \"af02c2a6224de3fd8ca9329a1a1c512b10930bae\", \"object\": \"tools/dashboard/static/app.js:1296#taskStatusFormBlocks\", \"declaration\": \"tools/dashboard/static/app.js:1296\", \"actual\": \"blocks\", \"expected\": [\"task\", \"Status\", \"Form\", \"Blocks\"], \"words\": [{\"word\": \"task\", \"role\": \"context\", \"fact\": {\"location\": \"tools/dashboard/static/app.js:5715\", \"quote\": \"page.append(...(Array.isArray(node) ? node : [node]));\", \"value\": \"Array.isArray(node) ? node : [node]\", \"text\": \"Форма задачи передаёт массив своему потребителю.\"}}, {\"word\": \"Status\", \"role\": \"object\", \"fact\": {\"location\": \"tools/dashboard/static/app.js:1355\", \"quote\": \"return blocks;\", \"value\": \"blocks\", \"text\": \"Массив содержит блоки этапа и, при ожидании, сообщение со статусом.\"}}, {\"word\": \"Form\", \"role\": \"context\", \"fact\": {\"location\": \"tools/dashboard/static/app.js:5715\", \"quote\": \"page.append(...(Array.isArray(node) ? node : [node]));\", \"value\": \"page.append\", \"text\": \"Узлы присоединяются к форме задачи.\"}}, {\"word\": \"Blocks\", \"role\": \"object\", \"fact\": {\"location\": \"tools/dashboard/static/app.js:1355\", \"quote\": \"return blocks;\", \"value\": \"blocks\", \"text\": \"Функция возвращает тот же массив узлов, который читает форма.\"}}], \"command\": [\"/usr/bin/osascript\", \"-l\", \"JavaScript\", \"/private/var/db/devkit-style-runtime-legacy/.dashboard-witness.AWejhy/run.js\", \"wait\"], \"returned\": {\"at\": \"tools/dashboard/static/app.js:1355\", \"quote\": \"return blocks;\", \"expression\": \"blocks\", \"identity\": \"status-block-array\", \"value\": \"[{\\\"tag\\\":\\\"div\\\",\\\"class\\\":\\\"now2 k-run\\\",\\\"role\\\":\\\"\\\"},{\\\"tag\\\":\\\"div\\\",\\\"class\\\":\\\"step2 k-run\\\",\\\"role\\\":\\\"\\\"},{\\\"tag\\\":\\\"div\\\",\\\"class\\\":\\\"hint audit-wait\\\",\\\"role\\\":\\\"status\\\"}]\"}, \"read\": {\"at\": \"tools/dashboard/static/app.js:5715\", \"quote\": \"page.append(...(Array.isArray(node) ? node : [node]));\", \"expression\": \"Array.isArray(node) ? node : [node]\", \"identity\": \"status-block-array\", \"value\": \"[{\\\"tag\\\":\\\"div\\\",\\\"class\\\":\\\"now2 k-run\\\",\\\"role\\\":\\\"\\\"},{\\\"tag\\\":\\\"div\\\",\\\"class\\\":\\\"step2 k-run\\\",\\\"role\\\":\\\"\\\"},{\\\"tag\\\":\\\"div\\\",\\\"class\\\":\\\"hint audit-wait\\\",\\\"role\\\":\\\"status\\\"}]\"}, \"negative\": {\"command\": [\"/usr/bin/osascript\", \"-l\", \"JavaScript\", \"/private/var/db/devkit-style-runtime-legacy/.dashboard-witness.AWejhy/run.js\", \"clear\"], \"returned\": {\"at\": \"tools/dashboard/static/app.js:1355\", \"quote\": \"return blocks;\", \"expression\": \"blocks\", \"identity\": \"status-block-array\", \"value\": \"[{\\\"tag\\\":\\\"div\\\",\\\"class\\\":\\\"now2 k-run\\\",\\\"role\\\":\\\"\\\"},{\\\"tag\\\":\\\"div\\\",\\\"class\\\":\\\"step2 k-run\\\",\\\"role\\\":\\\"\\\"}]\"}, \"read\": {\"at\": \"tools/dashboard/static/app.js:5715\", \"quote\": \"page.append(...(Array.isArray(node) ? node : [node]));\", \"expression\": \"Array.isArray(node) ? node : [node]\", \"identity\": \"status-block-array\", \"value\": \"[{\\\"tag\\\":\\\"div\\\",\\\"class\\\":\\\"now2 k-run\\\",\\\"role\\\":\\\"\\\"},{\\\"tag\\\":\\\"div\\\",\\\"class\\\":\\\"step2 k-run\\\",\\\"role\\\":\\\"\\\"}]\"}}}\n",
-                "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgAykPEuxz0ObvIGpg8Is67BLzl6\nzRr8QcTMuMSh4wXUsAAAAQZGV2a2l0LXN0eWxlLTAwMQAAAAAAAAAGc2hhNTEyAAAAUwAA\nAAtzc2gtZWQyNTUxOQAAAEALoYY3IdVaQCNBQ5OnZdmw5z+cdBeP1IDS/coRe6HCBhc9LX\n2+XUI0Xgu/qNkQRtL8xEqQEoqNd6KcHaynUP8G\n-----END SSH SIGNATURE-----\n"
-              }
-            }
-          },
-          "result_evidence": {
-            "word": "Blocks",
-            "returned": "blocks",
-            "return_at": "tools/dashboard/static/app.js:1355",
-            "consumer": "Array.isArray(node) ? node : [node]",
-            "consumer_at": "tools/dashboard/static/app.js:5715"
-          }
-        },
-        {
-          "object": "docs/tasks/DK-1839-repro.sh:1#DK-1839-repro",
-          "check": "writes",
-          "location": "docs/tasks/DK-1839-repro.sh:30",
-          "result": "pending",
-          "kind": "contract",
-          "observation": "Сценарий публикует progress.json, check.log и overlay.json в изолированном каталоге lab. Прямое соответствие имени сценария одному пути не подтверждает несколько записей.",
-          "heading": "### Открытые подпроверки имён",
-          "facts": {
-            "question": [
-              {
-                "location": "docs/tasks/DK-1839-repro.sh:30",
-                "text": "Какая проверяемая форма подтвердит три выходных файла сценария и потребителя overlay.json?"
-              }
-            ]
-          }
-        },
-        {
-          "object": "tools/dashboard/testdata/task_audit_wait_browser.mjs:1#task_audit_wait_browser",
-          "check": "writes",
-          "location": "tools/dashboard/testdata/task_audit_wait_browser.mjs:34",
-          "result": "pending",
-          "kind": "contract",
-          "observation": "Фикстура обновляет полученный от Go-теста JSON и ждёт снятия сообщения в браузере. Доступная схема проверяемой записи JavaScript не выражает связь имени модуля с временным отчётом.",
-          "heading": "### Открытые подпроверки имён",
-          "facts": {
-            "question": [
-              {
-                "location": "tools/dashboard/testdata/task_audit_wait_browser.mjs:34",
-                "text": "Какая проверяемая форма свяжет reportPath, запись JSON и снятие сообщения в браузере?"
-              }
-            ]
-          }
-        },
-        {
-          "object": "kit/skills/review/audit_progress.py:94#run_queue",
-          "check": "writes",
-          "location": "kit/skills/review/audit_progress.py:111",
-          "result": "pending",
-          "kind": "contract",
-          "observation": "Функция обновляет переданный словарь последним снимком, а выполнение поручения делегирует внешней команде. Текущая форма доказательства не покрывает этот путь.",
-          "heading": "### Открытые подпроверки имён",
-          "facts": {
-            "question": [
-              {
-                "location": "kit/skills/review/audit_progress.py:111",
-                "text": "Как подтвердить обновление latest и его чтение при сохранении частичного итога?"
-              }
-            ]
-          }
-        },
-        {
-          "object": "kit/skills/review/audit_progress_test.py:133#test_partial_summary_includes_current_observation_failure",
-          "check": "writes",
-          "location": "kit/skills/review/audit_progress_test.py:140",
-          "result": "pending",
-          "kind": "contract",
-          "observation": "Тест пишет минимальный JSON, подменяет вывод taskctl путём к нему и проверяет создаваемый Markdown. Валидатор записи Python не подтверждает связку с мокированным subprocess.",
-          "heading": "### Открытые подпроверки имён",
-          "facts": {
-            "question": [
-              {
-                "location": "kit/skills/review/audit_progress_test.py:140",
-                "text": "Какая проверяемая форма свяжет audit.write_text с чтением отчёта по пути, полученному через mock?"
-              }
-            ]
-          }
-        },
-        {
-          "object": "kit/skills/review/audit_progress_test.py:293#test_analyzer_limit_is_saved_without_repeating_the_job",
-          "check": "writes",
-          "location": "kit/skills/review/audit_progress_test.py:294",
-          "result": "pending",
-          "kind": "contract",
-          "observation": "Тест создаёт Go-фикстуру и запускает taskctl в отдельном процессе. Доказательство должно связать эту запись с обработкой файла и проверкой итогового Markdown.",
-          "heading": "### Открытые подпроверки имён",
-          "facts": {
-            "question": [
-              {
-                "location": "kit/skills/review/audit_progress_test.py:294",
-                "text": "Какая проверяемая форма подтвердит чтение созданного alpha.go дочерним taskctl?"
-              }
-            ]
           }
         },
         {
@@ -34734,24 +34558,6 @@
           "observation": "Функция выполняет эффект и завершает вызов без явного возвращаемого значения."
         },
         {
-          "object": "kit/skills/review/audit_progress.py:26#publish_partial_summary",
-          "check": "writes",
-          "result": "pending",
-          "location": "kit/skills/review/audit_progress.py:28",
-          "observation": "Какая проверяемая форма свяжет путь saved из делегированного сохранения с публикацией пути в stderr?",
-          "facts": {
-            "question": [
-              {
-                "location": "kit/skills/review/audit_progress.py:28",
-                "text": "Какая проверяемая форма свяжет путь saved из делегированного сохранения с публикацией пути в stderr?",
-                "value": "saved"
-              }
-            ]
-          },
-          "kind": "flow",
-          "heading": "### Открытые подпроверки имён"
-        },
-        {
           "object": "internal/reviewaudit/naming_assignment_handler.go:301#handlerMuxUse",
           "check": "result",
           "result": "checked",
@@ -38566,24 +38372,6 @@
           }
         },
         {
-          "object": "kit/skills/review/audit_progress.py:31#save_partial",
-          "check": "writes",
-          "result": "pending",
-          "location": "kit/skills/review/audit_progress.py:77",
-          "observation": "Какая проверяемая форма свяжет вызов write_text_file, атомарную публикацию и чтение частичного итога?",
-          "facts": {
-            "question": [
-              {
-                "location": "kit/skills/review/audit_progress.py:77",
-                "text": "Какая проверяемая форма свяжет вызов write_text_file, атомарную публикацию и чтение частичного итога?",
-                "value": "write_text_file"
-              }
-            ]
-          },
-          "kind": "flow",
-          "heading": "### Открытые подпроверки имён"
-        },
-        {
           "object": "internal/reviewaudit/naming_assignment_handler.go:186#nameStateSource.assignmentHandlerServe",
           "check": "meaning",
           "location": "internal/reviewaudit/naming_assignment_handler.go:186",
@@ -39087,6 +38875,717 @@
               }
             ]
           }
+        },
+        {
+          "object": "kit/skills/review/audit_progress_test.py:308#partial_path",
+          "location": "kit/skills/review/audit_progress_test.py:308",
+          "check": "meaning",
+          "result": "checked",
+          "observation": "Локальная переменная хранит путь к частичному итогу второго прогона. Тест сверяет его с сообщением stderr и читает файл по тому же пути.",
+          "symbol": "partial_path",
+          "word_checks": [
+            {
+              "word": "partial",
+              "meaning": "частичный итог",
+              "fact": "Указан файл review.partial.md рядом с существующим итогом.",
+              "location": "kit/skills/review/audit_progress_test.py:308",
+              "result": "checked"
+            },
+            {
+              "word": "path",
+              "meaning": "путь к файлу",
+              "fact": "В сообщении проверяется абсолютный путь через partial_path.resolve().",
+              "location": "kit/skills/review/audit_progress_test.py:309",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "kit/skills/review/audit_progress_test.py:308#partial_path",
+          "location": "kit/skills/review/audit_progress_test.py:308",
+          "check": "result",
+          "result": "not_applicable",
+          "observation": "Локальная привязка Path не возвращает прикладного результата."
+        },
+        {
+          "object": "kit/skills/review/audit_progress_test.py:308#partial_path",
+          "location": "kit/skills/review/audit_progress_test.py:308",
+          "check": "writes",
+          "result": "not_applicable",
+          "observation": "Вычисление пути через оператор / не записывает файл. Следующие операции разрешают путь и читают его содержимое."
+        },
+        {
+          "object": "internal/reviewaudit/audit.go:161#CreateWithRequest",
+          "check": "result",
+          "location": "internal/reviewaudit/audit.go:243",
+          "observation": "WithRequest уточняет вход для снимка. После replaceAuditFile результат msg содержит путь к созданному отчёту, при обновлении также путь к копии и непустые сообщения. В cmdReviewAudit первый результат становится out и входит в вывод CLI.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "With",
+              "Request"
+            ],
+            "actual": "msg",
+            "actual_at": "internal/reviewaudit/audit.go:243",
+            "equivalent_at": "tools/taskctl/README.md:2923"
+          },
+          "result_evidence": {
+            "word": "Request",
+            "returned": "msg (string) и nil при успехе, пустая строка и ошибка при отказе",
+            "return_at": "internal/reviewaudit/audit.go:243",
+            "consumer": "Сообщение с out и подсказкой о заполнении отчёта",
+            "consumer_at": "tools/taskctl/reviewaudit.go:122"
+          }
+        },
+        {
+          "object": "internal/reviewaudit/audit.go:246#archiveAuditReport",
+          "check": "writes",
+          "location": "internal/reviewaudit/audit.go:271",
+          "observation": "CreateTemp выделяет уникальное имя с суффиксом .previous- в каталоге Git для доски либо рядом с отчётом. Записываются исходные байты без перекодировки. При ошибке записи или Close файл удаляется. TestReviewAuditIntegrationRefreshAndMissingInputs открывает единственную копию и сверяет прежнюю цель.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "archive",
+              "Audit",
+              "Report"
+            ],
+            "actual": "file",
+            "actual_at": "internal/reviewaudit/audit.go:271",
+            "equivalent_at": "tools/taskctl/README.md:2936"
+          },
+          "write_evidence": {
+            "word": "Report",
+            "target": "file из os.CreateTemp(dir, filepath.Base(path)+\".previous-\")",
+            "value": "body",
+            "write_at": "internal/reviewaudit/audit.go:271"
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_applicability_write.go:106#nameWriteBindings.restore",
+          "check": "writes",
+          "location": "internal/reviewaudit/naming_applicability_write.go:108",
+          "observation": "Заново заполняет четыре карты получателя b из entry с сохранением идентичности карт. repeat после join восстанавливает привязки перед очередным проходом, включая внешние аргументы и локальные вариативные срезы.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "restore"
+            ],
+            "actual": "b",
+            "actual_at": "internal/reviewaudit/naming_applicability_write.go:108",
+            "equivalent_at": "internal/reviewaudit/naming_applicability_write.go:106"
+          },
+          "write_evidence": {
+            "word": "restore",
+            "target": "b.input, b.fresh, b.callables, b.localVariadicSlices",
+            "value": "После clear выполняются maps.Copy из одноимённых карт entry со строки 108 по строку 114",
+            "write_at": "internal/reviewaudit/naming_applicability_write.go:108"
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:331#buildPublicationGate",
+          "check": "writes",
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:336",
+          "observation": "go build из tools/shipctl пишет исполняемый файл во временный каталог теста. Обе проверки checkPublicationGate исполняют этот путь с push --check-only и сверяют неизменность main.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "Publication",
+              "Gate"
+            ],
+            "actual": "bin",
+            "actual_at": "internal/reviewaudit/naming_runtime_publication_test.go:336",
+            "equivalent_at": "tools/taskctl/README.md:2925"
+          },
+          "write_evidence": {
+            "word": "Gate",
+            "target": "bin = filepath.Join(t.TempDir(), \"shipctl\")",
+            "value": "результат go build -o bin .",
+            "write_at": "internal/reviewaudit/naming_runtime_publication_test.go:336"
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_runtime_publication_test.go:396#setPublicationPayload",
+          "check": "writes",
+          "location": "internal/reviewaudit/naming_runtime_publication_test.go:402",
+          "observation": "Структура Evidence передана по значению, вложенное поле Runtime доступно через указатель. Записан JSON именно run. При ошибке Marshal тест прерывается. В TestRuntimePublicationUsesObservedFileAndOccupiedControl эти байты передаются в составе пакета в AttestRuntime.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "Publication",
+              "Payload"
+            ],
+            "actual": "Payload",
+            "actual_at": "internal/reviewaudit/naming_runtime_publication_test.go:402",
+            "equivalent_at": "tools/taskctl/README.md:2924"
+          },
+          "write_evidence": {
+            "word": "Payload",
+            "target": "entry.ObjectComparison.Proof.Runtime.Payload",
+            "value": "string(data)",
+            "write_at": "internal/reviewaudit/naming_runtime_publication_test.go:402"
+          }
+        },
+        {
+          "object": "internal/reviewaudit/refresh_runtime.go:12#reopenPublicationChecks",
+          "check": "writes",
+          "location": "internal/reviewaudit/refresh_runtime.go:73",
+          "observation": "next ссылается на правило имён текущего отчёта current. Добавляется pending по единственному подтверждённому месту публикации с прежней заявкой. RuntimeTargets видит заявку на новом снимке, включая сдвинутое объявление.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "reopen",
+              "Publication",
+              "Checks"
+            ],
+            "actual": "current",
+            "actual_at": "internal/reviewaudit/refresh_runtime.go:13",
+            "equivalent_at": "internal/reviewaudit/refresh_runtime.go:12"
+          },
+          "write_evidence": {
+            "word": "Checks",
+            "target": "current.Rules, поле next.Evidence",
+            "value": "append(next.Evidence, check)",
+            "write_at": "internal/reviewaudit/refresh_runtime.go:73"
+          }
+        },
+        {
+          "object": "internal/reviewaudit/refresh_static.go:158#reuseStaticReview",
+          "check": "writes",
+          "location": "internal/reviewaudit/refresh_static.go:164",
+          "observation": "В current сохраняется указатель на AuditRefresh с предыдущей ревизией. Список Checks получает причины перепроверки и удаления. Только пережившие повторную проверку записи получают reused. Эти же решения сверяет logRefreshComparison.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "reuse",
+              "Static",
+              "Review"
+            ],
+            "actual": "current",
+            "actual_at": "internal/reviewaudit/refresh_static.go:164",
+            "equivalent_at": "internal/reviewaudit/refresh_static.go:158"
+          },
+          "write_evidence": {
+            "word": "Review",
+            "target": "current.Refresh",
+            "value": "refresh",
+            "write_at": "internal/reviewaudit/refresh_static.go:164"
+          }
+        },
+        {
+          "object": "internal/reviewaudit/refresh_static.go:242#staticReviewResetReason",
+          "check": "result",
+          "location": "internal/reviewaudit/refresh_static.go:245",
+          "observation": "Возвращается первая причина сброса или пустая строка при общем допуске. reuseStaticReview присваивает строку reason, непустая причина становится Reason у recheck и частью сообщения. При пустой проверяются отдельные записи.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "static",
+              "Review",
+              "Reset",
+              "Reason"
+            ],
+            "actual": "reason",
+            "actual_at": "internal/reviewaudit/refresh_static.go:169",
+            "equivalent_at": "internal/reviewaudit/refresh_static.go:169"
+          },
+          "result_evidence": {
+            "word": "Reason",
+            "returned": "Строка «В истории нет пригодного снимка исходников для переноса.» при отсутствии снимка, другая причина или пустая строка по остальным ветвям. Получатель называет её reason.",
+            "return_at": "internal/reviewaudit/refresh_static.go:245",
+            "consumer": "AuditRefreshCheck{Object: entry.Object, Check: entry.Check, Result: \"recheck\", Reason: reason}",
+            "consumer_at": "internal/reviewaudit/refresh_static.go:172"
+          }
+        },
+        {
+          "object": "internal/reviewaudit/refresh_static.go:311#retainValidStaticRefreshEvidence",
+          "check": "writes",
+          "location": "internal/reviewaudit/refresh_static.go:320",
+          "observation": "Ключом отклонения служит пара объекта и подпроверки. Из переданного правила удаляются только такие пары, при общей ошибке очищается всё поле. После вызова reuseStaticReview строит retained уже по отфильтрованным данным.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "retain",
+              "Valid",
+              "Static",
+              "Refresh",
+              "Evidence"
+            ],
+            "actual": "rule",
+            "actual_at": "internal/reviewaudit/refresh_static.go:320",
+            "equivalent_at": "internal/reviewaudit/refresh_static.go:311"
+          },
+          "write_evidence": {
+            "word": "Evidence",
+            "target": "rule.Evidence",
+            "value": "slices.DeleteFunc по bad[evidenceKey{e.Object, e.Check}]",
+            "write_at": "internal/reviewaudit/refresh_static.go:320"
+          }
+        },
+        {
+          "object": "internal/reviewaudit/refresh_test.go:366#cleanRefreshFixture",
+          "check": "writes",
+          "location": "internal/reviewaudit/refresh_test.go:369",
+          "observation": "gitT клонирует root с общей базой объектов в отдельное рабочее дерево под t.TempDir. Через Path определяется cleanPath внутри этого клона, затем полный прогон создаёт там отчёт для сравнения.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "clean",
+              "Refresh",
+              "Fixture"
+            ],
+            "actual": "cleanRoot",
+            "actual_at": "internal/reviewaudit/refresh_test.go:369",
+            "equivalent_at": "tools/taskctl/README.md:2939"
+          },
+          "write_evidence": {
+            "word": "Fixture",
+            "target": "cleanRoot",
+            "value": "git clone --quiet --shared -- root cleanRoot",
+            "write_at": "internal/reviewaudit/refresh_test.go:369"
+          }
+        },
+        {
+          "object": "internal/reviewaudit/refresh_test.go:377#logRefreshComparison",
+          "check": "writes",
+          "location": "internal/reviewaudit/refresh_test.go:383",
+          "observation": "После сопоставления счётчиков t.Logf выводит длительность обновления и полного прогона, число новых записей, закрытых и пропущенных целей. Следующие строки выводят решения по каждой паре. Результат виден в validator.log при -v.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "log",
+              "Refresh",
+              "Comparison"
+            ],
+            "actual": "t",
+            "actual_at": "internal/reviewaudit/refresh_test.go:383",
+            "equivalent_at": "tools/taskctl/README.md:2941"
+          },
+          "write_evidence": {
+            "word": "Comparison",
+            "target": "t.Logf",
+            "value": "refreshTime, records, cleanTime, refresh.Closed, refresh.TargetsTotal, refresh.Missing",
+            "write_at": "internal/reviewaudit/refresh_test.go:383"
+          }
+        },
+        {
+          "object": "internal/reviewaudit/template.go:114#fillNameExpectationTemplate",
+          "check": "writes",
+          "location": "internal/reviewaudit/template.go:121",
+          "observation": "Для известного символа шаблон получает новый список ожидаемых слов и ссылку на последнее слово для result либо writes. TestReviewAuditTemplateKeepsCompleteName читает JSON и сверяет Single Token, две позиции доказательства и Token.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "fill",
+              "Name",
+              "Expectation",
+              "Template"
+            ],
+            "actual": "entry",
+            "actual_at": "internal/reviewaudit/template.go:121",
+            "equivalent_at": "internal/reviewaudit/template.go:114"
+          },
+          "write_evidence": {
+            "word": "Template",
+            "target": "entry.ObjectComparison.Expected",
+            "value": "append([]string{}, expected...)",
+            "write_at": "internal/reviewaudit/template.go:121"
+          }
+        },
+        {
+          "object": "internal/reviewaudit/template.go:244#fillEvidenceTemplate",
+          "check": "writes",
+          "location": "internal/reviewaudit/template.go:334",
+          "observation": "В зависимости от правила и вида заполняет поля переданной заготовки entry. Для результата имени создаёт ResultEvidence, для записи WriteEvidence. После уточнения ожидаемых слов тот же entry попадает в массив шаблонов CLI.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "fill",
+              "Evidence",
+              "Template"
+            ],
+            "actual": "entry",
+            "actual_at": "internal/reviewaudit/template.go:334",
+            "equivalent_at": "internal/reviewaudit/template.go:244"
+          },
+          "write_evidence": {
+            "word": "Template",
+            "target": "entry.ResultEvidence",
+            "value": "\u0026ResultEvidence{Word: \u0026word}",
+            "write_at": "internal/reviewaudit/template.go:334"
+          }
+        },
+        {
+          "object": "tools/agentctl/attest.go:143#observeRuntime",
+          "check": "writes",
+          "location": "tools/agentctl/attest.go:151",
+          "observation": "Внешний процесс получает JSON назначения в стандартном вводе без передачи секретов окружения. TestReviewAttestationIsBoundToAssignment сохраняет вход через cat и сверяет задачу и коммит. Ответ автора отклоняется.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "observe",
+              "Runtime"
+            ],
+            "actual": "Stdin",
+            "actual_at": "tools/agentctl/attest.go:151",
+            "equivalent_at": "tools/taskctl/README.md:2951"
+          },
+          "write_evidence": {
+            "word": "Runtime",
+            "target": "cmd.Stdin",
+            "value": "bytes.NewReader(request)",
+            "write_at": "tools/agentctl/attest.go:151"
+          }
+        },
+        {
+          "object": "tools/agentctl/attest.go:323#runAttestBatches",
+          "check": "writes",
+          "location": "tools/agentctl/attest.go:343",
+          "observation": "Обработчик run получает копию запроса с новым назначением. В cmdAttest он вызывает attestRuntimeBatch, затем AttestRuntime и recordNameEvidencePacket, который заменяет файл отчёта. Засчитывается только Saved. TestAttestBatchesContinueAfterFailure сверяет вызовы и частичный итог.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "run",
+              "Attest",
+              "Batches"
+            ],
+            "actual": "run",
+            "actual_at": "tools/agentctl/attest.go:343",
+            "equivalent_at": "tools/agentctl/attest.go:323"
+          },
+          "write_evidence": {
+            "word": "Batches",
+            "target": "run(batchCtx, batch) через attestRuntimeBatch и AttestRuntime в файл scope.path",
+            "value": "проверенная партия со своим batch.Assignment и batch.Targets",
+            "write_at": "tools/agentctl/attest.go:343"
+          }
+        },
+        {
+          "object": "tools/agentctl/attest_test.go:41#TestObserverFailureKeepsCausesOutOfDiagnostic",
+          "check": "writes",
+          "location": "tools/agentctl/attest_test.go:48",
+          "observation": "На месте файла блокировки тест создаёт каталог. Сохранение диагноза возвращает EISDIR. Обе причины доступны через errors.Is, их текст отсутствует в диагностике.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "Test",
+              "Observer",
+              "Failure",
+              "Keeps",
+              "Causes",
+              "Out",
+              "Of",
+              "Diagnostic"
+            ],
+            "actual": "path",
+            "actual_at": "tools/agentctl/attest_test.go:48",
+            "equivalent_at": "tools/taskctl/README.md:2956"
+          },
+          "write_evidence": {
+            "word": "Diagnostic",
+            "target": "path+\".lock\"",
+            "value": "каталог с режимом 0700",
+            "write_at": "tools/agentctl/attest_test.go:48"
+          }
+        },
+        {
+          "object": "tools/dashboard/task_audit_wait_test.go:20#auditWaitGit",
+          "check": "writes",
+          "location": "tools/dashboard/task_audit_wait_test.go:22",
+          "observation": "Запускает Git с -C root и отключённой внешней конфигурацией. В auditWaitFixture это init, добавление docs, коммит и создание дерева ветки xr-005. rev-parse читает путь и HEAD именно выделенного дерева.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "audit",
+              "Wait",
+              "Git"
+            ],
+            "actual": "root",
+            "actual_at": "tools/dashboard/task_audit_wait_test.go:22",
+            "equivalent_at": "tools/dashboard/task_audit_wait_test.go:20"
+          },
+          "write_evidence": {
+            "word": "Git",
+            "target": "root, рабочее дерево и служебные файлы Git",
+            "value": "args из auditWaitFixture, включая worktree add -qb xr-005",
+            "write_at": "tools/dashboard/task_audit_wait_test.go:22"
+          }
+        },
+        {
+          "object": "tools/dashboard/tasks.go:821#server.handleTask",
+          "check": "writes",
+          "location": "tools/dashboard/tasks.go:937",
+          "observation": "Для активной задачи без занятой сессии row.AuditWait попадает в resp. Вызов writeJSON передаёт w, код 200 и resp, а server.go:557 кодирует v в этот же Writer. TestTaskAuditWaitDetail считывает ответ и проверяет удаление устаревшей причины.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "handle",
+              "Task"
+            ],
+            "actual": "w",
+            "actual_at": "tools/dashboard/tasks.go:937",
+            "equivalent_at": "tools/dashboard/tasks.go:821"
+          },
+          "write_evidence": {
+            "word": "Task",
+            "target": "w",
+            "value": "writeJSON(w, http.StatusOK, resp)",
+            "write_at": "tools/dashboard/tasks.go:937"
+          }
+        },
+        {
+          "object": "tools/taskctl/reviewresume.go:318#writeObservationOrder",
+          "check": "writes",
+          "location": "tools/taskctl/reviewresume.go:320",
+          "observation": "В strings.Builder дописывает команду с ID и уникальными экранированными ключами целей. После подробностей из writeObservationNeeds вызов order.String() заполняет result.Order в resumeAudit.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "Observation",
+              "Order"
+            ],
+            "actual": "order",
+            "actual_at": "tools/taskctl/reviewresume.go:320",
+            "equivalent_at": "tools/taskctl/README.md:2926"
+          },
+          "write_evidence": {
+            "word": "Order",
+            "target": "order",
+            "value": "agentctl attest %s --required с id и флагами --object",
+            "write_at": "tools/taskctl/reviewresume.go:320"
+          }
+        },
+        {
+          "object": "tools/taskctl/reviewresume.go:333#writeObservationNeeds",
+          "check": "writes",
+          "location": "tools/taskctl/reviewresume.go:335",
+          "observation": "В переданный буфер попадает заголовок каждой причины и отдельная строка на цель. resumeAudit читает тот же буфер для ответа ожидания или поручения.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "Observation",
+              "Needs"
+            ],
+            "actual": "order",
+            "actual_at": "tools/taskctl/reviewresume.go:335",
+            "equivalent_at": "tools/taskctl/README.md:2927"
+          },
+          "write_evidence": {
+            "word": "Needs",
+            "target": "order",
+            "value": "need.Rule, need.Code, need.Message, need.Next и далее target.Object, target.Check, target.Location",
+            "write_at": "tools/taskctl/reviewresume.go:335"
+          }
+        },
+        {
+          "object": "docs/tasks/DK-1839-repro.sh:1#DK-1839-repro",
+          "check": "writes",
+          "location": "docs/tasks/DK-1839-repro.sh:68",
+          "observation": "В уникальном lab перенаправления сохраняют progress.json и check.log, которые затем проверяют Python и grep. Python пишет overlay.json со связью пути теста и файла фикстур. go test -overlay читает именно его при запуске TestDK1839.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "DK",
+              "1839",
+              "repro"
+            ],
+            "actual": "lab",
+            "actual_at": "docs/tasks/DK-1839-repro.sh:68",
+            "equivalent_at": "tools/taskctl/README.md:2931"
+          },
+          "write_evidence": {
+            "word": "repro",
+            "target": "lab / \"overlay.json\"",
+            "value": "json.dumps({\"Replace\": {str(target): sys.argv[2]}})",
+            "write_at": "docs/tasks/DK-1839-repro.sh:68"
+          }
+        },
+        {
+          "object": "kit/skills/review/audit_progress.py:31#save_partial",
+          "check": "writes",
+          "location": "kit/skills/review/audit_progress.py:77",
+          "observation": "Итог записывается в summary, если его ещё нет, иначе рядом с суффиксом .partial. write_text_file получает destination и text, пишет строки в NamedTemporaryFile, затем os.replace переносит временный файл по destination. Проверка прерывания читает итог и удостоверяется в сохранности исходного.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "partial"
+            ],
+            "actual": "destination",
+            "actual_at": "kit/skills/review/audit_progress.py:77",
+            "equivalent_at": "kit/skills/review/audit_progress.py:76"
+          },
+          "write_evidence": {
+            "word": "partial",
+            "target": "destination",
+            "value": "текст Markdown из text, соединённый переводами строк",
+            "write_at": "kit/skills/review/audit_progress.py:77"
+          }
+        },
+        {
+          "object": "kit/skills/review/audit_progress.py:94#run_queue",
+          "check": "writes",
+          "location": "kit/skills/review/audit_progress.py:111",
+          "observation": "После каждого audit-progress переданный словарь очищается и получает снимок до удаления open_files из progress. В случае прерывания review передаёт тот же latest в publish_partial_summary. При ошибке нового запроса save_partial отбрасывает устаревшие отказы.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "run",
+              "queue"
+            ],
+            "actual": "latest",
+            "actual_at": "kit/skills/review/audit_progress.py:111",
+            "equivalent_at": "kit/skills/review/audit_progress.py:94"
+          },
+          "write_evidence": {
+            "word": "queue",
+            "target": "latest",
+            "value": "progress из json.loads(result.stdout)",
+            "write_at": "kit/skills/review/audit_progress.py:111"
+          }
+        },
+        {
+          "object": "kit/skills/review/audit_progress.py:26#publish_partial_summary",
+          "check": "writes",
+          "location": "kit/skills/review/audit_progress.py:28",
+          "observation": "После успешного сохранения возвращённый путь saved включается в сообщение на sys.stderr. При ошибке сохранения управление переходит в обработчик review без сообщения об успехе.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "publish",
+              "partial",
+              "summary"
+            ],
+            "actual": "stderr",
+            "actual_at": "kit/skills/review/audit_progress.py:28",
+            "equivalent_at": "tools/taskctl/README.md:2971"
+          },
+          "write_evidence": {
+            "word": "summary",
+            "target": "sys.stderr",
+            "value": "f\"Частичный итог сохранён: {saved}\"",
+            "write_at": "kit/skills/review/audit_progress.py:28"
+          }
+        },
+        {
+          "object": "kit/skills/review/audit_progress_test.py:133#test_partial_summary_includes_current_observation_failure",
+          "check": "writes",
+          "location": "kit/skills/review/audit_progress_test.py:140",
+          "observation": "Временный audit.json содержит пустой список правил. Через mock stdout передаётся audit_path с этим путём. save_partial читает его, а проверка Markdown сверяет свежую причину и её отсутствие при отказе следующего запроса.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "test",
+              "partial",
+              "summary",
+              "includes",
+              "current",
+              "observation",
+              "failure"
+            ],
+            "actual": "audit",
+            "actual_at": "kit/skills/review/audit_progress_test.py:140",
+            "equivalent_at": "tools/taskctl/README.md:2966"
+          },
+          "write_evidence": {
+            "word": "failure",
+            "target": "audit",
+            "value": "{\"rules\": []}",
+            "write_at": "kit/skills/review/audit_progress_test.py:140"
+          }
+        },
+        {
+          "object": "kit/skills/review/audit_progress_test.py:293#test_analyzer_limit_is_saved_without_repeating_the_job",
+          "check": "writes",
+          "location": "kit/skills/review/audit_progress_test.py:294",
+          "observation": "Тест заменяет alpha.go кодом writePath с вызовом os.Link. Дочерний taskctl через --refresh заново вычисляет цели. Проверены порядок рабочих файлов, отсутствие repair, идентичность повторной очереди, путь второго отчёта в stderr и hard_link_publication в обоих итогах.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "test",
+              "analyzer",
+              "limit",
+              "is",
+              "saved",
+              "without",
+              "repeating",
+              "the",
+              "job"
+            ],
+            "actual": "alpha",
+            "actual_at": "kit/skills/review/audit_progress_test.py:294",
+            "equivalent_at": "tools/taskctl/README.md:2964"
+          },
+          "write_evidence": {
+            "word": "job",
+            "target": "self.project / \"alpha.go\"",
+            "value": "пакет review с writePath(temp, path string) и os.Link(temp, path)",
+            "write_at": "kit/skills/review/audit_progress_test.py:294"
+          }
+        },
+        {
+          "object": "tools/dashboard/static/app.js:1296#taskStatusFormBlocks",
+          "check": "result",
+          "location": "tools/dashboard/static/app.js:1355",
+          "observation": "При заданном этапе результат содержит header, steps и при наличии ожидания audit. Без этапа возвращается [audit] или []. Массив передан в afterChips на строке 6422 и развёрнут для page.append. Браузерный тест проверяет роль и текст, снятие ожидания и сохранность заголовка на двух ширинах.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "task",
+              "Status",
+              "Form",
+              "Blocks"
+            ],
+            "actual": "blocks",
+            "actual_at": "tools/dashboard/static/app.js:1355",
+            "equivalent_at": "tools/taskctl/README.md:2973"
+          },
+          "result_evidence": {
+            "word": "Blocks",
+            "returned": "blocks при наличии этапа, иначе audit ? [audit] : []",
+            "return_at": "tools/dashboard/static/app.js:1355",
+            "consumer": "page.append(...(Array.isArray(node) ? node : [node]))",
+            "consumer_at": "tools/dashboard/static/app.js:5715"
+          }
+        },
+        {
+          "object": "tools/dashboard/testdata/task_audit_wait_browser.mjs:1#task_audit_wait_browser",
+          "check": "writes",
+          "location": "tools/dashboard/testdata/task_audit_wait_browser.mjs:34",
+          "observation": "Go передаёт путь к тестовому отчёту последним аргументом. Скрипт восстанавливает original перед каждой шириной, затем заменяет по тому же пути правила на checked и возвращает фокус. Чтение обновлённой карточки подтверждается ожиданием скрытия статуса и проверкой заголовка.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "task",
+              "audit",
+              "wait",
+              "browser"
+            ],
+            "actual": "reportPath",
+            "actual_at": "tools/dashboard/testdata/task_audit_wait_browser.mjs:34",
+            "equivalent_at": "tools/taskctl/README.md:2975"
+          },
+          "write_evidence": {
+            "word": "browser",
+            "target": "reportPath",
+            "value": "JSON.stringify(updatedReport)",
+            "write_at": "tools/dashboard/testdata/task_audit_wait_browser.mjs:34"
+          }
+        },
+        {
+          "object": "internal/reviewaudit/naming_applicability_write.go:106#nameWriteBindings.restore",
+          "check": "meaning",
+          "location": "internal/reviewaudit/naming_applicability_write.go:106",
+          "result": "checked",
+          "observation": "Заменяет содержимое четырёх карт получателя сохранённой копией entry и возвращает управление.",
+          "symbol": "restore",
+          "word_checks": [
+            {
+              "word": "restore",
+              "meaning": "восстановить",
+              "fact": "Для каждой карты выполняются clear и maps.Copy из entry.",
+              "location": "internal/reviewaudit/naming_applicability_write.go:111",
+              "result": "checked"
+            }
+          ]
         }
       ],
       "files": [
@@ -39593,7 +40092,8 @@
             "kit/skills/review/audit_progress_test.py:299#result",
             "kit/skills/review/audit_progress_test.py:299#jobs",
             "kit/skills/review/audit_progress_test.py:305#repeated",
-            "kit/skills/review/audit_progress_test.py:308#partial"
+            "kit/skills/review/audit_progress_test.py:310#partial",
+            "kit/skills/review/audit_progress_test.py:308#partial_path"
           ]
         },
         {
@@ -40063,7 +40563,7 @@
         "kit/skills/review/audit_progress_test.py:299#result",
         "kit/skills/review/audit_progress_test.py:299#jobs",
         "kit/skills/review/audit_progress_test.py:305#repeated",
-        "kit/skills/review/audit_progress_test.py:308#partial",
+        "kit/skills/review/audit_progress_test.py:310#partial",
         "tools/dashboard/static/app.js:1296#taskStatusFormBlocks",
         "tools/dashboard/static/app.js:1297#auditWait",
         "tools/dashboard/static/app.js:1298#audit",
@@ -40088,10 +40588,11 @@
         "tools/dashboard/testdata/task_audit_wait_browser.mjs:25#value",
         "tools/dashboard/testdata/task_audit_wait_browser.mjs:30#el",
         "tools/dashboard/testdata/task_audit_wait_browser.mjs:31#box",
-        "tools/dashboard/testdata/task_audit_wait_browser.mjs:37#title"
+        "tools/dashboard/testdata/task_audit_wait_browser.mjs:37#title",
+        "kit/skills/review/audit_progress_test.py:308#partial_path"
       ],
-      "reason": "Валидатор принял доступные доказательства в пакетах. Открытые цели требуют дальнейшей проверки.",
-      "result": "pending",
+      "reason": "Смысл, результаты и изменения данных сверены для всех объектов. Операции сопоставлены с их реализациями, вызовами и контрактами. Для неприменимых подпроверок приведены основания в исходниках.",
+      "result": "checked",
       "source": "common-style",
       "targets": [
         {
@@ -49254,7 +49755,7 @@
             "unit_selection": [
               {
                 "location": "docs/tasks/DK-1839-accept.sh:26",
-                "text": "Выбирается фильтром ^Test(AttestBatches|AttestRequiredTargets)."
+                "text": "Выбирается фильтром '^Test(ObserverFailureKeepsCausesOutOfDiagnostic|ObserverSigningFailureRespectsOverallDeadline|ReviewAttestationIsBoundToAssignment|AttestBatches|AttestRequiredTargets)'."
               }
             ],
             "integration_selection": [
@@ -49323,7 +49824,7 @@
             ],
             "integration_selection": [
               {
-                "location": "docs/tasks/DK-1839-accept.sh:30",
+                "location": "docs/tasks/DK-1839-accept.sh:36",
                 "text": "Выбирается запуском TestTaskAuditWait в модуле dashboard. Обкатка требует отдельное подтверждение PASS браузерного теста, поэтому skip не выдаётся за успех."
               }
             ]
@@ -49596,7 +50097,7 @@
           "object": "Проверка отбора обкатки",
           "location": "docs/tasks/DK-1839-accept.sh:24",
           "result": "checked",
-          "observation": "После добавления двух регрессий отбор включает 26 тестов валидатора и 3 теста партий. Остальные группы сверены с обкаткой.",
+          "observation": "В расширенном сценарии прошли 28 тестов общих пакетов, 6 тестов agentctl, 12 тестов taskctl и 17 тестов очереди Python. Браузерная проверка выполнена.",
           "facts": {
             "test": [
               {
@@ -49607,7 +50108,7 @@
             "dependency": [
               {
                 "location": "tools/devkitctl/testrun.py:145",
-                "text": "После добавления двух регрессий отбор включает 26 тестов валидатора и 3 теста партий. Остальные группы сверены с обкаткой."
+                "text": "В расширенном сценарии прошли 28 тестов общих пакетов, 6 тестов agentctl, 12 тестов taskctl и 17 тестов очереди Python. Браузерная проверка выполнена."
               }
             ],
             "unit_selection": [
@@ -49682,7 +50183,7 @@
             ],
             "integration_selection": [
               {
-                "location": "docs/tasks/DK-1839-accept.sh:28",
+                "location": "docs/tasks/DK-1839-accept.sh:34",
                 "text": "Отдельная команда тестов ворот выбирает пять тестов пуша и один тест отказа слияния."
               }
             ]
@@ -49877,13 +50378,13 @@
             ],
             "first_command": [
               {
-                "location": "docs/tasks/DK-1839-accept.sh:29",
+                "location": "docs/tasks/DK-1839-accept.sh:35",
                 "text": "devkitctl test tools/dashboard -run ^TestTaskAuditWaitDetail$"
               }
             ],
             "second_command": [
               {
-                "location": "docs/tasks/DK-1839-accept.sh:29",
+                "location": "docs/tasks/DK-1839-accept.sh:35",
                 "text": "devkitctl test tools/dashboard -v -run ^TestTaskAuditWaitBrowser$"
               }
             ],

@@ -12,7 +12,7 @@ import (
 
 func cmdReviewWork(args []string, dir string) (string, error) {
 	if len(args) == 0 {
-		return "", fmt.Errorf("review-work init|assign|prompt|finish|accept|resolve|cancel|resume|refresh|seal")
+		return "", fmt.Errorf("review-work init|assign|prompt|relay|finish|accept|resolve|cancel|resume|refresh|seal")
 	}
 	command := args[0]
 	fs := flag.NewFlagSet("review-work "+command, flag.ExitOnError)
@@ -24,6 +24,8 @@ func cmdReviewWork(args []string, dir string) (string, error) {
 	reason := fs.String("reason", "", "причина возврата, отмены или разрешения противоречия")
 	recheck := fs.String("recheck", "", "основание независимой перепроверки")
 	item := fs.Int("item", 0, "номер пункта в follow_ups")
+	var includes []string
+	fs.Func("include", "инструкция Markdown относительно дерева, для prompt или relay", func(path string) error { includes = append(includes, path); return nil })
 	var sources []string
 	fs.Func("source", "проверенный источник решения", func(value string) error {
 		sources = append(sources, value)
@@ -41,7 +43,24 @@ func cmdReviewWork(args []string, dir string) (string, error) {
 		return "", fmt.Errorf("поручение помощника ведёт ответственный за ревью")
 	}
 	switch command {
-	case "prompt", "finish", "accept", "cancel":
+	case "prompt", "relay":
+		s, job, err := openReviewAssignment(pos[0])
+		if err != nil {
+			return "", err
+		}
+		if command == "relay" {
+			return s.relay(job, *owner, includes, os.Stdin, os.Stderr)
+		}
+		packet, err := instructionPacket(s.tree, includes)
+		if err != nil {
+			return "", err
+		}
+		prompt, err := s.prepare(job, true)
+		if err != nil {
+			return "", err
+		}
+		return prompt + packet, nil
+	case "finish", "accept", "cancel":
 		return reviewWorkAssignmentCommand(command, pos[0], *owner, *reason)
 	case "resolve":
 		s, job, err := openReviewAssignment(pos[0])
@@ -94,8 +113,6 @@ func reviewWorkAssignmentCommand(command, path, owner, reason string) (string, e
 		return "", err
 	}
 	switch command {
-	case "prompt":
-		return s.prepare(job, true)
 	case "finish":
 		if strings.TrimSpace(reason) == "" {
 			return "", fmt.Errorf("укажите событие возврата через --reason")

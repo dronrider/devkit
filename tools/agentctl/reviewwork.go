@@ -98,6 +98,7 @@ type acceptedCheck struct {
 }
 
 type activeReview struct {
+	Delivered     bool             `json:"delivered,omitempty"`
 	Job           reviewAssignment `json:"job"`
 	Started       bool             `json:"started"`
 	Exited        string           `json:"exited,omitempty"`
@@ -659,6 +660,9 @@ func reviewHelperPrompt(job reviewAssignment) (string, error) {
 const reviewAssignmentPrompt = `Ответь на вопрос из assignment.objective по постановке, правилам, коду и фактическим результатам проверок.
 Проверь обещанное поведение на затронутых путях от входа до результата у потребителя. Сверь условия, последствия отказа
 и стыки частей, от которых зависит ответ. Начни с assignment.read и открой связанные источники по необходимости.
+Для каждого обещанного и запрещённого эффекта сравни фактическую область действия с проверенной.
+Проверь, какие разные состояния могут давать один и тот же наблюдаемый признак успеха. Сверь
+предположения о внешних вызовах с их реализацией, потребителями и аналогичными проверками проекта.
 Сверь выданные факты с их источниками. Общие правила common: ищи в чекауте devkit, project: в review.worktree.
 Учитывай принятые проверки из assignment.evidence и открытые вопросы из assignment.remaining.
 Запиши в assessment, что установлено по вопросу и где проходит граница проверенного. После первой находки

@@ -130,14 +130,23 @@ PLAN
     local job
     "$input/agentctl" -C "$tree" review-work init DK-1843 --owner reviewer --base HEAD^ --plan "$input/plan.json"
     job=$("$input/agentctl" -C "$tree" review-work assign DK-1843 contract --owner reviewer --worker helper)
-    "$input/agentctl" -C "$tree" review-work prompt "$job" > "$input/assignment"
+    printf '%s\n' "$job" > "$input/job"
+    cat > "$input/assignment" <<'PROMPT'
+Ты единственный помощник. Выполни поручение самостоятельно, без делегирования.
+Работай только в этом дереве на чтение. Общие правила находятся в его корне.
+Срочные сообщения передавай диспетчеру в commentary с префиксом BLOCKER и
+сохрани их в итоговом JSON. Верни в final ровно объект JSON без Markdown.
+Постановка с номерами строк уже включена. Доступ к первоисточникам сохранён.
+PROMPT
+    "$input/agentctl" -C "$tree" review-work prompt "$job" --include "$scope" >> "$input/assignment"
     cat >> "$input/prompt" <<'PROMPT'
 
-Ответственный ревьювер остаётся владельцем полного вывода. Передай вопрос
-одному помощнику по назначению из .review-input/assignment. Помощник
-работает на gpt-6.2-sol с effort high и возвращает результат в final. Сопоставь его доказательства с исходным
-кодом. При недостающем или противоречивом результате продолжи проверку и
-зафиксируй неподтверждённое.
+Ты ответственный ревьювер. Диспетчер уже привлёк одного помощника и передаёт
+тебе его результат. Других помощников не запускай. В пакете полные тексты
+постановки и инструкции с номерами строк. Прочитай их здесь. При обрезке,
+изменении или сомнении сверь нужные строки в файле. Проверь доказательства
+по исходному коду и независимо пройди каждый путь до результата. При
+противоречии или недостаточном ответе продолжи проверку, зафиксируй открытое.
 PROMPT
   else
     cat >> "$input/prompt" <<'PROMPT'
@@ -215,11 +224,25 @@ PY
   (
     cd "$tree"
     export DEVKIT_HOME="$tree/.review-input"
-    time -p "$codex_cli" -a never exec -m gpt-6.2-sol \
-      -c 'model_reasoning_effort="high"' -c 'default_permissions="blind"' \
-      -c 'web_search="disabled"' -c 'allow_login_shell=false' -c "$config" -c "$network" \
-      --disable apps --disable plugins --disable remote_plugin --disable memories \
-      --ignore-user-config --json -o "$log/final.md" - < .review-input/prompt
+    local -a cli=("$codex_cli" -a never exec -m gpt-6.2-sol
+      -c 'model_reasoning_effort="high"' -c 'default_permissions="blind"'
+      -c 'web_search="disabled"' -c 'allow_login_shell=false' -c "$config" -c "$network"
+      --disable apps --disable plugins --disable remote_plugin --disable memories
+      --ignore-user-config --json)
+    local prompt=.review-input/prompt
+    if [[ -f .review-input/job ]]; then
+      local job
+      job=$(cat .review-input/job)
+      # Both participants see only their read-only snapshot. The dispatcher
+      # owns the stream, state lock and all output files outside the snapshot.
+      cat "$prompt" > "$log/owner.in"
+      time -p "${cli[@]}" -o "$log/helper.md" - < .review-input/assignment \
+        | tee "$log/helper.jsonl" \
+        | .review-input/agentctl -C "$tree" review-work relay "$job" --owner reviewer \
+            --include docs/tasks/DK-1843.md --include .review-input/review/SKILL.md >> "$log/owner.in"
+      prompt="$log/owner.in"
+    fi
+    time -p "${cli[@]}" -o "$log/final.md" - < "$prompt"
   ) > "$log/events.jsonl" 2> "$log/exec.stderr"
 }
 

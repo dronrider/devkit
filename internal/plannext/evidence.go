@@ -10,6 +10,7 @@ import (
 
 	"github.com/dronrider/devkit/internal/plans"
 	"github.com/dronrider/devkit/internal/publication"
+	"github.com/dronrider/devkit/internal/rehearsal"
 	"github.com/dronrider/devkit/internal/reviewaudit"
 	"github.com/dronrider/devkit/internal/stage"
 	"github.com/dronrider/devkit/internal/taskform"
@@ -143,6 +144,8 @@ func (s *task) evidence(step plans.Stage) outcome {
 		return ready("result_required", "Нужен явный результат этапа «"+step.Title+"».")
 	}
 	switch step.Trace {
+	case trace.WordRehearsal:
+		return s.rehearsalEvidence()
 	case trace.WordTests, trace.WordRegcheck:
 		return s.testEvidence(step)
 	case trace.WordReview:
@@ -203,6 +206,33 @@ func (s *task) publication() outcome {
 		q.subject, q.request = subject, &Request{Kind: "publication", Ref: r.ID}
 		return q
 	}
+}
+
+func (s *task) rehearsalEvidence() outcome {
+	if s.head == "" {
+		return transition(Stopped, "rehearsal_version_missing", "Нет рабочего дерева задачи и подтверждённого коммита слияния для сверки обкатки.", "Сверить рабочее дерево и запись слияния в карточке.")
+	}
+	if s.hasTaskTree && !taskform.Exception(s.ctx.Doc, taskform.GateRehearsal) {
+		// При возврате из Check ветка наследует карточку прошлого круга.
+		if s.section != "check" && len(taskform.LatestMergedShas(s.workBaseDoc)) > 0 {
+			old, _, _ := taskform.RehearsalStamp(s.workBaseDoc)
+			mark, _, ok := taskform.RehearsalStamp(s.ctx.Doc)
+			if ok && mark == old {
+				return transition(Ready, "rehearsal_previous_round", "Отметка обкатки осталась от предыдущего слияния.", "Обкатать текущий круг задачи.")
+			}
+		}
+		committed, err := trace.CommittedSubject(s.ctx.LogRoot, s.head)
+		if err != nil {
+			return transition(Stopped, "tree_unavailable", err.Error(), "Сверить коммит рабочего дерева задачи.")
+		}
+		if committed != s.subject {
+			return transition(Ready, "rehearsal_uncommitted", "В рабочем дереве есть изменения кода после коммита.", "Сохранить правки коммитом и повторить обкатку.")
+		}
+	}
+	if err := rehearsal.FreshAt(s.ctx.LogRoot, s.id, s.ctx.Doc, s.ctx.Again, s.head); err != nil {
+		return transition(Ready, "trace_required", err.Error(), "Повторить обкатку в дереве задачи.")
+	}
+	return pass("confirmed", "Результат этапа подтверждён.")
 }
 
 func (s *task) testEvidence(step plans.Stage) outcome {

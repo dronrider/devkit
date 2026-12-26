@@ -35,6 +35,11 @@ func Mark(id, doc, again string) error {
 // довольствуется самой отметкой: доска живёт и в корп-контуре, где код лежит
 // отдельно от неё.
 func Fresh(root, id, doc, again string) error {
+	return FreshAt(root, id, doc, again, "HEAD")
+}
+
+// FreshAt сверяет отметку с версией задачи, которую выбрал план.
+func FreshAt(root, id, doc, again, rev string) error {
 	if taskform.Exception(doc, taskform.GateRehearsal) {
 		return nil
 	}
@@ -52,17 +57,17 @@ func Fresh(root, id, doc, again string) error {
 	}
 	// Отметка привязана к коммиту, на котором шёл прогон. После обкатки ветка
 	// уезжает вперёд, и вчерашняя отметка ручалась бы за сегодняшний код.
-	head, err := gitLine(root, "rev-parse", "--verify", "HEAD^{commit}")
+	head, err := gitLine(root, "rev-parse", "--verify", rev+"^{commit}")
 	if err != nil || head == "" {
-		if _, err := gitLine(root, "rev-parse", "--git-dir"); err != nil {
+		if _, err := gitLine(root, "rev-parse", "--git-dir"); rev == "HEAD" && err != nil {
 			return nil
 		}
-		return fmt.Errorf("%s: не удалось найти коммит HEAD для сверки обкатки", id)
+		return fmt.Errorf("%s: не удалось найти коммит %s для сверки обкатки", id, rev)
 	}
 	if headMatchesRehearsal(root, id, mark, head) {
 		return nil
 	}
-	return fmt.Errorf("%s: отметка обкатки стоит на коммите %s, а HEAD уже %s: после прогона в ветку приехал код, которого обкатка не видела, прогнать «taskctl rehearse %s» заново и повторить %s",
+	return fmt.Errorf("%s: отметка обкатки стоит на коммите %s, а проверяемый коммит %s: после прогона в ветку приехал код, которого обкатка не видела, прогнать «taskctl rehearse %s» заново и повторить %s",
 		id, mark, head[:min(len(head), 12)], id, again)
 }
 

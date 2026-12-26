@@ -585,7 +585,7 @@ func TestMainRootKeepsNonGitRoot(t *testing.T) {
 }
 
 func TestOpenAppendsAndLoads(t *testing.T) {
-	home, root := t.TempDir(), "/proj/one"
+	home, root := t.TempDir(), t.TempDir()
 	if err := Open(home, root, "T-001", Dev, "opus/high по вердикту pick", at(10, 0)); err != nil {
 		t.Fatalf("первый этап: %v", err)
 	}

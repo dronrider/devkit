@@ -480,12 +480,33 @@ command = ["/bin/sh", "-c", "test -n \"$DEVKIT_REVIEW_ASSIGNMENT\" || exit 6; pr
 	if err != nil {
 		t.Fatal(err)
 	}
+	direct, err := reviewHelperPrompt(loadJob(t, s, path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Поручение само служит входом модели. Проверяем адресованные ей
+	// инструкции отдельно от данных задачи и от сообщения об исходе CLI.
+	instructions, _, found := strings.Cut(direct, "\n{")
+	if !found {
+		t.Fatal("поручение без формы")
+	}
+	for _, clause := range []string{
+		"сразу передай ведущему каждый подтверждённый блокирующий дефект",
+		"повторных уведомлений и запросов статуса",
+		"в итоговом ответе вместе с уже переданными",
+		"уже видимые в этой сессии инструкции",
+		"заново открой нужные строки первоисточника",
+	} {
+		if !strings.Contains(strings.Join(strings.Fields(instructions), " "), clause) {
+			t.Errorf("в поручении отсутствует условие %q", clause)
+		}
+	}
 	t.Setenv(runDepthEnv, "1")
 	t.Setenv(runRoleEnv, roleReview)
 	t.Setenv(taskEnv, s.id)
 	var out bytes.Buffer
 	code, err := cmdRun(s.board, s.id, roleReview, "", s.tree, path, &out, &out)
-	if err != nil || code != 9 || !strings.Contains(out.String(), reviewAssignmentPrompt) ||
+	if err != nil || code != 9 || strings.Count(out.String(), direct) != 1 ||
 		strings.Contains(out.String(), "Тело определения review-") {
 		t.Fatalf("узкое делегирование: %d %v\n%s", code, err, &out)
 	}

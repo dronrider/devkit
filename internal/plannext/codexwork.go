@@ -52,7 +52,18 @@ func codexRole(step plans.Stage) string {
 // оставляя служебные отметки стенда и обкатки за пределами вычитки.
 func (s *task) edition(role string) string {
 	review := role == stage.Review
-	texts, err := trace.ChangedTexts(s.ctx.LogRoot, s.id, s.paths, review)
+	paths := s.paths
+	if !review && s.hasTaskTree {
+		base, err := git(s.ctx.LogRoot, "merge-base", s.ctx.Main, s.ctx.Branch)
+		if err != nil {
+			return ""
+		}
+		paths, err = trace.ChangedWorkFiles(s.ctx.LogRoot, base)
+		if err != nil {
+			return ""
+		}
+	}
+	texts, err := trace.ChangedTexts(s.ctx.LogRoot, s.id, paths, review)
 	if err != nil {
 		return ""
 	}

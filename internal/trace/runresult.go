@@ -54,6 +54,20 @@ func TreeSubject(root string) (string, error) {
 	return fmt.Sprintf("%x", part.Sum(nil)), nil
 }
 
+// ChangedWorkFiles compares the worktree to one base in either Git state.
+// Both names of a rename take part in the comparison.
+func ChangedWorkFiles(root, base string) ([]string, error) {
+	changed, err := subjectGit(root, "diff", "--no-ext-diff", "--no-renames", "--name-only", "-z", base, "--")
+	if err != nil {
+		return nil, err
+	}
+	untracked, err := subjectGit(root, "ls-files", "--others", "--exclude-standard", "-z")
+	if err != nil {
+		return nil, err
+	}
+	return strings.Split(string(changed)+string(untracked), "\x00"), nil
+}
+
 // ChangedTexts covers Markdown in the diff by contents, including edits
 // before commit. Review already accounts for paths outside docs/tasks.
 func ChangedTexts(root, id string, changed []string, taskFilesOnly bool) (string, error) {

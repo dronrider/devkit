@@ -31,6 +31,13 @@ func TestCodexWork(t *testing.T) {
 
 func checkCodexWork(t *testing.T, linked bool) {
 	root, tree := fixture(t, editorStage, true)
+	put(t, root, "README.md", "# Исходный текст\n")
+	put(t, root, "OLD.md", "# Текст для переноса\n")
+	g(t, root, "add", "README.md", "OLD.md")
+	g(t, root, "commit", "-qm", "Исходные документы")
+	g(t, tree, "merge", "--ff-only", "main")
+	put(t, tree, "README.md", "# Временная редакция\n")
+	g(t, tree, "commit", "-qam", "Промежуточная редакция")
 	if linked {
 		chat := filepath.Join(t.TempDir(), "chat")
 		g(t, root, "clone", "--local", "--no-hardlinks", root, chat)
@@ -87,6 +94,10 @@ func checkCodexWork(t *testing.T, linked bool) {
 	log(parentChat, a.Work, "")
 	put(t, tree, "docs/tasks/"+sampleID+".md", "# Стенд\n\n## Чего хотим\n\nПравка редактора.\n")
 	put(t, tree, "GUIDE.md", "# Вычитанный текст\n")
+	put(t, tree, "README.md", "# Исходный текст\n")
+	if err := os.Rename(filepath.Join(tree, "OLD.md"), filepath.Join(tree, "NEW.md")); err != nil {
+		t.Fatal(err)
+	}
 	answer := run(separateChat, "report", true)
 	run(separateChat, "collect", false)
 	run(parentChat, "collect", false)
@@ -109,7 +120,7 @@ func checkCodexWork(t *testing.T, linked bool) {
 	run(parentChat, "collect", true)
 	run(parentChat, "collect", true)
 	want(t, root, Done, "")
-	g(t, tree, "add", "GUIDE.md")
+	g(t, tree, "add", "-A")
 	g(t, tree, "commit", "-qm", "Записать вычитанный текст")
 	want(t, root, Done, "")
 	rec, err := stage.Load(stage.Path(stage.Home(), s.root, sampleID))

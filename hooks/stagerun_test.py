@@ -114,6 +114,14 @@ class Writer(unittest.TestCase):
         with open(file, encoding="utf-8") as journal:
             self.assertEqual(journal.read(), broken)
 
+    def test_writer_keeps_batch_marker(self):
+        os.makedirs(stagerun.runs_dir(self.home))
+        file = stagerun.path(self.home, "/p", "T-1")
+        with open(file, "w", encoding="utf-8") as journal:
+            journal.write("пакет = TESTBATCH\n")
+        stagerun.put(self.home, "/p", "T-1", stagerun.REVIEW, "", "", AT)
+        self.assertEqual(stagerun.load(file)["batch"], "TESTBATCH")
+
     def test_separator_stays_out_of_the_note(self):
         stagerun.put(self.home, "/p", "T-1", stagerun.DEV, "a | b\nc", "", AT)
         self.assertEqual(stagerun.load(stagerun.path(self.home, "/p", "T-1"))["stages"][0]["note"], "a / b c")

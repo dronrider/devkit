@@ -19,9 +19,9 @@ func TestFlushToKeepsJournalUntilAccepted(t *testing.T) {
 	}
 	path := Path(home, root, id)
 	refused := errors.New("карточка заблокирована")
-	_, err := FlushTo(home, root, id, func(items []Stage) error {
-		if len(items) != 1 || items[0].Kind != WaitEvent {
-			t.Fatalf("пакет переноса: %+v", items)
+	_, err := FlushTo(home, root, id, func(batch Record) error {
+		if len(batch.Stages) != 1 || batch.Stages[0].Kind != WaitEvent || batch.Batch == "" {
+			t.Fatalf("пакет переноса: %+v", batch)
 		}
 		if _, err := os.Stat(path); err != nil {
 			t.Fatal(err)
@@ -42,7 +42,7 @@ func TestFlushToKeepsJournalUntilAccepted(t *testing.T) {
 	if _, err := os.Stat(path); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := FlushTo(home, root, id, func([]Stage) error { return nil }); err != nil {
+	if _, err := FlushTo(home, root, id, func(Record) error { return nil }); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(path); !os.IsNotExist(err) {

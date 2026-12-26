@@ -1,6 +1,7 @@
 package trace
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -9,7 +10,68 @@ import (
 	"time"
 
 	"github.com/dronrider/devkit/internal/reviewnote"
+	"github.com/dronrider/devkit/internal/stage"
 )
+
+func TestStageSourcesAfterInterruptedTransfer(t *testing.T) {
+	home, root := t.TempDir(), t.TempDir()
+	t.Setenv("HOME", home)
+	const id = "XR-005"
+	now := time.Now().Truncate(time.Minute)
+	authored := stage.Stage{Kind: stage.Dev, Session: "author", Start: now, End: now.Add(time.Minute)}
+	deployed := stage.Stage{Kind: stage.Deploy, Start: now.Add(time.Minute), End: now.Add(2 * time.Minute)}
+	for _, item := range []stage.Stage{authored, deployed} {
+		if err := stage.Put(home, root, id, item); err != nil {
+			t.Fatal(err)
+		}
+	}
+	path := taskFilePath(root, id)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	card := "# Проверка переноса\n"
+	if err := os.WriteFile(path, []byte(card), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	persist := func(batch stage.Record) error {
+		pending := batch.UntransferredStages(card)
+		lines := append(stage.Lines(pending, now), batch.BatchMarker())
+		card = stage.InsertIntoSection(card, "## Ход работы", lines...)
+		return os.WriteFile(path, []byte(card), 0o644)
+	}
+	interrupted := errors.New("прерывание после записи карточки")
+	firstRead := true
+	lines, pending, err := readStageSources(root, id, func(journalPath string) (stage.Record, error) {
+		rec, err := stage.LoadChecked(journalPath)
+		if err != nil || !firstRead {
+			return rec, err
+		}
+		firstRead = false
+		if _, err := stage.FlushTo(home, root, id, func(batch stage.Record) error {
+			if err := persist(batch); err != nil {
+				return err
+			}
+			return interrupted
+		}); !errors.Is(err, interrupted) {
+			t.Fatalf("ожидалось прерывание переноса, получено %v", err)
+		}
+		return rec, nil
+	})
+	authors := stage.CircleAuthors(lines, pending)
+	if err != nil || len(pending) != 0 || len(authors) != 1 || authors[0].Session != "author" {
+		t.Fatalf("после прерывания: журнал %+v, авторы %+v, ошибка %v", pending, authors, err)
+	}
+
+	if err := stage.Open(home, root, id, stage.WaitHuman, "ждёт проверки", now.Add(3*time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := stage.FlushTo(home, root, id, persist); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(card, "- Выкат:") != 1 || strings.Count(card, "- Ждёт человека:") != 1 {
+		t.Fatalf("при повторе история записана неверно:\n%s", card)
+	}
+}
 
 // TestDictionary: словарь знает все свои слова и семейство stage:<вид>, а
 // опечатку не пропускает: этап с чужим словом выглядел бы закрытым без

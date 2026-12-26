@@ -186,7 +186,7 @@ func TestCodexReviewNeedsAudit(t *testing.T) {
 	}
 }
 
-func TestCodexWorkFailedCollectAfterJournalTransfer(t *testing.T) {
+func TestRecordFailedWorkAfterJournalTransfer(t *testing.T) {
 	if testing.Short() {
 		t.Skip("интеграция с локальным Git")
 	}
@@ -204,12 +204,12 @@ func TestCodexWorkFailedCollectAfterJournalTransfer(t *testing.T) {
 		t.Fatal(err)
 	}
 	docPath := filepath.Join(root, "docs", "tasks", sampleID+".md")
-	_, err = stage.FlushTo(stage.Home(), s.root, s.id, func(items []stage.Stage) error {
+	_, err = stage.FlushTo(stage.Home(), s.root, s.id, func(batch stage.Record) error {
 		doc, err := os.ReadFile(docPath)
 		if err != nil {
 			return err
 		}
-		next := stage.InsertIntoSection(string(doc), "## Ход работы", stage.Lines(items, now)...)
+		next := stage.InsertIntoSection(string(doc), "## Ход работы", stage.Lines(batch.Stages, now)...)
 		return os.WriteFile(docPath, []byte(next), 0o644)
 	})
 	if err != nil {

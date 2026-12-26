@@ -5,13 +5,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
-	"strings"
 	"time"
 
 	"github.com/dronrider/devkit/internal/drafttx"
 	"github.com/dronrider/devkit/internal/stage"
-	"github.com/dronrider/devkit/internal/taskform"
 )
 
 // stageSection это раздел файла задачи, куда уезжает пакет этапов.
@@ -33,7 +30,7 @@ func flushStagesWithUI(root, id string, now time.Time, capture *uiCaptureCommit)
 	path := taskFilePath(root, id)
 	var data, next []byte
 	var written int
-	_, err := stage.FlushTo(stage.Home(), taskMainRoot(root), id, func(stages []stage.Stage) error {
+	_, err := stage.FlushTo(stage.Home(), taskMainRoot(root), id, func(batch stage.Record) error {
 		before, err := drafttx.Read(path)
 		if err != nil {
 			return err
@@ -42,11 +39,11 @@ func flushStagesWithUI(root, id string, now time.Time, capture *uiCaptureCommit)
 			return fmt.Errorf("файл задачи %s отсутствует", path)
 		}
 		data = before.Data
-		lines := unstoredStageLines(string(data), stages, now)
+		lines := stage.Lines(batch.UntransferredStages(string(data)), now)
 		if len(lines) == 0 {
 			return nil
 		}
-		next = []byte(stage.InsertIntoSection(string(data), stageSection, lines...))
+		next = []byte(stage.InsertIntoSection(string(data), stageSection, append(lines, batch.BatchMarker())...))
 		if err := drafttx.ReplaceLocal(path, next, os.FileMode(before.Mode)); err != nil {
 			return err
 		}
@@ -71,21 +68,6 @@ func flushStagesWithUI(root, id string, now time.Time, capture *uiCaptureCommit)
 		}
 	}
 	return rel, fmt.Sprintf(", этапов в ход работы: %d", written) + tail
-}
-
-func unstoredStageLines(doc string, stages []stage.Stage, now time.Time) []string {
-	history := taskform.SectionLines(doc, taskform.Stages)
-	lines := stage.Lines(stages, now)
-	var appendLines []string
-	for i, line := range lines {
-		item := stages[i]
-		if item.Ended() && (item.Work != "" || strings.HasPrefix(item.Note, "поручение ")) &&
-			slices.Contains(history, line) {
-			continue
-		}
-		appendLines = append(appendLines, line)
-	}
-	return appendLines
 }
 
 // openWait отмечает ожидание. Статусы Check и Blocked значат ровно это: работа

@@ -8,6 +8,7 @@
 package stage
 
 import (
+	"crypto/rand"
 	"fmt"
 	"os"
 	"os/exec"
@@ -516,7 +517,39 @@ func (s Stage) Ended() bool { return !s.End.IsZero() }
 type Record struct {
 	ID     string
 	Root   string
+	Batch  string
 	Stages []Stage
+}
+
+const transferMarker = "<!-- devkit:stage-batch "
+
+// BatchMarker identifies the journal prefix copied into the task card.
+func (r Record) BatchMarker() string {
+	return fmt.Sprintf("%s%s %d -->", transferMarker, r.Batch, len(r.Stages))
+}
+
+// UntransferredStages returns the suffix still missing from the task card.
+func (r Record) UntransferredStages(doc string) []Stage {
+	if r.Batch == "" {
+		return r.Stages
+	}
+	prefix := transferMarker + r.Batch + " "
+	copied := 0
+	for _, line := range strings.Split(doc, "\n") {
+		value, found := strings.CutPrefix(line, prefix)
+		if !found {
+			continue
+		}
+		value, found = strings.CutSuffix(value, " -->")
+		if !found {
+			continue
+		}
+		count, err := strconv.Atoi(value)
+		if err == nil && count > copied {
+			copied = count
+		}
+	}
+	return r.Stages[min(copied, len(r.Stages)):]
 }
 
 // Live отдаёт живой этап записи: последний, которого не закрыл писатель.
@@ -794,6 +827,9 @@ func body(rec Record) string {
 	fmt.Fprintf(&b, "# этапы задачи %s: пишет конвейер devkit, читает дашборд\n", rec.ID)
 	fmt.Fprintf(&b, "id = %s\n", rec.ID)
 	fmt.Fprintf(&b, "root = %s\n", rec.Root)
+	if rec.Batch != "" {
+		fmt.Fprintf(&b, "пакет = %s\n", rec.Batch)
+	}
 	for _, s := range rec.Stages {
 		end := ""
 		if s.Ended() {
@@ -853,6 +889,8 @@ func loadRecord(path string, checked bool) (Record, error) {
 			rec.ID = val
 		case "root":
 			rec.Root = val
+		case "пакет":
+			rec.Batch = val
 		case "этап":
 			s, err := parseStage(val)
 			if checked && err != nil {
@@ -866,9 +904,9 @@ func loadRecord(path string, checked bool) (Record, error) {
 	return rec, nil
 }
 
-// parseStage разбирает строку этапа. Строка с неизвестным видом или битым
-// временем пропускается: запись правил не только текущий инструмент, и ронять
-// из-за одной строки чтение всей задачи незачем. Четвёртое поле, разговор,
+// parseStage разбирает строку этапа и возвращает ошибку для неверной строки.
+// LoadChecked сообщает ошибку, а Load сохраняет доступную историю.
+// Четвёртое поле, разговор,
 // приехало с DK-716, пятое и шестое, конец и работа, с DK-911, и записи без
 // них читаются по-прежнему: на диске лежат пакеты, открытые прежней сборкой,
 // и терять их из-за нового поля нельзя. Слово прежнего словаря приводится к
@@ -911,9 +949,9 @@ func Flush(home, root, id string) ([]Stage, error) {
 	return FlushTo(home, root, id, nil)
 }
 
-// FlushTo removes the journal after the destination has accepted the stages.
-// The callback runs with both writer locks held.
-func FlushTo(home, root, id string, persist func([]Stage) error) ([]Stage, error) {
+// FlushTo removes the journal after the destination accepts the batch.
+// The journal lock covers the callback. A linked task also holds its writer lock.
+func FlushTo(home, root, id string, persist func(Record) error) ([]Stage, error) {
 	release, err := tasklink.Writer(root, id)
 	if err != nil {
 		return nil, err
@@ -934,7 +972,13 @@ func FlushTo(home, root, id string, persist func([]Stage) error) ([]Stage, error
 		return nil, err
 	}
 	if len(rec.Stages) != 0 && persist != nil {
-		if err := persist(rec.Stages); err != nil {
+		if rec.Batch == "" {
+			rec.Batch = rand.Text()
+			if err := drafttx.WriteLocal(path, []byte(body(rec))); err != nil {
+				return nil, err
+			}
+		}
+		if err := persist(rec); err != nil {
 			return nil, err
 		}
 	}

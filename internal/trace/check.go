@@ -1,6 +1,7 @@
 package trace
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"os"
@@ -582,17 +583,25 @@ func ReadStageSources(root, id string) ([]string, []stage.Stage, error) {
 }
 
 func readStageSources(root, id string, load func(string) (stage.Record, error)) ([]string, []stage.Stage, error) {
-	// FlushTo saves the card before removing the journal. Reading the journal
-	// first keeps transferred stages visible even during the handoff.
-	rec, err := load(stage.Path(stage.Home(), stage.MainRoot(root), id))
-	var lines []string
-	data, docErr := os.ReadFile(taskFilePath(root, id))
-	if docErr == nil {
+	cardPath := taskFilePath(root, id)
+	journalPath := stage.Path(stage.Home(), stage.MainRoot(root), id)
+	before, beforeErr := os.ReadFile(cardPath)
+	for range 3 {
+		rec, err := load(journalPath)
+		data, docErr := os.ReadFile(cardPath)
+		// The journal can predate the batch key if the first transfer began
+		// between reads. Reuse the new card and reload the journal in that case.
+		if !bytes.Equal(before, data) || beforeErr != nil && docErr == nil {
+			before, beforeErr = data, docErr
+			continue
+		}
+		var lines []string
 		if text, found := sectionOf(string(data), "## Ход работы"); found {
 			lines = strings.Split(text, "\n")
 		}
+		return lines, rec.UntransferredStages(string(data)), errors.Join(docErr, err)
 	}
-	return lines, rec.Stages, errors.Join(docErr, err)
+	return nil, nil, fmt.Errorf("карточка %s меняется во время чтения истории", cardPath)
 }
 
 // UnmergedTaskBranch ищет живую ветку задачи, у которой есть коммиты, не

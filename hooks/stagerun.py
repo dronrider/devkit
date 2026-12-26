@@ -12,7 +12,8 @@
 и том же тексте записи.
 
 Поля этапа: вид, начало, текст записи, разговор, конец, номер работы. Конец
-пуст у живого этапа, номер работы пуст у этапов без субагента.
+пуст у живого этапа, номер работы пуст у этапов без субагента. Ключ пакета
+добавляет Go перед переносом в карточку. Писатели сохраняют его при дозаписи.
 """
 from contextlib import contextmanager
 import fcntl
@@ -95,7 +96,7 @@ def clean(text):
 def load(file, *, checked=False):
     """Запись целиком: id, root и список этапов словарями. Нет файла, значит
     пустая запись."""
-    rec = {"id": "", "root": "", "stages": []}
+    rec = {"id": "", "root": "", "batch": "", "stages": []}
     try:
         with open(file, encoding="utf-8") as f:
             lines = f.read().split("\n")
@@ -119,6 +120,8 @@ def load(file, *, checked=False):
             rec["id"] = val
         elif key == "root":
             rec["root"] = val
+        elif key == "пакет":
+            rec["batch"] = val
         elif key == "этап":
             parts = [p.strip() for p in val.split("|")]
             if checked:
@@ -142,9 +145,11 @@ def check_stage(parts, file, number):
         raise ValueError(f"{file}:{number}: неверное время этапа") from err
 
 
-def dump(task, root, stages):
+def dump(task, root, stages, batch=""):
     out = ["# этапы задачи %s: пишет конвейер devkit, читает дашборд" % task,
            "id = %s" % task, "root = %s" % root]
+    if batch:
+        out.append("пакет = " + batch)
     for s in stages:
         out.append("этап = %s | %s | %s | %s | %s | %s" % (
             s["kind"], s["start"], clean(s.get("note")), clean(s.get("session")),
@@ -169,7 +174,7 @@ def save(file, root, task, rec):
     fd, temp = tempfile.mkstemp(dir=os.path.dirname(file))
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
-            f.write(dump(task, root, rec["stages"]))
+            f.write(dump(task, root, rec["stages"], rec["batch"]))
             f.flush()
             os.fsync(f.fileno())
         os.replace(temp, file)

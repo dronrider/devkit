@@ -100,6 +100,12 @@ func Acquire(home, root, task string) (*Guard, error) {
 	return acquire(home, root, task, 30*time.Second)
 }
 
+// TryAcquire leaves a busy guard untouched. Use it when the caller
+// already holds a lock needed by a board or continuation operation.
+func TryAcquire(home, root, task string) (*Guard, error) {
+	return acquire(home, root, task, 0)
+}
+
 func acquire(home, root, task string, wait time.Duration) (*Guard, error) {
 	path, canonical, err := Path(home, root, task)
 	if err != nil {

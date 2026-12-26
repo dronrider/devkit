@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/dronrider/devkit/internal/continuation"
 	"github.com/dronrider/devkit/internal/plannext"
@@ -261,5 +262,36 @@ func TestCodexRecoveryDuringBoardMove(t *testing.T) {
 	}
 	if _, err := codexRecover(a, b, id, engine); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestCodexRecoveryDuringTaskStateWrite(t *testing.T) {
+	a, b, _, engine := oldCodexRun(t)
+	const id = "XR-001"
+	guard, err := taskstate.Acquire(engine.Home, b, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer guard.Close()
+	result := make(chan error, 1)
+	go func() {
+		_, err := codexRecover(a, b, id, engine)
+		result <- err
+	}()
+	select {
+	case err := <-result:
+		if err == nil || !strings.Contains(err.Error(), "записи запуска") {
+			t.Fatalf("ожидался отказ при занятом состоянии задачи, получен %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		guard.Close()
+		<-result
+		t.Fatal("восстановление ждёт состояние задачи под замком связи")
+	}
+	if err := guard.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := codexRecover(a, b, id, engine); err != nil {
+		t.Fatalf("повтор после записи состояния: %v", err)
 	}
 }

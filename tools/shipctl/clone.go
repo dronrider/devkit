@@ -157,7 +157,7 @@ func reserveClone(a, b, id, session string) (tasklink.Link, error) {
 		defer release()
 	}
 	for _, root := range []string{first, second} {
-		guard, err := taskstate.Acquire(stage.Home(), root, id)
+		guard, err := taskstate.TryAcquire(stage.Home(), root, id)
 		if err != nil {
 			return tasklink.Link{}, err
 		}
@@ -206,7 +206,7 @@ func handback(chat, from, id string) (string, error) {
 		return "", err
 	}
 	defer release()
-	guard, err := taskstate.Acquire(stage.Home(), a, id)
+	guard, err := taskstate.TryAcquire(stage.Home(), a, id)
 	if err != nil {
 		return "", err
 	}

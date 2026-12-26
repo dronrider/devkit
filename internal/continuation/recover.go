@@ -41,9 +41,9 @@ func (e Engine) Recover(a, b, id string, source Source, proof Binding) error {
 	}
 	guards := make(map[string]*taskstate.Guard)
 	for _, root := range roots {
-		g, err := taskstate.Acquire(e.Home, root, id)
+		g, err := taskstate.TryAcquire(e.Home, root, id)
 		if err != nil {
-			return err
+			return fmt.Errorf("повторите восстановление после завершения записи запуска %s в %s: %w", id, root, err)
 		}
 		defer g.Close()
 		guards[root] = g

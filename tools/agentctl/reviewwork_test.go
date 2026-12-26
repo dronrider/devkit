@@ -35,6 +35,15 @@ func reviewWorkFixture(t *testing.T) (reviewStore, reviewWorkPlan, string) {
 
 func reviewWorkFixtureWithPlan(t *testing.T, plan *reviewWorkPlan) (reviewStore, reviewWorkPlan, string) {
 	t.Helper()
+	return reviewWorkFixtureWithAudit(t, plan, func(s reviewStore, base string) {
+		if _, err := reviewaudit.Create(s.tree, s.audit, s.id, base, false); err != nil {
+			t.Fatal(err)
+		}
+	})
+}
+
+func reviewWorkFixtureWithAudit(t *testing.T, plan *reviewWorkPlan, createAudit func(reviewStore, string)) (reviewStore, reviewWorkPlan, string) {
+	t.Helper()
 	kit := fakeKit(t)
 	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
 	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
@@ -46,7 +55,7 @@ func reviewWorkFixtureWithPlan(t *testing.T, plan *reviewWorkPlan) (reviewStore,
 	tree := writeBoard(t)
 	board := strings.NewReplacer("T-001", "T-002", "T-002", "T-001").Replace(sampleBoard)
 	writeFile(t, filepath.Join(tree, "docs"), "TASKS.md", board)
-	writeFile(t, tree, ".gitignore", reviewWorkDir+"/\n")
+	writeFile(t, tree, ".gitignore", reviewWorkDir+"/\n.devkit/log\n")
 	writeFile(t, tree, "code.go", "package sample\n")
 	writeFile(t, filepath.Join(tree, "docs/tasks"), "T-001.md", "# Задача\n\n## DoD\n\nРезультат.\n")
 	reviewGit(t, tree, "init", "-q", "-b", "main")
@@ -74,9 +83,7 @@ func reviewWorkFixtureWithPlan(t *testing.T, plan *reviewWorkPlan) (reviewStore,
 	if plan != nil {
 		p = *plan
 	}
-	if _, err := reviewaudit.Create(s.tree, s.audit, s.id, base, false); err != nil {
-		t.Fatal(err)
-	}
+	createAudit(s, base)
 	if err := s.init(p, base, p.Owner); err != nil {
 		t.Fatal(err)
 	}
@@ -267,30 +274,60 @@ func TestReviewWorkStaleResultAndValidatedTransfer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	receipt := reviewaudit.AuditRefreshResult{HeadSHA: next.HeadSHA, BaseSHA: base, PreviousHeadSHA: first.Review.Scope.HeadSHA,
-		PreviousBaseSHA: base, AuditPath: s.audit, AuditSHA: "invalid", CodeHash: next.CodeHash, TaskHash: next.TaskHash,
+	previous := first.Review.Scope
+	receipt := reviewaudit.AuditRefreshResult{HeadSHA: next.HeadSHA, BaseSHA: base, CodeHash: next.CodeHash,
+		TaskHash: next.TaskHash, Sources: next.Sources, AuditPath: s.audit, AuditSHA: "invalid",
+		PreviousHeadSHA: previous.HeadSHA, PreviousBaseSHA: previous.BaseSHA, PreviousCodeHash: previous.CodeHash,
+		PreviousTaskHash: previous.TaskHash, PreviousSources: previous.Sources,
 		Retained: []reviewaudit.AuditRefreshGoal{{Rule: first.Review.Checks[0].Rule, Object: first.Review.Checks[0].Object, Check: first.Review.Checks[0].Check, Reason: "граница прежняя"}},
 		Open:     []reviewaudit.AuditRefreshGoal{{Rule: first.Review.Checks[1].Rule, Object: first.Review.Checks[1].Object, Check: first.Review.Checks[1].Check, Reason: "изменилась зависимость"}}}
 	toolDir := t.TempDir()
 	tool := filepath.Join(toolDir, "taskctl")
-	putReceipt := func() {
+	putReceipt := func(r reviewaudit.AuditRefreshResult) {
 		t.Helper()
-		body, err := json.Marshal(receipt)
+		body, err := json.Marshal(r)
 		if err != nil {
 			t.Fatal(err)
 		}
-		script := fmt.Sprintf("#!/bin/sh\ntest \"$*\" = 'review audit T-001 --refresh --json --base %s' || exit 7\ncat <<'RECEIPT'\n%s\nRECEIPT\n", base, body)
+		script := fmt.Sprintf("#!/bin/sh\ntest \"$*\" = 'review audit T-001 --refresh --json --base %s --previous-head %s --previous-base %s' || exit 7\ncat <<'RECEIPT'\n%s\nRECEIPT\n",
+			base, previous.HeadSHA, previous.BaseSHA, body)
 		if err := os.WriteFile(tool, []byte(script), 0700); err != nil {
 			t.Fatal(err)
 		}
 	}
-	putReceipt()
+	putReceipt(receipt)
 	t.Setenv("PATH", toolDir+string(os.PathListSeparator)+os.Getenv("PATH"))
 	if _, err := s.refresh("editor", base, nil); err == nil {
 		t.Fatal("перенос по несверенной квитанции прошёл")
 	}
 	receipt.AuditSHA = fmt.Sprintf("%x", sha256.Sum256(body))
-	putReceipt()
+	badSources := receipt
+	badSources.Sources = []reviewaudit.Source{{Name: "другой источник"}}
+	putReceipt(badSources)
+	if _, err := s.refresh("editor", base, nil); err == nil {
+		t.Fatal("перенос по квитанции с чужими текущими источниками прошёл")
+	}
+	for _, tc := range []struct {
+		name  string
+		alter func(*reviewaudit.AuditRefreshResult)
+	}{
+		{"head", func(r *reviewaudit.AuditRefreshResult) { r.PreviousHeadSHA = next.HeadSHA }},
+		{"base", func(r *reviewaudit.AuditRefreshResult) { r.PreviousBaseSHA = next.HeadSHA }},
+		{"code", func(r *reviewaudit.AuditRefreshResult) { r.PreviousCodeHash = next.CodeHash }},
+		{"task", func(r *reviewaudit.AuditRefreshResult) { r.PreviousTaskHash = "другая постановка" }},
+		{"sources", func(r *reviewaudit.AuditRefreshResult) { r.PreviousSources = nil }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			mismatch := receipt
+			tc.alter(&mismatch)
+			putReceipt(mismatch)
+			validated, err := s.transfer(reviewWorkState{Scope: previous}, reviewWorkState{Scope: next})
+			if err != nil || len(validated.Retained) != 0 {
+				t.Fatalf("квитанция чужого исходного снимка перенесла результаты: %+v; %v", validated, err)
+			}
+		})
+	}
+	putReceipt(receipt)
 	if _, err := s.refresh("editor", base, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -307,6 +344,7 @@ func TestReviewWorkStaleResultAndValidatedTransfer(t *testing.T) {
 	if _, err := s.accept(late, "editor", ""); err == nil {
 		t.Fatal("запоздалый ответ принят после смены ревизии")
 	}
+	previous = next
 	writeFile(t, filepath.Join(s.tree, "docs/tasks"), "T-001.md", "# Задача\n\n## DoD\n\nДругое требование.\n")
 	if _, err := s.refresh("editor", base, nil); err == nil {
 		t.Fatal("смена постановки прошла без нового плана")
@@ -326,15 +364,103 @@ func TestReviewWorkStaleResultAndValidatedTransfer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	receipt.HeadSHA, receipt.PreviousHeadSHA, receipt.TaskHash = next.HeadSHA, next.HeadSHA, next.TaskHash
+	receipt.HeadSHA, receipt.TaskHash = next.HeadSHA, next.TaskHash
+	receipt.PreviousHeadSHA, receipt.PreviousCodeHash, receipt.PreviousTaskHash = previous.HeadSHA, previous.CodeHash, previous.TaskHash
 	receipt.AuditSHA = fmt.Sprintf("%x", sha256.Sum256(body))
-	putReceipt()
+	putReceipt(receipt)
 	if _, err := s.refresh("editor", base, &p); err != nil {
 		t.Fatal(err)
 	}
 	progress, err := s.resume("editor")
 	if err != nil || len(progress.Goals[0].Accepted) != 0 || len(progress.Goals[0].Open) != 2 {
 		t.Fatalf("при смене постановки сохранилось прежнее принятие: %+v %v", progress, err)
+	}
+}
+
+func TestReviewWorkRefreshResumesPublishedAudit(t *testing.T) {
+	bin := filepath.Join(t.TempDir(), "taskctl")
+	build := exec.Command("go", "build", "-o", bin, ".")
+	build.Dir = filepath.Join(repoRoot(t), "tools", "taskctl")
+	if out, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("сборка taskctl: %v\n%s", err, out)
+	}
+	t.Setenv("PATH", filepath.Dir(bin)+string(os.PathListSeparator)+os.Getenv("PATH"))
+	for _, mode := range []string{"direct", "audit-first", "interrupted"} {
+		t.Run(mode, func(t *testing.T) {
+			plan := reviewWorkPlan{Owner: "editor", Author: "author", Goals: []reviewGoal{{
+				ID: "contract", Question: "Сохранены ли границы контракта?", Read: []string{"code.go"},
+				Verification: []string{"сверить значение"}, ReturnIf: []string{"контракт недоступен"},
+				Checks: []reviewCheck{{Rule: "ARCH-001", Object: "contract"}},
+			}}}
+			runAudit := func(s reviewStore, flags ...string) {
+				t.Helper()
+				cmd := exec.Command(bin, append([]string{"review", "audit", s.id}, flags...)...)
+				cmd.Dir = s.tree
+				if out, err := cmd.CombinedOutput(); err != nil {
+					t.Fatalf("taskctl review audit: %v\n%s", err, out)
+				}
+			}
+			s, _, base := reviewWorkFixtureWithAudit(t, &plan, func(s reviewStore, base string) {
+				runAudit(s, "--base", base)
+			})
+			job := startReviewJob(t, s, "contract", "helper", "")
+			replyReviewJob(t, s, job, reviewReply{Results: []reviewFinding{reviewResult(job, 0, "pass")}})
+			if _, err := s.accept(job, "editor", ""); err != nil {
+				t.Fatal(err)
+			}
+			var audit reviewaudit.Report
+			if err := readReviewJSON(s.audit, &audit); err != nil {
+				t.Fatal(err)
+			}
+			for i := range audit.Rules {
+				rule := &audit.Rules[i]
+				if rule.ID == "common-architecture:ARCH-001" {
+					rule.Applicability, rule.Result = "applicable", "checked"
+					rule.Evidence = []reviewaudit.Evidence{{Object: "contract", Location: "code.go:3",
+						Observation: "const n = 1", Result: "checked", Dependencies: []string{"code.go"}}}
+				}
+			}
+			if err := writeReviewJSON(s.audit, audit); err != nil {
+				t.Fatal(err)
+			}
+			writeFile(t, s.tree, "other.txt", "different file\n")
+			reviewGit(t, s.tree, "add", "other.txt")
+			reviewGit(t, s.tree, "commit", "-qm", "unrelated change")
+			switch mode {
+			case "audit-first":
+				runAudit(s, "--refresh", "--json")
+			case "interrupted":
+				state, err := s.load()
+				if err != nil {
+					t.Fatal(err)
+				}
+				scope, err := s.scope(base)
+				if err != nil {
+					t.Fatal(err)
+				}
+				next := reviewWorkState{Scope: scope, Plan: state.Plan}
+				receipt, err := s.transfer(state, next)
+				if err != nil || len(receipt.Retained) != 1 {
+					t.Fatalf("первый перенос аудита: %+v, %v", receipt, err)
+				}
+				if err := s.register(&next); err != nil {
+					t.Fatal(err)
+				}
+			}
+			message, err := s.refresh("editor", base, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			progress, err := s.resume("editor")
+			if err != nil || len(progress.Goals) != 1 || len(progress.Goals[0].Accepted) != 1 || len(progress.Goals[0].Open) != 0 {
+				t.Fatalf("принятое свидетельство потеряно: %s; %+v; %v", message, progress, err)
+			}
+			archive := reviewGit(t, s.tree, "rev-parse", "--path-format=absolute", "--git-path", "devkit/review-audit-archives")
+			archives, err := filepath.Glob(filepath.Join(archive, filepath.Base(s.audit)+".previous-*"))
+			if err != nil || len(archives) != 1 {
+				t.Fatalf("ожидалась одна запись переноса, получены %v, %v", archives, err)
+			}
+		})
 	}
 }
 

@@ -25,7 +25,8 @@ func (s reviewStore) transfer(state reviewWorkState, next reviewWorkState) (revi
 	} else if err != nil {
 		return receipt, err
 	}
-	cmd := exec.Command("taskctl", "review", "audit", s.id, "--refresh", "--json", "--base", next.Scope.BaseSHA)
+	cmd := exec.Command("taskctl", "review", "audit", s.id, "--refresh", "--json", "--base", next.Scope.BaseSHA,
+		"--previous-head", state.Scope.HeadSHA, "--previous-base", state.Scope.BaseSHA)
 	cmd.Dir, cmd.Stderr = s.tree, os.Stderr
 	body, err := cmd.Output()
 	if err != nil {
@@ -40,13 +41,16 @@ func (s reviewStore) transfer(state reviewWorkState, next reviewWorkState) (revi
 	}
 	if filepath.Clean(receipt.AuditPath) != s.audit || receipt.AuditSHA != fmt.Sprintf("%x", sha256.Sum256(audit)) ||
 		receipt.HeadSHA != next.Scope.HeadSHA || receipt.BaseSHA != next.Scope.BaseSHA ||
-		receipt.CodeHash != next.Scope.CodeHash || receipt.TaskHash != next.Scope.TaskHash {
+		receipt.CodeHash != next.Scope.CodeHash || receipt.TaskHash != next.Scope.TaskHash ||
+		!slices.Equal(receipt.Sources, next.Scope.Sources) {
 		return receipt, fmt.Errorf("квитанция переноса не соответствует актуальному отчёту %s", s.audit)
 	}
-	if receipt.PreviousHeadSHA != state.Scope.HeadSHA || receipt.PreviousBaseSHA != state.Scope.BaseSHA {
+	if receipt.PreviousHeadSHA != state.Scope.HeadSHA || receipt.PreviousBaseSHA != state.Scope.BaseSHA ||
+		receipt.PreviousCodeHash != state.Scope.CodeHash || receipt.PreviousTaskHash != state.Scope.TaskHash ||
+		!slices.Equal(receipt.PreviousSources, state.Scope.Sources) {
 		receipt.Retained = nil
 		for i := range receipt.Open {
-			receipt.Open[i].Reason = "отчёт предшествующей ревизии отсутствует в цепочке поручений"
+			receipt.Open[i].Reason = "квитанция не связывает отчёт с прежним снимком поручений"
 		}
 	}
 	return receipt, nil

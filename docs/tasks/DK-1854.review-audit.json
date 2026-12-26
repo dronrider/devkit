@@ -1,0 +1,3179 @@
+{
+  "version": 1,
+  "id": "DK-1854",
+  "base_sha": "620b72a3abc6da4a8e987a11df6efb2d3b62e74c",
+  "head_sha": "c7af7d54c7c44661d5e23e3a95668eed85594bd8",
+  "code_hash": "2e3ad2e717f0c971a9899b1583269fa7c2324b479a7d448a31c24da92d8e9e08",
+  "task_hash": "1854ca2348212d37e94eac998b44e523ba10a05311fc4f615ff4441a8f6d3145",
+  "sources": [
+    {
+      "name": "common-architecture",
+      "path": "common:RULES.architecture.md",
+      "status": "present",
+      "hash": "db5798bb65fe4c35c2867b0f4d81b49d087ae87c35ac85f20483c63004f43956"
+    },
+    {
+      "name": "common-style",
+      "path": "common:RULES.style.md",
+      "status": "present",
+      "hash": "2096a3b68b867b7f40f6e76610a2054c95637b333dcd6970591b6f4a57eb8ca1"
+    },
+    {
+      "name": "common-tests",
+      "path": "common:RULES.md",
+      "status": "present",
+      "hash": "dd65fbb7edf8754ffaafded6d5d7c896effabc130db5bdf3de939a9f608a82da"
+    },
+    {
+      "name": "project-architecture",
+      "path": "project:docs/ARCHITECTURE.md",
+      "status": "present",
+      "hash": "35a2763960b79ec0c4a1751fc8e457dca4aa2b328720ee58453e35e0e23fedf2"
+    },
+    {
+      "name": "project-style",
+      "path": "project:docs/STYLEGUIDE.md",
+      "status": "present",
+      "hash": "9873f938a552cfe9d712717d5d91d4084ef10bb1ef16d42c38c748437e81f028"
+    }
+  ],
+  "architecture": {
+    "goal": "После слияния определять следующий этап по версии обкатанной работы и сохранять чтение плана без записи в репозиторий.",
+    "decision": "До слияния план учитывает ветку задачи, после обычного слияния первый подтверждённый SHA, после проверенного двухродительского слияния второй родитель.",
+    "boundaries": "План читает карточку и историю. FreshAt сверяет сценарий и версию. Повтор слияния запускается в новом голом Git с пустым шаблоном, минимальным окружением и чтением исходных объектов через alternate.",
+    "alternative": "Один HEAD вызывающего дерева дал ложный повтор на базовой версии. Простая проверка достижимости второго родителя пропустила бы ручную подмену дерева.",
+    "justification": "Проверяется фактическое дерево слияния. Настройки исходного Git не загружаются дочерним процессом. Отдельные пробы подтвердили чистый результат при глобальном LFS и отсутствие вызова настроенных обработчиков.",
+    "result": "checked",
+    "evidence": [
+      "internal/plannext/evidence.go:261",
+      "internal/plannext/evidence.go:285",
+      "internal/plannext/evidence.go:290",
+      "internal/plannext/evidence.go:298",
+      "internal/plannext/evidence.go:301",
+      "internal/plannext/evidence.go:308",
+      "internal/plannext/rehearsal_test.go:154",
+      "internal/plannext/rehearsal_test.go:182"
+    ]
+  },
+  "rules": [
+    {
+      "id": "common-architecture:ARCH-001",
+      "source": "common-architecture",
+      "text": "- **ARCH-001.** У модуля должна быть понятна ответственность. Операции, объединённые в\n  нём, работают с одной областью задачи; несвязанная логика не добавляется\n  туда только потому, что файл уже существует.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "FreshAt получает готовую версию и остаётся единственным обработчиком отпечатка сценария. Ветка и считывание SHA остаются внутри plannext.",
+      "evidence": [
+        {
+          "object": "выбор ревизии для обкатки",
+          "location": "internal/plannext/evidence.go:240",
+          "observation": "FreshAt получает готовую версию и остаётся единственным обработчиком отпечатка сценария. Ветка и считывание SHA остаются внутри plannext.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-002",
+      "source": "common-architecture",
+      "text": "- **ARCH-002.** Обращение к другому модулю идёт через его контракт. Правка внутренних\n  деталей не должна требовать изменений у потребителей, если контракт\n  сохранился.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Обычные ворота передают HEAD через Fresh, plannext передаёт выбранный head через FreshAt. Оба пути используют один разбор отметки.",
+      "evidence": [
+        {
+          "object": "вход FreshAt",
+          "location": "internal/rehearsal/rehearsal.go:38",
+          "observation": "Обычные ворота передают HEAD через Fresh, plannext передаёт выбранный head через FreshAt. Оба пути используют один разбор отметки.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-003",
+      "source": "common-architecture",
+      "text": "- **ARCH-003.** Переиспользуемый код без доменной специфики выделяй в отдельный\n  модуль с понятным назначением. Место модуля выбирай по правилам проекта.\n  Общая логика имеет одного владельца. Перед добавлением копии проверь\n  существующую реализацию. Совпадение нескольких строк само по себе ещё\n  не делает разные предметные операции одной абстракцией.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Обработка внешних команд и проверка воспроизводимости слияния нужны для подтверждения записи плана. Процессы Git уже запускает общий gitrun.",
+      "evidence": [
+        {
+          "object": "FreshAt",
+          "location": "internal/rehearsal/rehearsal.go:42",
+          "observation": "Проверка отметки, сценария и ревизии принадлежит обкатке, в том числе у прежних ворот.",
+          "result": "checked",
+          "symbol": "FreshAt",
+          "facts": {
+            "implementation": [
+              {
+                "location": "internal/rehearsal/rehearsal.go:42",
+                "text": "Определение FreshAt.",
+                "quote": "func FreshAt(root, id, doc, again, rev string) error {"
+              }
+            ],
+            "caller": [
+              {
+                "location": "internal/rehearsal/rehearsal.go:38",
+                "text": "Использование FreshAt."
+              },
+              {
+                "location": "internal/plannext/evidence.go:240",
+                "text": "Использование FreshAt."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "internal/rehearsal/rehearsal.go:46",
+                "text": "В операции действует правило доказательства результата обкатки или допустимости слияния.",
+                "verdict": "domain"
+              }
+            ],
+            "change": [
+              {
+                "location": "internal/rehearsal/rehearsal.go:42",
+                "text": "Проверка отметки, сценария и ревизии принадлежит обкатке, в том числе у прежних ворот."
+              }
+            ],
+            "placement": [
+              {
+                "location": "internal/rehearsal/rehearsal.go:42",
+                "text": "Проверка отметки, сценария и ревизии принадлежит обкатке, в том числе у прежних ворот.",
+                "value": "internal/rehearsal"
+              }
+            ]
+          }
+        },
+        {
+          "object": "rehearsalEvidence",
+          "location": "internal/plannext/evidence.go:215",
+          "observation": "Переходы этапа и состояние дерева определены в плане.",
+          "result": "checked",
+          "symbol": "rehearsalEvidence",
+          "facts": {
+            "implementation": [
+              {
+                "location": "internal/plannext/evidence.go:215",
+                "text": "Определение rehearsalEvidence.",
+                "quote": "func (s *task) rehearsalEvidence() outcome {"
+              }
+            ],
+            "caller": [
+              {
+                "location": "internal/plannext/evidence.go:152",
+                "text": "Использование rehearsalEvidence."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "internal/plannext/evidence.go:240",
+                "text": "В операции действует правило доказательства результата обкатки или допустимости слияния.",
+                "verdict": "domain"
+              }
+            ],
+            "change": [
+              {
+                "location": "internal/plannext/evidence.go:215",
+                "text": "Переходы этапа и состояние дерева определены в плане."
+              }
+            ],
+            "placement": [
+              {
+                "location": "internal/plannext/evidence.go:215",
+                "text": "Переходы этапа и состояние дерева определены в плане.",
+                "value": "internal/plannext"
+              }
+            ]
+          }
+        },
+        {
+          "object": "rehearsalCommit",
+          "location": "internal/plannext/evidence.go:248",
+          "observation": "Выбор второго родителя зависит от схемы карточки и найденного дерева.",
+          "result": "checked",
+          "symbol": "rehearsalCommit",
+          "facts": {
+            "implementation": [
+              {
+                "location": "internal/plannext/evidence.go:248",
+                "text": "Определение rehearsalCommit.",
+                "quote": "func (s *task) rehearsalCommit() (string, error) {"
+              }
+            ],
+            "caller": [
+              {
+                "location": "internal/plannext/evidence.go:236",
+                "text": "Использование rehearsalCommit."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "internal/plannext/evidence.go:261",
+                "text": "В операции действует правило доказательства результата обкатки или допустимости слияния.",
+                "verdict": "domain"
+              }
+            ],
+            "change": [
+              {
+                "location": "internal/plannext/evidence.go:248",
+                "text": "Выбор второго родителя зависит от схемы карточки и найденного дерева."
+              }
+            ],
+            "placement": [
+              {
+                "location": "internal/plannext/evidence.go:248",
+                "text": "Выбор второго родителя зависит от схемы карточки и найденного дерева.",
+                "value": "internal/plannext"
+              }
+            ]
+          }
+        },
+        {
+          "object": "checkMergeTree",
+          "location": "internal/plannext/evidence.go:272",
+          "observation": "Операция связана с подтверждением воспроизводимого слияния для плана.",
+          "result": "checked",
+          "symbol": "checkMergeTree",
+          "facts": {
+            "implementation": [
+              {
+                "location": "internal/plannext/evidence.go:272",
+                "text": "Объявление операции.",
+                "quote": "func checkMergeTree(root, tree, main, branch string) error {"
+              }
+            ],
+            "caller": [
+              {
+                "location": "internal/plannext/evidence.go:264",
+                "text": "Вызов со сверенным SHA дерева и двумя фактическими родителями."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "internal/plannext/evidence.go:308",
+                "text": "Доменный критерий сравнения исходного автоматического дерева с записанным.",
+                "verdict": "domain"
+              }
+            ],
+            "change": [
+              {
+                "location": "internal/plannext/evidence.go:298",
+                "text": "Для проверки заменено окружение дочерней команды Git."
+              }
+            ],
+            "placement": [
+              {
+                "location": "internal/plannext/evidence.go:264",
+                "text": "Операция приватна для доказательства версии плана.",
+                "value": "internal/plannext"
+              }
+            ]
+          }
+        }
+      ],
+      "objects": [
+        "FreshAt",
+        "rehearsalEvidence",
+        "rehearsalCommit",
+        "checkMergeTree"
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-004",
+      "source": "common-architecture",
+      "text": "- **ARCH-004.** Новый слой, интерфейс или зависимость решает конкретную задачу текущего\n  изменения. Причина должна объяснять, что усложнится или сломается без\n  него. Число слоёв и выбор шаблона проектирования заранее не задаются.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Нужен собственный рабочий каталог и заменяемое целиком окружение. Замыкание run разделяет порядок запуска init и merge-tree с одним дедлайном.",
+      "evidence": [
+        {
+          "object": "повтор слияния",
+          "location": "internal/plannext/evidence.go:296",
+          "observation": "Нужен собственный рабочий каталог и заменяемое целиком окружение. Замыкание run разделяет порядок запуска init и merge-tree с одним дедлайном.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-005",
+      "source": "common-architecture",
+      "text": "- **ARCH-005.** Контракт операции явно и однозначно задаёт допустимые входы,\n  результат, ошибки и побочные эффекты. Для существенных пограничных состояний\n  и исключений укажи, при каких условиях они возникают и что получит вызывающий.\n  Если поле допускает разные типы, пустое значение, `null` или отсутствие,\n  укажи допустимые формы в описании поля или дай из него явную ссылку на эти\n  условия. Если состав результата задаётся конфигурацией, контракт явно\n  задаёт разрешённые для выдачи поля или однозначное правило их отбора.\n  Схема, описание и примеры должны согласовываться. Из контракта должно\n  быть ясно, можно ли повторить вызов и какое состояние останется после отказа.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Операция по-прежнему отдаёт состояние, причину и действие клиента.",
+      "checks": [
+        "schema",
+        "output",
+        "consumer"
+      ],
+      "evidence": [
+        {
+          "object": "решение этапа rehearsal",
+          "location": "internal/plannext/evidence.go:215",
+          "observation": "План использует прежний тип состояния.",
+          "result": "checked",
+          "check": "schema",
+          "facts": {
+            "schema": [
+              {
+                "location": "internal/plannext/decision.go:59",
+                "text": "Публичная форма state для no-tree",
+                "quote": "State        string       `json:\"state\"`",
+                "case": "no-tree",
+                "forms": [
+                  "stopped"
+                ]
+              },
+              {
+                "location": "internal/plannext/decision.go:59",
+                "text": "Публичная форма state для merge-refused",
+                "quote": "State        string       `json:\"state\"`",
+                "case": "merge-refused",
+                "forms": [
+                  "stopped"
+                ]
+              },
+              {
+                "location": "internal/plannext/decision.go:59",
+                "text": "Публичная форма state для changed-scenario",
+                "quote": "State        string       `json:\"state\"`",
+                "case": "changed-scenario",
+                "forms": [
+                  "ready"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "решение этапа rehearsal",
+          "location": "internal/plannext/evidence.go:217",
+          "observation": "Все три граничных состояния подтверждены локальными тестами.",
+          "result": "checked",
+          "check": "output",
+          "facts": {
+            "input": [
+              {
+                "location": "internal/plannext/rehearsal_test.go:91",
+                "text": "Нет рабочего дерева и доказанного коммита нового круга.",
+                "case": "no-tree"
+              },
+              {
+                "location": "internal/plannext/rehearsal_test.go:178",
+                "text": "Во время сверки слияния обнаружен настроенный внешний обработчик.",
+                "case": "merge-refused"
+              },
+              {
+                "location": "internal/plannext/rehearsal_test.go:49",
+                "text": "Сценарий изменён при прежнем коде, обкатка нужна ещё раз.",
+                "case": "changed-scenario"
+              }
+            ],
+            "output": [
+              {
+                "location": "internal/plannext/evidence.go:217",
+                "text": "Нет рабочего дерева и доказанного коммита нового круга.",
+                "case": "no-tree",
+                "forms": [
+                  "stopped"
+                ]
+              },
+              {
+                "location": "internal/plannext/evidence.go:238",
+                "text": "Во время сверки слияния обнаружен настроенный внешний обработчик.",
+                "case": "merge-refused",
+                "forms": [
+                  "stopped"
+                ]
+              },
+              {
+                "location": "internal/plannext/evidence.go:241",
+                "text": "Сценарий изменён при прежнем коде, обкатка нужна ещё раз.",
+                "case": "changed-scenario",
+                "forms": [
+                  "ready"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "решение этапа rehearsal",
+          "location": "internal/plannext/evidence.go:238",
+          "observation": "Операция по-прежнему отдаёт состояние, причину и действие клиента.",
+          "result": "checked",
+          "check": "consumer",
+          "facts": {
+            "contract": [
+              {
+                "location": "base@internal/plannext/decision.go:59",
+                "text": "Существующий потребитель читает то же поле state; новая версия заполняет его прежними значениями stopped и ready.",
+                "quote": "State        string       `json:\"state\"`",
+                "case": "no-tree"
+              },
+              {
+                "location": "base@internal/plannext/decision.go:59",
+                "text": "Существующий потребитель читает то же поле state; новая версия заполняет его прежними значениями stopped и ready.",
+                "quote": "State        string       `json:\"state\"`",
+                "case": "merge-refused"
+              },
+              {
+                "location": "base@internal/plannext/decision.go:59",
+                "text": "Существующий потребитель читает то же поле state; новая версия заполняет его прежними значениями stopped и ready.",
+                "quote": "State        string       `json:\"state\"`",
+                "case": "changed-scenario"
+              }
+            ]
+          }
+        }
+      ],
+      "objects": [
+        "решение этапа rehearsal"
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-006",
+      "source": "common-architecture",
+      "text": "- **ARCH-006.** Инвариант защищается там, где меняется соответствующее состояние.\n  Проверка только в одном клиенте недостаточна, если есть другие входы.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Валидация состава и автоматического дерева выполняется внутри общего решения плана. При вызове из обеих копий TestRehearsalWorktree прошёл через эту точку. CLI и Engine.Handle не имеют отдельного зачёта обкатки.",
+      "evidence": [
+        {
+          "object": "общий вход",
+          "location": "internal/plannext/evidence.go:236",
+          "observation": "Валидация состава и автоматического дерева выполняется внутри общего решения плана. При вызове из обеих копий TestRehearsalWorktree прошёл через эту точку. CLI и Engine.Handle не имеют отдельного зачёта обкатки.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-007",
+      "source": "common-architecture",
+      "text": "- **ARCH-007.** Изменение публичного контракта учитывает существующих потребителей и\n  сохранённые данные. Несовместимое изменение требует явного перехода\n  для них, например миграции или новой версии контракта.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Сигнатура Fresh и значение HEAD сохранены для shipctl/advice.go:304 и trace/check.go:270. Для плана прежние заметки SHA и отпечатка читаются тем же RehearsalStamp.",
+      "evidence": [
+        {
+          "object": "обычные ворота",
+          "location": "internal/rehearsal/rehearsal.go:38",
+          "observation": "Сигнатура Fresh и значение HEAD сохранены для shipctl/advice.go:304 и trace/check.go:270. Для плана прежние заметки SHA и отпечатка читаются тем же RehearsalStamp.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-008",
+      "source": "common-architecture",
+      "text": "- **ARCH-008.** Для данных определены источник истины и право записи. У копий и кешей\n  известны способ обновления и допустимое устаревание.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Карточка указывает ожидаемого родителя, фактическое родство и дерево берутся из Git. Неполная запись и обратная пара отклонены независимой пробой.",
+      "evidence": [
+        {
+          "object": "подтверждённая версия",
+          "location": "internal/plannext/evidence.go:261",
+          "observation": "Карточка указывает ожидаемого родителя, фактическое родство и дерево берутся из Git. Неполная запись и обратная пара отклонены независимой пробой.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-009",
+      "source": "common-architecture",
+      "text": "- **ARCH-009.** У ресурса есть владелец, который отвечает за освобождение при успехе,\n  ошибке и отмене. У фоновой работы определены завершение и наблюдение\n  результата.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "В независимых чистом и конфликтном сценариях новый каталог соответствующих объектов Git удалён. Инвентарь исходного хранилища совпал после обоих исходов.",
+      "evidence": [
+        {
+          "object": "временный репозиторий",
+          "location": "internal/plannext/evidence.go:285",
+          "observation": "В независимых чистом и конфликтном сценариях новый каталог соответствующих объектов Git удалён. Инвентарь исходного хранилища совпал после обоих исходов.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-010",
+      "source": "common-architecture",
+      "text": "- **ARCH-010.** Для конкурентных изменений определено, как сохраняется инвариант.\n  Чтение с последующей записью не считается атомарным без механизма,\n  который это обеспечивает.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Не используется схема чтения ключей с последующим запуском Git на тех же пользовательских настройках. Дочернему процессу явно переданы только каталог, заранее собранный список окружения и объекты для чтения. Тесты с пятью источниками настроек прошли без маркера.",
+      "evidence": [
+        {
+          "object": "изоляция от изменения исходной конфигурации",
+          "location": "internal/plannext/evidence.go:298",
+          "observation": "Не используется схема чтения ключей с последующим запуском Git на тех же пользовательских настройках. Дочернему процессу явно переданы только каталог, заранее собранный список окружения и объекты для чтения. Тесты с пятью источниками настроек прошли без маркера.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-011",
+      "source": "common-architecture",
+      "text": "- **ARCH-011.** Внешние данные проверяются на границе доверия. Право на операцию\n  проверяется для фактического субъекта и ресурса на каждом доступном входе.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Во временном репозитории исключены глобальные и системные настройки, каталог шаблонов и GIT_CONFIG_PARAMETERS. TestReviewBareRepoIsolation подтвердил изоляцию локального драйвера, глобального LFS и настроек окружения.",
+      "evidence": [
+        {
+          "object": "настройки внешних команд",
+          "location": "internal/plannext/evidence.go:290",
+          "observation": "Во временном репозитории исключены глобальные и системные настройки, каталог шаблонов и GIT_CONFIG_PARAMETERS. TestReviewBareRepoIsolation подтвердил изоляцию локального драйвера, глобального LFS и настроек окружения.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-012",
+      "source": "common-architecture",
+      "text": "- **ARCH-012.** Частичный отказ не выдаётся за успех. Для последовательности действий\n  определено, что уже произошло и как продолжить, повторить или отменить её.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Тесты получили stopped/rehearsal_merge_unverified при конфликте, ручной правке и неполной записи второго родителя. Отдельно чистый результат с зарегистрированным LFS принят.",
+      "evidence": [
+        {
+          "object": "отказ автоматической проверки слияния",
+          "location": "internal/plannext/evidence.go:238",
+          "observation": "Тесты получили stopped/rehearsal_merge_unverified при конфликте, ручной правке и неполной записи второго родителя. Отдельно чистый результат с зарегистрированным LFS принят.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-013",
+      "source": "common-architecture",
+      "text": "- **ARCH-013.** Повтор внешнего вызова учитывает его побочные эффекты. Ожидание и\n  накопление работы ограничиваются условиями эксплуатации; конкретные\n  таймауты, очереди и лимиты задаёт проект.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Временный Git ограничен общим дедлайном init и merge-tree. Конфликтная проба завершилась, каталог удалён и список исходных объектов не изменился.",
+      "evidence": [
+        {
+          "object": "временное вычисление merge-tree",
+          "location": "internal/plannext/evidence.go:286",
+          "observation": "Временный Git ограничен общим дедлайном init и merge-tree. Конфликтная проба завершилась, каталог удалён и список исходных объектов не изменился.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-014",
+      "source": "common-architecture",
+      "text": "- **ARCH-014.** Ошибку можно отличить от штатного результата и связать с операцией.\n  Диагностика не раскрывает секреты и данные, не нужные получателю.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены пять отказов изоляции и три отказа цепочки обкатки.",
+      "evidence": [
+        {
+          "object": "internal/plannext/evidence.go:236",
+          "location": "internal/plannext/evidence.go:236",
+          "observation": "Ошибка Git сохраняется через %w в причине, на границе взят один готовый текст.",
+          "result": "checked",
+          "facts": {
+            "origin": [
+              {
+                "location": "internal/plannext/evidence.go:236",
+                "text": "Вызов, от которого зависит решение проверки обкатки."
+              }
+            ],
+            "classification": [
+              {
+                "location": "internal/plannext/evidence.go:238",
+                "text": "Типизированный исход плана или передача исходной ошибки.",
+                "quote": "return transition(Stopped, \"rehearsal_merge_unverified\", err.Error(), \"Сверить состав и результат слияния в карточке.\")",
+                "verdict": "forwarded"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "internal/plannext/evidence.go:238",
+                "text": "Внешний код отказа.",
+                "quote": "return transition(Stopped, \"rehearsal_merge_unverified\", err.Error(), \"Сверить состав и результат слияния в карточке.\")",
+                "value": "rehearsal_merge_unverified"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "internal/plannext/evidence.go:238",
+                "text": "Этот код отличает отказ от подтверждённого этапа.",
+                "value": "rehearsal_merge_unverified"
+              }
+            ],
+            "cause": [
+              {
+                "location": "internal/plannext/evidence.go:296",
+                "text": "Ошибка Git сохраняется через %w в причине, на границе взят один готовый текст.",
+                "verdict": "preserved"
+              }
+            ],
+            "message": [
+              {
+                "location": "internal/plannext/evidence.go:238",
+                "text": "На границе одна передача err.Error(), без повторной вставки причины.",
+                "verdict": "once"
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/plannext/evidence.go:240",
+          "location": "internal/plannext/evidence.go:240",
+          "observation": "Отпечатки старого и нового сценариев доступны в исходном сообщении один раз.",
+          "result": "checked",
+          "facts": {
+            "origin": [
+              {
+                "location": "internal/plannext/evidence.go:240",
+                "text": "Вызов, от которого зависит решение проверки обкатки."
+              }
+            ],
+            "classification": [
+              {
+                "location": "internal/plannext/evidence.go:241",
+                "text": "Типизированный исход плана или передача исходной ошибки.",
+                "quote": "return transition(Ready, \"trace_required\", err.Error(), \"Повторить обкатку в дереве задачи.\")",
+                "verdict": "forwarded"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "internal/plannext/evidence.go:241",
+                "text": "Внешний код отказа.",
+                "quote": "return transition(Ready, \"trace_required\", err.Error(), \"Повторить обкатку в дереве задачи.\")",
+                "value": "trace_required"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "internal/plannext/evidence.go:241",
+                "text": "Этот код отличает отказ от подтверждённого этапа.",
+                "value": "trace_required"
+              }
+            ],
+            "cause": [
+              {
+                "location": "internal/rehearsal/rehearsal.go:55",
+                "text": "Отпечатки старого и нового сценариев доступны в исходном сообщении один раз.",
+                "verdict": "preserved"
+              }
+            ],
+            "message": [
+              {
+                "location": "internal/plannext/evidence.go:241",
+                "text": "На границе одна передача err.Error(), без повторной вставки причины.",
+                "verdict": "once"
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/plannext/evidence.go:228",
+          "location": "internal/plannext/evidence.go:228",
+          "observation": "Сообщение об ошибке идентификации дерева передаётся вызывающему.",
+          "result": "checked",
+          "facts": {
+            "origin": [
+              {
+                "location": "internal/plannext/evidence.go:228",
+                "text": "Вызов, от которого зависит решение проверки обкатки."
+              }
+            ],
+            "classification": [
+              {
+                "location": "internal/plannext/evidence.go:230",
+                "text": "Типизированный исход плана или передача исходной ошибки.",
+                "quote": "return transition(Stopped, \"tree_unavailable\", err.Error(), \"Сверить коммит рабочего дерева задачи.\")",
+                "verdict": "forwarded"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "internal/plannext/evidence.go:230",
+                "text": "Внешний код отказа.",
+                "quote": "return transition(Stopped, \"tree_unavailable\", err.Error(), \"Сверить коммит рабочего дерева задачи.\")",
+                "value": "tree_unavailable"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "internal/plannext/evidence.go:230",
+                "text": "Этот код отличает отказ от подтверждённого этапа.",
+                "value": "tree_unavailable"
+              }
+            ],
+            "cause": [
+              {
+                "location": "internal/plannext/evidence.go:230",
+                "text": "Сообщение об ошибке идентификации дерева передаётся вызывающему.",
+                "verdict": "preserved"
+              }
+            ],
+            "message": [
+              {
+                "location": "internal/plannext/evidence.go:230",
+                "text": "На границе одна передача err.Error(), без повторной вставки причины.",
+                "verdict": "once"
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/plannext/evidence.go:273",
+          "location": "internal/plannext/evidence.go:273",
+          "observation": "Не найден каталог объекта для сравнения.",
+          "result": "checked",
+          "facts": {
+            "origin": [
+              {
+                "location": "internal/plannext/evidence.go:273",
+                "text": "Не найден каталог объекта для сравнения."
+              }
+            ],
+            "classification": [
+              {
+                "location": "internal/plannext/evidence.go:275",
+                "text": "Внутренняя ошибка передаётся в решение.",
+                "quote": "return fmt.Errorf(\"не удалось найти каталог объектов для сверки слияния: %w\", err)",
+                "verdict": "forwarded"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "internal/plannext/evidence.go:238",
+                "text": "Общий исход при недоказанном слиянии.",
+                "quote": "return transition(Stopped, \"rehearsal_merge_unverified\", err.Error(), \"Сверить состав и результат слияния в карточке.\")",
+                "value": "rehearsal_merge_unverified"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "internal/plannext/evidence.go:238",
+                "text": "Этап останавливается.",
+                "value": "rehearsal_merge_unverified"
+              }
+            ],
+            "cause": [
+              {
+                "location": "internal/plannext/evidence.go:275",
+                "text": "Сохраняется исходная причина.",
+                "verdict": "preserved"
+              }
+            ],
+            "message": [
+              {
+                "location": "internal/plannext/evidence.go:238",
+                "text": "Текст причины используется один раз.",
+                "verdict": "once"
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/plannext/evidence.go:277",
+          "location": "internal/plannext/evidence.go:277",
+          "observation": "Не удалось определить формат объектов.",
+          "result": "checked",
+          "facts": {
+            "origin": [
+              {
+                "location": "internal/plannext/evidence.go:277",
+                "text": "Не удалось определить формат объектов."
+              }
+            ],
+            "classification": [
+              {
+                "location": "internal/plannext/evidence.go:279",
+                "text": "Внутренняя ошибка передаётся в решение.",
+                "quote": "return fmt.Errorf(\"не удалось определить формат объектов для сверки слияния: %w\", err)",
+                "verdict": "forwarded"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "internal/plannext/evidence.go:238",
+                "text": "Общий исход при недоказанном слиянии.",
+                "quote": "return transition(Stopped, \"rehearsal_merge_unverified\", err.Error(), \"Сверить состав и результат слияния в карточке.\")",
+                "value": "rehearsal_merge_unverified"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "internal/plannext/evidence.go:238",
+                "text": "Этап останавливается.",
+                "value": "rehearsal_merge_unverified"
+              }
+            ],
+            "cause": [
+              {
+                "location": "internal/plannext/evidence.go:279",
+                "text": "Сохраняется исходная причина.",
+                "verdict": "preserved"
+              }
+            ],
+            "message": [
+              {
+                "location": "internal/plannext/evidence.go:238",
+                "text": "Текст причины используется один раз.",
+                "verdict": "once"
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/plannext/evidence.go:281",
+          "location": "internal/plannext/evidence.go:281",
+          "observation": "Не создан временный каталог.",
+          "result": "checked",
+          "facts": {
+            "origin": [
+              {
+                "location": "internal/plannext/evidence.go:281",
+                "text": "Не создан временный каталог."
+              }
+            ],
+            "classification": [
+              {
+                "location": "internal/plannext/evidence.go:283",
+                "text": "Внутренняя ошибка передаётся в решение.",
+                "quote": "return err",
+                "verdict": "forwarded"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "internal/plannext/evidence.go:238",
+                "text": "Общий исход при недоказанном слиянии.",
+                "quote": "return transition(Stopped, \"rehearsal_merge_unverified\", err.Error(), \"Сверить состав и результат слияния в карточке.\")",
+                "value": "rehearsal_merge_unverified"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "internal/plannext/evidence.go:238",
+                "text": "Этап останавливается.",
+                "value": "rehearsal_merge_unverified"
+              }
+            ],
+            "cause": [
+              {
+                "location": "internal/plannext/evidence.go:283",
+                "text": "Сохраняется исходная причина.",
+                "verdict": "preserved"
+              }
+            ],
+            "message": [
+              {
+                "location": "internal/plannext/evidence.go:238",
+                "text": "Текст причины используется один раз.",
+                "verdict": "once"
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/plannext/evidence.go:301",
+          "location": "internal/plannext/evidence.go:301",
+          "observation": "Временный репозиторий не инициализирован.",
+          "result": "checked",
+          "facts": {
+            "origin": [
+              {
+                "location": "internal/plannext/evidence.go:301",
+                "text": "Временный репозиторий не инициализирован."
+              }
+            ],
+            "classification": [
+              {
+                "location": "internal/plannext/evidence.go:302",
+                "text": "Внутренняя ошибка передаётся в решение.",
+                "quote": "return fmt.Errorf(\"не удалось создать временный репозиторий для сверки слияния: %w\", err)",
+                "verdict": "forwarded"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "internal/plannext/evidence.go:238",
+                "text": "Общий исход при недоказанном слиянии.",
+                "quote": "return transition(Stopped, \"rehearsal_merge_unverified\", err.Error(), \"Сверить состав и результат слияния в карточке.\")",
+                "value": "rehearsal_merge_unverified"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "internal/plannext/evidence.go:238",
+                "text": "Этап останавливается.",
+                "value": "rehearsal_merge_unverified"
+              }
+            ],
+            "cause": [
+              {
+                "location": "internal/plannext/evidence.go:302",
+                "text": "Сохраняется исходная причина.",
+                "verdict": "preserved"
+              }
+            ],
+            "message": [
+              {
+                "location": "internal/plannext/evidence.go:238",
+                "text": "Текст причины используется один раз.",
+                "verdict": "once"
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/plannext/evidence.go:304",
+          "location": "internal/plannext/evidence.go:304",
+          "observation": "Команда повторного слияния вернула отказ.",
+          "result": "checked",
+          "facts": {
+            "origin": [
+              {
+                "location": "internal/plannext/evidence.go:304",
+                "text": "Команда повторного слияния вернула отказ."
+              }
+            ],
+            "classification": [
+              {
+                "location": "internal/plannext/evidence.go:306",
+                "text": "Внутренняя ошибка передаётся в решение.",
+                "quote": "return fmt.Errorf(\"не удалось подтвердить чистое слияние %.12s и %.12s: %w\", main, branch, err)",
+                "verdict": "forwarded"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "internal/plannext/evidence.go:238",
+                "text": "Общий исход при недоказанном слиянии.",
+                "quote": "return transition(Stopped, \"rehearsal_merge_unverified\", err.Error(), \"Сверить состав и результат слияния в карточке.\")",
+                "value": "rehearsal_merge_unverified"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "internal/plannext/evidence.go:238",
+                "text": "Этап останавливается.",
+                "value": "rehearsal_merge_unverified"
+              }
+            ],
+            "cause": [
+              {
+                "location": "internal/plannext/evidence.go:306",
+                "text": "Сохраняется исходная причина.",
+                "verdict": "preserved"
+              }
+            ],
+            "message": [
+              {
+                "location": "internal/plannext/evidence.go:238",
+                "text": "Текст причины используется один раз.",
+                "verdict": "once"
+              }
+            ]
+          }
+        }
+      ],
+      "objects": [
+        "internal/plannext/evidence.go:236",
+        "internal/plannext/evidence.go:240",
+        "internal/plannext/evidence.go:228",
+        "internal/plannext/evidence.go:273",
+        "internal/plannext/evidence.go:277",
+        "internal/plannext/evidence.go:281",
+        "internal/plannext/evidence.go:301",
+        "internal/plannext/evidence.go:304"
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-015",
+      "source": "common-architecture",
+      "text": "- **ARCH-015.** Запрос получает только нужные поля и строки, выполняет только нужные\n  соединения и вычисления. Различай данные внутри запроса и возвращаемый\n  результат: участие столбца в WHERE или ORDER BY само по себе не требует\n  включать его в SELECT. Проследи использование результата потребителем,\n  включая проверку прав, обработку на клиенте и восстановление объекта.\n  Полная выборка требует причины, когда потребитель использует лишь часть\n  данных.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Изменённый путь читает коммиты и текст карточки. SQL-запроса, проекции и ORDER BY нет.",
+      "checks": [
+        "usage",
+        "order"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-016",
+      "source": "common-architecture",
+      "text": "- **ARCH-016.** Для одной операции проверь последовательность запросов целиком, включая\n  обращения, скрытые ORM и ленивой загрузкой. Независимые выборки или\n  изменения объединяются, когда это сокращает обращения без изменения\n  смысла. Несколько запросов допустимы при зависимости от промежуточного\n  результата или другом объяснённом ограничении.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Git show и merge-tree не читают БД. Причины нескольких чтений относятся к ревизиям Git.",
+      "checks": [
+        "with_consumer",
+        "without_consumer"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-017",
+      "source": "common-architecture",
+      "text": "- **ARCH-017.** Если изменения должны завершаться вместе, задай границу транзакции и\n  поведение при частичном отказе. Для чтения с последующей записью проверь\n  конкурентные изменения, ограничения БД и уровень изоляции. Само уменьшение\n  числа запросов не доказывает атомарность бизнес-операции.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "План не записывает карточку, ветку или постоянные объекты; временные объекты одной проверки не требуют транзакции БД.",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-018",
+      "source": "common-architecture",
+      "text": "- **ARCH-018.** Запрос на каждый элемент коллекции требует проверки на N+1. По умолчанию\n  собери ключи и используй пакетное чтение или изменение. Размер пакета\n  учитывает ограничения БД и памяти. Последовательные запросы сохраняются\n  только с объяснением зависимости, изоляции элементов или другого\n  ограничения; перенос того же цикла в помощник проблему не решает.\n  Число запросов считай по вызовам драйвера для конкретной операции.\n  Учитывай повторы во всей цепочке вызовов, в том числе цикл в вызывающем\n  коде или помощнике.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Цепочка чтения для обкатки обращается к файлам и Git, без пакетных операций через драйвер БД.",
+      "checks": [
+        "calls",
+        "inputs",
+        "batch"
+      ],
+      "files": [
+        {
+          "path": "internal/plannext/evidence.go",
+          "reason": "Проверка результата вызывает Git и разбирает карточку, запросов к драйверу БД в цепочке обкатки нет."
+        },
+        {
+          "path": "internal/plannext/load.go",
+          "reason": "Чтение карточки через os.ReadFile, сведения о дереве через Git, без запросов к БД."
+        },
+        {
+          "path": "internal/plannext/rehearsal_test.go",
+          "reason": "Тесты создают файлы и локальные репозитории и запускают Python; хранилища БД не подключаются."
+        },
+        {
+          "path": "internal/rehearsal/rehearsal.go",
+          "reason": "Проверка отметки, сценария и ревизии использует taskform и gitrun, запросов БД нет."
+        },
+        {
+          "path": "tools/agentctl/README.md",
+          "reason": "Изменения описывают выбор версии и действия плана, исполняемых запросов к БД нет."
+        }
+      ],
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-019",
+      "source": "common-architecture",
+      "text": "- **ARCH-019.** Доступ к данным и бизнес-решения имеют явные границы ответственности.\n  SQL, соединения и отображение записей не размазываются по бизнес-сценарию,\n  а слой хранения не принимает несвязанные с хранением бизнес-решения.\n  Логику можно проверить без реальной БД. Это не требует отдельного сервиса\n  или интерфейса на каждую функцию; ограничения целостности в БД и явно\n  выбранные операции над наборами данных остаются допустимы.\n  Передавай в SQL параметрами значения для отбора записей, которые задаёт\n  вызывающий код или которые уже определены в коде константами с тем же\n  назначением.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Проверяемая версия читается из карточки и Git; SQL и отображение записей отсутствуют в затронутой цепочке.",
+      "checks": [
+        "boundaries",
+        "parameters",
+        "binding",
+        "proposed_binding"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-020",
+      "source": "common-architecture",
+      "text": "- **ARCH-020.** Перед доработкой legacy- или deprecated-механизма проверь его статус,\n  действующих потребителей, поддерживаемую замену и план удаления. В задаче\n  или описании изменения объясни, почему правка нужна именно здесь.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Fresh сейчас обслуживает штатные ворота слияния и Check. Он не обозначен устаревшим и маршрут удаления не входит в эту правку.",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-021",
+      "source": "common-architecture",
+      "text": "- **ARCH-021.** Исправление безопасности, совместимости или отказа у действующих\n  пользователей может оправдывать такую правку. Новое поведение в старом\n  механизме требует объяснения, почему его нельзя добавить в поддерживаемый\n  путь и как изменение согласуется с переходом на него. Возраст кода сам по\n  себе не делает его deprecated и не требует переписывания.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Смену ревизии вводит план в FreshAt. Действующие рубежи не переведены на заключение, которое делает план.",
+      "evidence": [
+        {
+          "object": "обычные ворота",
+          "location": "internal/rehearsal/rehearsal.go:38",
+          "observation": "Смену ревизии вводит план в FreshAt. Действующие рубежи не переведены на заключение, которое делает план.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-022",
+      "source": "common-architecture",
+      "text": "- **ARCH-022.** Настройка действительно управляет заявленным поведением на всех\n  затронутых путях. Проследи значение от чтения до использования и проверь\n  поведение с допустимым значением, отличным от умолчания. Константа,\n  зашитый список или отдельная ветка не должны незаметно подменять настройку.\n  Неизменяемые ограничения протокола, безопасности или реализации называются\n  явно; неподдерживаемое значение отклоняется с понятной причиной.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "У вложенного вычисления намеренно фиксированный профиль. Системные и глобальные настройки не наследуются. TestReviewBareRepoIsolation менял локальный драйвер, LFS, GIT_CONFIG_PARAMETERS, GIT_CONFIG_COUNT и шаблон. С одинаковыми деревьями результат не менялся.",
+      "evidence": [
+        {
+          "object": "изоляция настроек Git",
+          "location": "internal/plannext/evidence.go:292",
+          "observation": "У вложенного вычисления намеренно фиксированный профиль. Системные и глобальные настройки не наследуются. TestReviewBareRepoIsolation менял локальный драйвер, LFS, GIT_CONFIG_PARAMETERS, GIT_CONFIG_COUNT и шаблон. С одинаковыми деревьями результат не менялся.",
+          "result": "checked"
+        }
+      ],
+      "objects": [
+        "изоляция настроек Git"
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-023",
+      "source": "common-architecture",
+      "text": "- **ARCH-023.** У каждой опции есть сценарий, в котором пользователю нужен выбор.\n  Если поведение полезно во всех поддерживаемых сценариях и не требует\n  компромисса, включи его по умолчанию без отдельного переключателя.\n  Возможность отключения оправдывается конкретной причиной, например\n  стоимостью ресурсов, совместимостью, правами доступа или откатом выпуска.\n  Само наличие условной ветки в коде не требует настройки для пользователя.\n  Если конфиг перечисляет элементы, которые могут появляться в рабочих\n  данных, контракт должен определять, что происходит с новым элементом\n  без правки конфига. Используй явный список, если потребителю нужно\n  выбирать конкретные элементы или сохранять согласованный состав. Если\n  потребителю нужны все элементы, удовлетворяющие условию, применяй это\n  условие к данным.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Новый пользовательский ключ не введён; guard читает действующие ключи Git и не добавляет выбор в настройки плана.",
+      "checks": [
+        "behavior",
+        "basis"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-024",
+      "source": "common-architecture",
+      "text": "- **ARCH-024.** Различай параметры окружения и изменяемые бизнес-данные, например статус\n  заказа или индивидуальные условия клиента. Для значения определи, кто его\n  меняет, как часто и когда изменение должно вступать в силу. Данные,\n  которые меняются в обычном сценарии работы приложения, получают подходящее\n  хранилище и операции изменения; файл конфигурации не подменяет их модель.\n  Если конфиг читается только при запуске, его изменение требует перезапуска\n  и не подходит для данных, которые должны обновляться во время работы.\n  Для действительно динамической настройки явно определены способ\n  обновления, проверка значения и согласованность между экземплярами.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "SHA слияния и родителей хранятся в карточке, данные Git читаются через alternate. Для временного Git список окружения задаётся на вызов, настроек devkit в репозитории не создаётся.",
+      "evidence": [
+        {
+          "object": "карточка и конфигурация",
+          "location": "internal/plannext/evidence.go:294",
+          "observation": "SHA слияния и родителей хранятся в карточке, данные Git читаются через alternate. Для временного Git список окружения задаётся на вызов, настроек devkit в репозитории не создаётся.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-025",
+      "source": "common-architecture",
+      "text": "- **ARCH-025.** Для настройки определены имя, тип, смысл, значение по умолчанию и момент\n  применения. Если источников несколько, их приоритет задан однозначно;\n  можно установить действующее значение и его источник без чтения кода.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "core.fsmonitor=false относится к одному дочернему вызову. Новой настройки, файла приоритетов или умолчания для включения проверки нет.",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-026",
+      "source": "common-architecture",
+      "text": "- **ARCH-026.** Новый источник, слой наследования, псевдоним или способ переопределения\n  нужен для конкретного сценария. Не добавляй второй способ выразить то же\n  самое без причины; совместимость старого имени описывается явно.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Действующие ключи перечисляет Git. Новый источник, псевдоним или способ сохранения не добавлен.",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-027",
+      "source": "common-architecture",
+      "text": "- **ARCH-027.** Неверное значение или сочетание настроек даёт ошибку с именем параметра\n  и способом исправления. Молчаливый возврат к умолчанию не должен скрывать\n  опечатку или менять требуемое поведение. Диагностика маскирует секреты.",
+      "applicability": "applicable",
+      "result": "pending",
+      "reason": "При известных внешних ключах вывод назвал ключ. При ошибке синтаксиса целого ~/.gitconfig чтение репозитория отказало раньше, план вернул rehearsal_version_missing с общей подсказкой.",
+      "evidence": [
+        {
+          "object": "ARCH-027",
+          "location": "internal/plannext/load.go:262",
+          "observation": "При известных внешних ключах вывод назвал ключ. При ошибке синтаксиса целого ~/.gitconfig чтение репозитория отказало раньше, план вернул rehearsal_version_missing с общей подсказкой.",
+          "result": "pending",
+          "heading": "### Вопросы по конфигурации Git",
+          "facts": {
+            "question": [
+              {
+                "location": "internal/plannext/load.go:262",
+                "text": "Должна ли диагностика плана различать повреждённую конфигурацию Git и отсутствие подтверждённого коммита до запуска проверки слияния?"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-028",
+      "source": "common-architecture",
+      "text": "- **ARCH-028.** Проверь настройку глазами потребителя: минимальный рабочий пример,\n  изменение одной опции, конфликт источников и неверный ввод. Если обычное\n  изменение требует править несколько мест или разбирать цепочку неявных\n  подстановок, упрости механизм либо объясни необходимую сложность.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "При совместимой настройке LFS в глобальной области временного HOME оба дерева сравнились успешно. При сломанном синтаксисе внешней конфигурации плана получен stopped до вычисления слияния.",
+      "evidence": [
+        {
+          "object": "пробы источников конфигурации",
+          "location": "internal/plannext/evidence.go:298",
+          "observation": "При совместимой настройке LFS в глобальной области временного HOME оба дерева сравнились успешно. При сломанном синтаксисе внешней конфигурации плана получен stopped до вычисления слияния.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-001",
+      "source": "common-style",
+      "text": "- **STYLE-001.** Название модуля, функции, переменной или типа соответствует его\n  назначению. По имени видно, за что отвечает модуль, что делает функция\n  и что содержит значение. При изменении назначения пересмотри имя.",
+      "applicability": "applicable",
+      "result": "pending",
+      "reason": "Объекты собраны в снимке. Подпись внешнего наблюдателя и штатное подтверждение проверок имён остаются открытыми.",
+      "checks": [
+        "meaning",
+        "result",
+        "writes"
+      ],
+      "files": [
+        {
+          "path": "internal/plannext/evidence.go",
+          "objects": [
+            "internal/plannext/evidence.go:123#task.evidence",
+            "internal/plannext/evidence.go:215#task.rehearsalEvidence",
+            "internal/plannext/evidence.go:248#task.rehearsalCommit",
+            "internal/plannext/evidence.go:272#checkMergeTree",
+            "internal/plannext/evidence.go:434#task.merged"
+          ]
+        },
+        {
+          "path": "internal/plannext/load.go",
+          "objects": [
+            "internal/plannext/load.go:114#task.readBoard",
+            "internal/plannext/load.go:260#task.readMergedTree"
+          ]
+        },
+        {
+          "path": "internal/plannext/rehearsal_test.go",
+          "objects": [
+            "internal/plannext/rehearsal_test.go:19#rehearseCode",
+            "internal/plannext/rehearsal_test.go:33#TestRehearsalWorktree",
+            "internal/plannext/rehearsal_test.go:57#TestRehearsalMerged",
+            "internal/plannext/rehearsal_test.go:99#TestRehearsalParallelMerge",
+            "internal/plannext/rehearsal_test.go:137#TestRehearsalGlobalFilter",
+            "internal/plannext/rehearsal_test.go:157#TestRehearsalMergeDriver",
+            "internal/plannext/rehearsal_test.go:187#TestRehearsalTestRun"
+          ]
+        },
+        {
+          "path": "internal/rehearsal/rehearsal.go",
+          "objects": [
+            "internal/rehearsal/rehearsal.go:37#Fresh",
+            "internal/rehearsal/rehearsal.go:42#FreshAt"
+          ]
+        },
+        {
+          "path": "tools/agentctl/README.md",
+          "reason": "В Markdown описан выбор версии. Объявлений функций или переменных нет."
+        }
+      ],
+      "targets": [
+        {
+          "object": "internal/plannext/evidence.go:123#task.evidence",
+          "symbol": "evidence",
+          "location": "internal/plannext/evidence.go:123"
+        },
+        {
+          "object": "internal/plannext/evidence.go:215#task.rehearsalEvidence",
+          "symbol": "rehearsalEvidence",
+          "location": "internal/plannext/evidence.go:215"
+        },
+        {
+          "object": "internal/plannext/evidence.go:248#task.rehearsalCommit",
+          "symbol": "rehearsalCommit",
+          "location": "internal/plannext/evidence.go:248"
+        },
+        {
+          "object": "internal/plannext/evidence.go:272#checkMergeTree",
+          "symbol": "checkMergeTree",
+          "location": "internal/plannext/evidence.go:272"
+        },
+        {
+          "object": "internal/plannext/evidence.go:434#task.merged",
+          "symbol": "merged",
+          "location": "internal/plannext/evidence.go:434"
+        },
+        {
+          "object": "internal/plannext/load.go:114#task.readBoard",
+          "symbol": "readBoard",
+          "location": "internal/plannext/load.go:114"
+        },
+        {
+          "object": "internal/plannext/load.go:260#task.readMergedTree",
+          "symbol": "readMergedTree",
+          "location": "internal/plannext/load.go:260"
+        },
+        {
+          "object": "internal/plannext/rehearsal_test.go:19#rehearseCode",
+          "symbol": "rehearseCode",
+          "location": "internal/plannext/rehearsal_test.go:19"
+        },
+        {
+          "object": "internal/plannext/rehearsal_test.go:33#TestRehearsalWorktree",
+          "symbol": "TestRehearsalWorktree",
+          "location": "internal/plannext/rehearsal_test.go:33"
+        },
+        {
+          "object": "internal/plannext/rehearsal_test.go:57#TestRehearsalMerged",
+          "symbol": "TestRehearsalMerged",
+          "location": "internal/plannext/rehearsal_test.go:57"
+        },
+        {
+          "object": "internal/plannext/rehearsal_test.go:99#TestRehearsalParallelMerge",
+          "symbol": "TestRehearsalParallelMerge",
+          "location": "internal/plannext/rehearsal_test.go:99"
+        },
+        {
+          "object": "internal/plannext/rehearsal_test.go:137#TestRehearsalGlobalFilter",
+          "symbol": "TestRehearsalGlobalFilter",
+          "location": "internal/plannext/rehearsal_test.go:137"
+        },
+        {
+          "object": "internal/plannext/rehearsal_test.go:157#TestRehearsalMergeDriver",
+          "symbol": "TestRehearsalMergeDriver",
+          "location": "internal/plannext/rehearsal_test.go:157"
+        },
+        {
+          "object": "internal/plannext/rehearsal_test.go:187#TestRehearsalTestRun",
+          "symbol": "TestRehearsalTestRun",
+          "location": "internal/plannext/rehearsal_test.go:187"
+        },
+        {
+          "object": "internal/rehearsal/rehearsal.go:37#Fresh",
+          "symbol": "Fresh",
+          "location": "internal/rehearsal/rehearsal.go:37"
+        },
+        {
+          "object": "internal/rehearsal/rehearsal.go:42#FreshAt",
+          "symbol": "FreshAt",
+          "location": "internal/rehearsal/rehearsal.go:42"
+        }
+      ],
+      "objects": [
+        "internal/plannext/evidence.go:123#task.evidence",
+        "internal/plannext/evidence.go:215#task.rehearsalEvidence",
+        "internal/plannext/evidence.go:248#task.rehearsalCommit",
+        "internal/plannext/evidence.go:272#checkMergeTree",
+        "internal/plannext/evidence.go:434#task.merged",
+        "internal/plannext/load.go:114#task.readBoard",
+        "internal/plannext/load.go:260#task.readMergedTree",
+        "internal/plannext/rehearsal_test.go:19#rehearseCode",
+        "internal/plannext/rehearsal_test.go:33#TestRehearsalWorktree",
+        "internal/plannext/rehearsal_test.go:57#TestRehearsalMerged",
+        "internal/plannext/rehearsal_test.go:99#TestRehearsalParallelMerge",
+        "internal/plannext/rehearsal_test.go:137#TestRehearsalGlobalFilter",
+        "internal/plannext/rehearsal_test.go:157#TestRehearsalMergeDriver",
+        "internal/plannext/rehearsal_test.go:187#TestRehearsalTestRun",
+        "internal/rehearsal/rehearsal.go:37#Fresh",
+        "internal/rehearsal/rehearsal.go:42#FreshAt"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "common-style:STYLE-002",
+      "source": "common-style",
+      "text": "- **STYLE-002.** Имя соответствует фактическому поведению. Функция `validate` не должна\n  незаметно сохранять данные, а `isReady` возвращать сообщение об ошибке\n  вместо признака готовности. Из имени или явного контракта понятны\n  существенные побочные эффекты.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Операция отвечает подтверждением или ошибкой. Временная запись описана в контракте и удаляется. Список объектов оригинала неизменен при успехе и конфликте.",
+      "evidence": [
+        {
+          "object": "checkMergeTree",
+          "location": "internal/plannext/evidence.go:285",
+          "observation": "Операция отвечает подтверждением или ошибкой. Временная запись описана в контракте и удаляется. Список объектов оригинала неизменен при успехе и конфликте.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-003",
+      "source": "common-style",
+      "text": "- **STYLE-003.** Один предметный смысл называется одинаково в связанных частях кода.\n  Разные смыслы не объединяются под одним именем ради внешнего сходства.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Для двухродительского случая SHA ветки выделен как возвращаемое значение rehearsalCommit. s.head сохраняет роль вершины слияния в остальных этапах.",
+      "evidence": [
+        {
+          "object": "смысл head и второго родителя",
+          "location": "internal/plannext/evidence.go:267",
+          "observation": "Для двухродительского случая SHA ветки выделен как возвращаемое значение rehearsalCommit. s.head сохраняет роль вершины слияния в остальных этапах.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-004",
+      "source": "common-style",
+      "text": "- **STYLE-004.** Если можно перепутать единицы или систему отсчёта, вырази их типом либо\n  именем: `timeoutSeconds`, `sizeBytes`, `startedAt`. Избыточно повторять\n  информацию, уже однозначную из типа и контекста, не требуется.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Явный time.Duration ограничивает оба процесса. Два родителя передаются полными SHA отдельно от проверяемого дерева.",
+      "evidence": [
+        {
+          "object": "общий срок дочерних операций",
+          "location": "internal/plannext/evidence.go:286",
+          "observation": "Явный time.Duration ограничивает оба процесса. Два родителя передаются полными SHA отдельно от проверяемого дерева.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-005",
+      "source": "common-style",
+      "text": "- **STYLE-005.** Длина имени зависит от области видимости. Локальный `i` в коротком цикле\n  допустим; `data`, `result` или `manager` не объясняют назначение публичного\n  объекта без дополнительного контекста.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "root ограничивает поиск исходных объектов. Строки main и branch называют родителей, tree называет ожидаемое дерево. dir и env относятся к двум локальным запускам.",
+      "evidence": [
+        {
+          "object": "имена локальных данных",
+          "location": "internal/plannext/evidence.go:272",
+          "observation": "root ограничивает поиск исходных объектов. Строки main и branch называют родителей, tree называет ожидаемое дерево. dir и env относятся к двум локальным запускам.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-006",
+      "source": "common-style",
+      "text": "- **STYLE-006.** Параметр функции влияет на её результат, побочные эффекты или выполнение\n  заявленного контракта. Неиспользуемый параметр убирается вместе с передачей\n  значения у вызывающих. Исключение для обязательной сигнатуры интерфейса\n  или обратной совместимости обозначается явно.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "root нужен для определения расположения и формата объектов, main и branch передаются merge-tree, tree сравнивается с фактическим результатом.",
+      "evidence": [
+        {
+          "object": "параметры checkMergeTree",
+          "location": "internal/plannext/evidence.go:308",
+          "observation": "root нужен для определения расположения и формата объектов, main и branch передаются merge-tree, tree сравнивается с фактическим результатом.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-007",
+      "source": "common-style",
+      "text": "- **STYLE-007.** Возвращаемое значение имеет потребителя или обосновано публичным\n  контрактом. Проверь все места вызова: игнорирование результата в одном\n  месте не означает, что он лишний для остальных. Не добавляй возврат\n  внутренних данных только ради удобства реализации.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Оба результата используются: невозможность подтвердить версию становится stopped, SHA передаётся FreshAt.",
+      "evidence": [
+        {
+          "object": "rehearsalCommit",
+          "location": "internal/plannext/evidence.go:236",
+          "observation": "Оба результата используются: невозможность подтвердить версию становится stopped, SHA передаётся FreshAt.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-008",
+      "source": "common-style",
+      "text": "- **STYLE-008.** Перед удалением параметра, поля результата или вычисления проверь\n  внешних потребителей и побочные эффекты. Ошибка, которую вызывающий\n  проигнорировал, требует обработки; её нельзя просто убрать из контракта\n  как неиспользуемое значение.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Fresh не теряет параметров и возвращает ошибку FreshAt. Затронутые типы JSON не менялись.",
+      "evidence": []
+    },
+    {
+      "id": "common-style:STYLE-009",
+      "source": "common-style",
+      "text": "- **STYLE-009.** Функция выполняет связную операцию. Условия и побочные эффекты можно\n  проследить без переключения между несвязанными задачами. Деление на\n  функции определяется смыслом, без лимита строк или числа параметров.\n  В каждом варианте выполнения операции должно быть понятно, зачем нужен\n  каждый вызов и где используются данные, которые он читает, вычисляет или\n  изменяет. Выполняй чтение и преобразование данных там, где они нужны для\n  результата, проверки или предусмотренного побочного действия.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Сначала читаются объектный каталог и формат, затем инициализируется изолированный Git и рассчитывается дерево слияния. Его равенство исходному составляет весь результат операции.",
+      "evidence": [
+        {
+          "object": "последовательность проверки",
+          "location": "internal/plannext/evidence.go:301",
+          "observation": "Сначала читаются объектный каталог и формат, затем инициализируется изолированный Git и рассчитывается дерево слияния. Его равенство исходному составляет весь результат операции.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-010",
+      "source": "common-style",
+      "text": "- **STYLE-010.** Не заставляй читателя угадывать смысл литерала или флага. Значение с\n  предметным смыслом получает имя или тип; для параметра `true` должно\n  быть понятно, какое поведение он включает.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Флаги --bare и --template= задают пустой репозиторий. GIT_CONFIG_GLOBAL задаёт пустой глобальный файл, а GIT_NO_LAZY_FETCH не позволяет автоматически достать отсутствующие объекты.",
+      "evidence": [
+        {
+          "object": "ограничители запуска",
+          "location": "internal/plannext/evidence.go:301",
+          "observation": "Флаги --bare и --template= задают пустой репозиторий. GIT_CONFIG_GLOBAL задаёт пустой глобальный файл, а GIT_NO_LAZY_FETCH не позволяет автоматически достать отсутствующие объекты.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-011",
+      "source": "common-style",
+      "text": "- **STYLE-011.** Выбирай структуру, в которой видны основной путь и условия отказа.\n  Уплотнение выражений не должно скрывать порядок действий или обработку\n  ошибки. Удаляй недостижимый код и остатки прежнего решения.\n  По коду должно быть видно, в каком порядке выполняются вызовы, где операция\n  возвращает результат и где останавливается при ошибке. Если после получения\n  результата или ошибки остаётся только передать их вызывающему, возвращай их\n  сразу. Одну и ту же классификацию ошибки применяй один раз. Если у ошибки\n  есть публичный код, присваивай его на границе, которая отвечает за ответ\n  вызывающему.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Разобраны две цепочки: решение этапа и проверка воспроизводимости слияния.",
+      "evidence": [
+        {
+          "object": "rehearsalEvidence",
+          "location": "internal/plannext/evidence.go:215",
+          "observation": "Проверен порядок получения данных и возврата при отказе.",
+          "result": "checked",
+          "facts": {
+            "entry": [
+              {
+                "location": "internal/plannext/evidence.go:215",
+                "text": "Вход операции."
+              }
+            ],
+            "condition": [
+              {
+                "location": "internal/plannext/evidence.go:216",
+                "text": "Условие продолжения или досрочного выхода."
+              }
+            ],
+            "step": [
+              {
+                "location": "internal/plannext/evidence.go:228",
+                "text": "Отпечаток зафиксированного кода.",
+                "failure": true
+              },
+              {
+                "location": "internal/plannext/evidence.go:236",
+                "text": "Подтверждённая версия задачи.",
+                "failure": true
+              },
+              {
+                "location": "internal/plannext/evidence.go:240",
+                "text": "Проверка свежести.",
+                "failure": true
+              }
+            ],
+            "use": [
+              {
+                "location": "internal/plannext/evidence.go:232",
+                "text": "Потребитель committed.",
+                "related": "internal/plannext/evidence.go:228",
+                "value": "committed",
+                "verdict": "used"
+              },
+              {
+                "location": "internal/plannext/evidence.go:240",
+                "text": "Потребитель head.",
+                "related": "internal/plannext/evidence.go:236",
+                "value": "head",
+                "verdict": "used"
+              },
+              {
+                "location": "internal/plannext/evidence.go:241",
+                "text": "Потребитель err.",
+                "related": "internal/plannext/evidence.go:240",
+                "value": "err",
+                "verdict": "used"
+              }
+            ],
+            "outcome": [
+              {
+                "location": "internal/plannext/evidence.go:243",
+                "text": "Выход после успешного выполнения всех условий."
+              }
+            ],
+            "control": [
+              {
+                "location": "internal/plannext/evidence.go:238",
+                "text": "Ошибка прерывает выполнение до зачёта этапа."
+              }
+            ],
+            "return_value": [
+              {
+                "location": "internal/plannext/evidence.go:243",
+                "text": "Фактический результат успеха.",
+                "value": "confirmed"
+              }
+            ],
+            "return_error": [
+              {
+                "location": "internal/plannext/evidence.go:238",
+                "text": "Исход отказа.",
+                "value": "rehearsal_merge_unverified"
+              }
+            ]
+          }
+        },
+        {
+          "object": "checkMergeTree",
+          "location": "internal/plannext/evidence.go:272",
+          "observation": "Входы и результаты видны на каждой стадии локального вычисления.",
+          "result": "checked",
+          "facts": {
+            "entry": [
+              {
+                "location": "internal/plannext/evidence.go:272",
+                "text": "Вход проверки дерева."
+              }
+            ],
+            "condition": [
+              {
+                "location": "internal/plannext/evidence.go:308",
+                "text": "Совпадение дерева обязательно для успеха."
+              }
+            ],
+            "step": [
+              {
+                "location": "internal/plannext/evidence.go:273",
+                "text": "Вычисление objects.",
+                "failure": true
+              },
+              {
+                "location": "internal/plannext/evidence.go:277",
+                "text": "Вычисление format.",
+                "failure": true
+              },
+              {
+                "location": "internal/plannext/evidence.go:281",
+                "text": "Вычисление dir.",
+                "failure": true
+              },
+              {
+                "location": "internal/plannext/evidence.go:301",
+                "text": "Вычисление пустой Git.",
+                "failure": true
+              },
+              {
+                "location": "internal/plannext/evidence.go:304",
+                "text": "Вычисление result.",
+                "failure": true
+              }
+            ],
+            "use": [
+              {
+                "location": "internal/plannext/evidence.go:294",
+                "text": "Потребитель objects.",
+                "related": "internal/plannext/evidence.go:273",
+                "value": "objects",
+                "verdict": "used"
+              },
+              {
+                "location": "internal/plannext/evidence.go:301",
+                "text": "Потребитель format.",
+                "related": "internal/plannext/evidence.go:277",
+                "value": "format",
+                "verdict": "used"
+              },
+              {
+                "location": "internal/plannext/evidence.go:298",
+                "text": "Потребитель dir.",
+                "related": "internal/plannext/evidence.go:281",
+                "value": "dir",
+                "verdict": "used"
+              },
+              {
+                "location": "internal/plannext/evidence.go:304",
+                "text": "Потребитель пустой Git.",
+                "related": "internal/plannext/evidence.go:301",
+                "value": "пустой Git",
+                "verdict": "used"
+              },
+              {
+                "location": "internal/plannext/evidence.go:308",
+                "text": "Потребитель result.",
+                "related": "internal/plannext/evidence.go:304",
+                "value": "result",
+                "verdict": "used"
+              }
+            ],
+            "outcome": [
+              {
+                "location": "internal/plannext/evidence.go:311",
+                "text": "Равные деревья завершают проверку."
+              }
+            ],
+            "control": [
+              {
+                "location": "internal/plannext/evidence.go:306",
+                "text": "Ошибка прерывает проверку до зачёта этапа."
+              }
+            ],
+            "return_value": [
+              {
+                "location": "internal/plannext/evidence.go:311",
+                "text": "Успех.",
+                "value": "nil"
+              }
+            ],
+            "return_error": [
+              {
+                "location": "internal/plannext/evidence.go:309",
+                "text": "Отказ при отличии дерева.",
+                "value": "error"
+              }
+            ]
+          }
+        }
+      ],
+      "objects": [
+        "rehearsalEvidence",
+        "checkMergeTree"
+      ]
+    },
+    {
+      "id": "common-style:STYLE-012",
+      "source": "common-style",
+      "text": "- **STYLE-012.** Используй принятую в языке форму, если она выражает нужное поведение.\n  Форматирование проверяет настроенный инструмент; личное предпочтение\n  ревьювера не вводит новый стандарт оформления.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "В изменённых файлах gofmt -l не показал отклонений. Замыкание использует одинаковый набор окружения для обеих команд.",
+      "evidence": [
+        {
+          "object": "стиль Go",
+          "location": "internal/plannext/evidence.go:296",
+          "observation": "В изменённых файлах gofmt -l не показал отклонений. Замыкание использует одинаковый набор окружения для обеих команд.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-013",
+      "source": "common-style",
+      "text": "- **STYLE-013.** Ошибка сохраняет причину и контекст операции. Пустое значение или успех\n  не подставляются вместо ошибки, если контракт явно этого не предусматривает.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Ошибка дочернего Git оборачивается через %w. Текст называет обработку слияния и обоих родителей. Вывод файлов конфликта не передаётся, сохраняются код выхода и причина отказа плана.",
+      "evidence": [
+        {
+          "object": "отказ merge-tree",
+          "location": "internal/plannext/evidence.go:306",
+          "observation": "Ошибка дочернего Git оборачивается через %w. Текст называет обработку слияния и обоих родителей. Вывод файлов конфликта не передаётся, сохраняются код выхода и причина отказа плана.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-014",
+      "source": "common-style",
+      "text": "- **STYLE-014.** Сообщение об ошибке объясняет, что не получилось. Совет по исправлению\n  даётся, когда он известен; внутренние подробности не заменяют описание\n  проблемы для вызывающего.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверка с конфликтом выводит ошибку подтверждения и два SHA. При отличии результата сообщение говорит о различии деревьев, а не предлагает заново обкатать отсутствующее дерево.",
+      "evidence": [
+        {
+          "object": "сообщение при конфликте",
+          "location": "internal/plannext/evidence.go:306",
+          "observation": "Проверка с конфликтом выводит ошибку подтверждения и два SHA. При отличии результата сообщение говорит о различии деревьев, а не предлагает заново обкатать отсутствующее дерево.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-015",
+      "source": "common-style",
+      "text": "- **STYLE-015.** Комментарий объясняет неочевидную причину, ограничение или компромисс.\n  Пересказ соседней строки не нужен. После изменения кода проверь, что\n  оставшийся комментарий всё ещё верен.\n  При изменении поведения проверь все комментарии, которые его описывают,\n  включая комментарии вне диффа. Исправь утверждения, которые расходятся\n  с кодом.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Сверены комментарии о записи родителей, изоляции настроек и глобальном LFS.",
+      "files": [
+        {
+          "path": "internal/plannext/evidence.go",
+          "objects": [
+            "internal/plannext/evidence.go:220",
+            "internal/plannext/evidence.go:246",
+            "internal/plannext/evidence.go:270",
+            "internal/plannext/evidence.go:288",
+            "internal/plannext/evidence.go:442"
+          ]
+        },
+        {
+          "path": "internal/plannext/load.go",
+          "objects": [
+            "internal/plannext/load.go:265"
+          ]
+        },
+        {
+          "path": "internal/plannext/rehearsal_test.go",
+          "objects": [
+            "internal/plannext/rehearsal_test.go:153"
+          ]
+        },
+        {
+          "path": "internal/rehearsal/rehearsal.go",
+          "objects": [
+            "internal/rehearsal/rehearsal.go:32",
+            "internal/rehearsal/rehearsal.go:41",
+            "internal/rehearsal/rehearsal.go:50",
+            "internal/rehearsal/rehearsal.go:58"
+          ]
+        },
+        {
+          "path": "tools/agentctl/README.md",
+          "reason": "Затронута инструкция пользователю об источнике версии, комментариев к коду нет."
+        }
+      ],
+      "targets": [
+        {
+          "object": "internal/plannext/evidence.go:220",
+          "symbol": "task.rehearsalEvidence",
+          "location": "internal/plannext/evidence.go:220",
+          "comment_fragments": [
+            "При возврате из Check ветка наследует карточку прошлого круга."
+          ]
+        },
+        {
+          "object": "internal/plannext/evidence.go:246",
+          "symbol": "task.rehearsalCommit",
+          "location": "internal/plannext/evidence.go:246",
+          "comment_fragments": [
+            "Для чистого слияния в отметке стоит коммит ветки задачи.",
+            "Код первого родителя мог приехать из параллельной задачи до самого слияния."
+          ]
+        },
+        {
+          "object": "internal/plannext/evidence.go:270",
+          "symbol": "checkMergeTree",
+          "location": "internal/plannext/evidence.go:270",
+          "comment_fragments": [
+            "Повторяем слияние в голом репозитории.",
+            "Из рабочего репозитория читаются только объекты, поэтому его конфигурация и шаблоны не запускают обработчики."
+          ]
+        },
+        {
+          "object": "internal/plannext/evidence.go:288",
+          "symbol": "checkMergeTree",
+          "location": "internal/plannext/evidence.go:288",
+          "comment_fragments": [
+            "Список окружения задан явно.",
+            "В частности, GIT_CONFIG_PARAMETERS, GIT_DIR и GIT_TEMPLATE_DIR из вызывающего процесса сюда не попадают."
+          ]
+        },
+        {
+          "object": "internal/plannext/evidence.go:442",
+          "symbol": "task.merged",
+          "location": "internal/plannext/evidence.go:442",
+          "comment_fragments": [
+            "В строке слияния коммиты перечислены от нового к старому."
+          ]
+        },
+        {
+          "object": "internal/plannext/load.go:265",
+          "symbol": "task.readMergedTree",
+          "location": "internal/plannext/load.go:265",
+          "comment_fragments": [
+            "До новой ветки после возврата в работу в карточке ещё лежит прошлый выкат."
+          ]
+        },
+        {
+          "object": "internal/plannext/rehearsal_test.go:153",
+          "symbol": "TestRehearsalGlobalFilter",
+          "location": "internal/plannext/rehearsal_test.go:153",
+          "comment_fragments": [
+            "Записанная настройка LFS сама по себе не мешает проверить чистое слияние."
+          ]
+        },
+        {
+          "object": "internal/rehearsal/rehearsal.go:32",
+          "symbol": "Fresh",
+          "location": "internal/rehearsal/rehearsal.go:32",
+          "comment_fragments": [
+            "Fresh это тот же ворот со сверкой свежести: отпечаток обкатанного сценария и коммит прогона.",
+            "Стоит он там, где задача переходит рубеж впервые, на слиянии и на переводе в Check.",
+            "Вне git сверять не с чем, и ворот довольствуется самой отметкой: доска живёт и в корп-контуре, где код лежит отдельно от неё."
+          ]
+        },
+        {
+          "object": "internal/rehearsal/rehearsal.go:41",
+          "symbol": "FreshAt",
+          "location": "internal/rehearsal/rehearsal.go:41",
+          "comment_fragments": [
+            "FreshAt сверяет отметку с версией задачи, которую выбрал план."
+          ]
+        },
+        {
+          "object": "internal/rehearsal/rehearsal.go:50",
+          "symbol": "FreshAt",
+          "location": "internal/rehearsal/rehearsal.go:50",
+          "comment_fragments": [
+            "Отпечаток сценария сверяется первым.",
+            "Правка шагов лежит в том же файле задачи, что и запись прогона, и по именам файлов эти коммиты неразличимы: подменённый шаг проезжал бы под отметкой прогона, который его не видел."
+          ]
+        },
+        {
+          "object": "internal/rehearsal/rehearsal.go:58",
+          "symbol": "FreshAt",
+          "location": "internal/rehearsal/rehearsal.go:58",
+          "comment_fragments": [
+            "Отметка привязана к коммиту, на котором шёл прогон.",
+            "После обкатки ветка уезжает вперёд, и вчерашняя отметка ручалась бы за сегодняшний код."
+          ]
+        }
+      ],
+      "objects": [
+        "internal/plannext/evidence.go:220",
+        "internal/plannext/evidence.go:246",
+        "internal/plannext/evidence.go:270",
+        "internal/plannext/evidence.go:288",
+        "internal/plannext/evidence.go:442",
+        "internal/plannext/load.go:265",
+        "internal/plannext/rehearsal_test.go:153",
+        "internal/rehearsal/rehearsal.go:32",
+        "internal/rehearsal/rehearsal.go:41",
+        "internal/rehearsal/rehearsal.go:50",
+        "internal/rehearsal/rehearsal.go:58"
+      ],
+      "evidence": [
+        {
+          "object": "internal/plannext/evidence.go:220",
+          "location": "internal/plannext/evidence.go:224",
+          "observation": "Объясняет проверку отметки, которую новая ветка унаследовала в базовой карточке.",
+          "comment_quote": "При возврате из Check ветка наследует карточку прошлого круга.",
+          "result": "checked",
+          "facts": {
+            "claim": [
+              {
+                "location": "internal/plannext/evidence.go:224",
+                "text": "TestReviewRound/inherited получил ready после сравнения отметки с базовым файлом.",
+                "quote": "При возврате из Check ветка наследует карточку прошлого круга.",
+                "verdict": "checked",
+                "value": "mark == old"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "internal/plannext/evidence.go:224",
+                "text": "Объясняет проверку отметки, которую новая ветка унаследовала в базовой карточке."
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/plannext/evidence.go:246",
+          "location": "internal/plannext/evidence.go:267",
+          "observation": "Уточняет, почему при чистом двухродительском слиянии обкатка привязана к работе задачи.",
+          "comment_quote": "Для чистого слияния в отметке стоит коммит ветки задачи.",
+          "result": "checked",
+          "facts": {
+            "claim": [
+              {
+                "location": "internal/plannext/evidence.go:267",
+                "text": "После подтверждения дерева возвращается второй родитель.",
+                "quote": "Для чистого слияния в отметке стоит коммит ветки задачи.",
+                "verdict": "checked",
+                "value": "fields[2]"
+              },
+              {
+                "location": "internal/plannext/evidence.go:264",
+                "text": "Читаются реальные родители; в TestRehearsalParallelMerge первый содержит parallel.txt из отдельного коммита.",
+                "quote": "Код первого родителя мог приехать из параллельной задачи до самого слияния.",
+                "verdict": "checked",
+                "value": "fields[1]"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "internal/plannext/evidence.go:267",
+                "text": "Уточняет, почему при чистом двухродительском слиянии обкатка привязана к работе задачи."
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/plannext/evidence.go:270",
+          "location": "internal/plannext/evidence.go:301",
+          "observation": "Создаётся отдельный голый репозиторий с пустым шаблоном.",
+          "comment_quote": "Повторяем слияние в голом репозитории.",
+          "result": "checked",
+          "facts": {
+            "claim": [
+              {
+                "location": "internal/plannext/evidence.go:301",
+                "text": "Создаётся отдельный голый репозиторий с пустым шаблоном.",
+                "quote": "Повторяем слияние в голом репозитории.",
+                "value": "--bare",
+                "verdict": "checked"
+              },
+              {
+                "location": "internal/plannext/evidence.go:294",
+                "text": "Исходный каталог задан только как alternate; в пяти пробах объекты и маркеры не менялись.",
+                "quote": "Из рабочего репозитория читаются только объекты, поэтому его конфигурация и шаблоны не запускают обработчики.",
+                "value": "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "internal/plannext/evidence.go:301",
+                "text": "Создаётся отдельный голый репозиторий с пустым шаблоном."
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/plannext/evidence.go:288",
+          "location": "internal/plannext/evidence.go:298",
+          "observation": "Ребёнку назначается новый список env целиком.",
+          "comment_quote": "Список окружения задан явно.",
+          "result": "checked",
+          "facts": {
+            "claim": [
+              {
+                "location": "internal/plannext/evidence.go:298",
+                "text": "Ребёнку назначается новый список env целиком.",
+                "quote": "Список окружения задан явно.",
+                "value": "cmd.Env",
+                "verdict": "checked"
+              },
+              {
+                "location": "internal/plannext/evidence.go:301",
+                "text": "Проверки через GIT_CONFIG_PARAMETERS, GIT_CONFIG_COUNT и собственный шаблон сохранили чистый результат без внешней команды.",
+                "quote": "В частности, GIT_CONFIG_PARAMETERS, GIT_DIR и GIT_TEMPLATE_DIR из вызывающего процесса сюда не попадают.",
+                "value": "--template=",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "internal/plannext/evidence.go:298",
+                "text": "Ребёнку назначается новый список env целиком."
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/plannext/evidence.go:442",
+          "location": "internal/plannext/evidence.go:448",
+          "observation": "Объясняет смену опорного SHA через каждый элемент записи.",
+          "comment_quote": "В строке слияния коммиты перечислены от нового к старому.",
+          "result": "checked",
+          "facts": {
+            "claim": [
+              {
+                "location": "internal/plannext/evidence.go:448",
+                "text": "После проверки в main каждый предыдущий SHA проверяется относительно более нового. Обратная пара даёт остановку в TestReviewSecond.",
+                "quote": "В строке слияния коммиты перечислены от нового к старому.",
+                "verdict": "checked",
+                "value": "newer = sha"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "internal/plannext/evidence.go:448",
+                "text": "Объясняет смену опорного SHA через каждый элемент записи."
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/plannext/load.go:265",
+          "location": "internal/plannext/load.go:266",
+          "observation": "Объясняет, почему прежний выпуск не подтверждает обкатку нового круга.",
+          "comment_quote": "До новой ветки после возврата в работу в карточке ещё лежит прошлый выкат.",
+          "result": "checked",
+          "facts": {
+            "claim": [
+              {
+                "location": "internal/plannext/load.go:266",
+                "text": "В TestReviewSecond после smoke и возврата в In progress до новой ветки получено stopped.",
+                "quote": "До новой ветки после возврата в работу в карточке ещё лежит прошлый выкат.",
+                "verdict": "checked",
+                "value": "taskform.SmokeCovers(s.boardDoc)"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "internal/plannext/load.go:266",
+                "text": "Объясняет, почему прежний выпуск не подтверждает обкатку нового круга."
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/plannext/rehearsal_test.go:153",
+          "location": "internal/plannext/rehearsal_test.go:154",
+          "observation": "TestRehearsalGlobalFilter принял чистый результат при глобально зарегистрированном LFS.",
+          "comment_quote": "Записанная настройка LFS сама по себе не мешает проверить чистое слияние.",
+          "result": "checked",
+          "facts": {
+            "claim": [
+              {
+                "location": "internal/plannext/rehearsal_test.go:154",
+                "text": "TestRehearsalGlobalFilter принял чистый результат при глобально зарегистрированном LFS.",
+                "quote": "Записанная настройка LFS сама по себе не мешает проверить чистое слияние.",
+                "value": "Done",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "internal/plannext/rehearsal_test.go:154",
+                "text": "TestRehearsalGlobalFilter принял чистый результат при глобально зарегистрированном LFS."
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/rehearsal/rehearsal.go:32",
+          "location": "internal/rehearsal/rehearsal.go:38",
+          "observation": "Уточняет назначение и совместимость обычных ворот.",
+          "comment_quote": "Fresh это тот же ворот со сверкой свежести: отпечаток обкатанного сценария и коммит прогона.",
+          "result": "checked",
+          "facts": {
+            "claim": [
+              {
+                "location": "internal/rehearsal/rehearsal.go:38",
+                "text": "Исторический вызов Fresh использует тот же разбор сценария и проверку коммита с HEAD.",
+                "quote": "Fresh это тот же ворот со сверкой свежести: отпечаток обкатанного сценария и коммит прогона.",
+                "verdict": "checked",
+                "value": "FreshAt"
+              },
+              {
+                "location": "internal/rehearsal/rehearsal.go:38",
+                "text": "Вызовы слияния в tools/shipctl/advice.go:304 и trace в internal/trace/check.go:270 по-прежнему идут через Fresh.",
+                "quote": "Стоит он там, где задача переходит рубеж впервые, на слиянии и на переводе в Check.",
+                "verdict": "checked",
+                "value": "HEAD"
+              },
+              {
+                "location": "internal/rehearsal/rehearsal.go:62",
+                "text": "Без каталога Git допускается прежний путь с HEAD, если отпечаток сценария совпал.",
+                "quote": "Вне git сверять не с чем, и ворот довольствуется самой отметкой: доска живёт и в корп-контуре, где код лежит отдельно от неё.",
+                "verdict": "checked",
+                "value": "rev == \"HEAD\""
+              }
+            ],
+            "purpose": [
+              {
+                "location": "internal/rehearsal/rehearsal.go:38",
+                "text": "Уточняет назначение и совместимость обычных ворот."
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/rehearsal/rehearsal.go:41",
+          "location": "internal/rehearsal/rehearsal.go:60",
+          "observation": "Указывает владельца выбора версии, которая проверяется в FreshAt.",
+          "comment_quote": "FreshAt сверяет отметку с версией задачи, которую выбрал план.",
+          "result": "checked",
+          "facts": {
+            "claim": [
+              {
+                "location": "internal/rehearsal/rehearsal.go:60",
+                "text": "В rev-parse передан rev, который новый вызов из plannext/evidence.go:237 берёт из rehearsalCommit.",
+                "quote": "FreshAt сверяет отметку с версией задачи, которую выбрал план.",
+                "verdict": "checked",
+                "value": "rev+\"^{commit}\""
+              }
+            ],
+            "purpose": [
+              {
+                "location": "internal/rehearsal/rehearsal.go:60",
+                "text": "Указывает владельца выбора версии, которая проверяется в FreshAt."
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/rehearsal/rehearsal.go:50",
+          "location": "internal/rehearsal/rehearsal.go:54",
+          "observation": "Объясняет, почему сравнение проверяет сценарий даже при неизменном коде.",
+          "comment_quote": "Отпечаток сценария сверяется первым.",
+          "result": "checked",
+          "facts": {
+            "claim": [
+              {
+                "location": "internal/rehearsal/rehearsal.go:54",
+                "text": "Отказ при несовпадении отпечатка происходит до запуска rev-parse.",
+                "quote": "Отпечаток сценария сверяется первым.",
+                "verdict": "checked",
+                "value": "taskform.ScenarioPrint(doc)"
+              },
+              {
+                "location": "internal/rehearsal/rehearsal.go:56",
+                "text": "TestRehearsalWorktree заменяет шаг в карточке и получает ready при прежнем коммите кода.",
+                "quote": "Правка шагов лежит в том же файле задачи, что и запись прогона, и по именам файлов эти коммиты неразличимы: подменённый шаг проезжал бы под отметкой прогона, который его не видел.",
+                "verdict": "checked",
+                "value": "print"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "internal/rehearsal/rehearsal.go:54",
+                "text": "Объясняет, почему сравнение проверяет сценарий даже при неизменном коде."
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/rehearsal/rehearsal.go:58",
+          "location": "internal/rehearsal/rehearsal.go:67",
+          "observation": "Объясняет необходимость проверки ревизии для уже записанного результата.",
+          "comment_quote": "Отметка привязана к коммиту, на котором шёл прогон.",
+          "result": "checked",
+          "facts": {
+            "claim": [
+              {
+                "location": "internal/rehearsal/rehearsal.go:67",
+                "text": "Передаются конкретный SHA отметки и выбранная версия.",
+                "quote": "Отметка привязана к коммиту, на котором шёл прогон.",
+                "verdict": "checked",
+                "value": "headMatchesRehearsal(root, id, mark, head)"
+              },
+              {
+                "location": "internal/rehearsal/rehearsal.go:71",
+                "text": "TestRehearsalWorktree после нового коммита src.txt получает ready.",
+                "quote": "После обкатки ветка уезжает вперёд, и вчерашняя отметка ручалась бы за сегодняшний код.",
+                "verdict": "checked",
+                "value": "mark"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "internal/rehearsal/rehearsal.go:67",
+                "text": "Объясняет необходимость проверки ревизии для уже записанного результата."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-016",
+      "source": "common-style",
+      "text": "- **STYLE-016.** Описание публичной операции отражает её контракт: результат, существенные\n  ограничения и побочные эффекты. По примеру использования должно быть\n  понятно, как обработать успех и отказ.\n  Описание, таблицы и примеры должны согласовываться друг с другом и с\n  фактическим поведением операции при одинаковых условиях.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "TestRehearsalWorktree прошёл через две копии и принял одну версию после коммита отчёта.",
+      "evidence": [
+        {
+          "object": "описание проверки второго родителя",
+          "location": "tools/agentctl/README.md:2593",
+          "observation": "Описание изоляции и результата совпало с проверенными случаями.",
+          "result": "checked",
+          "facts": {
+            "statement": [
+              {
+                "location": "tools/agentctl/README.md:2593",
+                "text": "Документация указывает обычные настройки временного Git.",
+                "quote": "Для слияния с двумя родителями план повторяет автоматическое слияние во"
+              }
+            ],
+            "implementation": [
+              {
+                "location": "internal/plannext/evidence.go:301",
+                "text": "Временный репозиторий создан без шаблонов, источники конфигурации выключены. Чистое дерево, конфликт и ручная подмена проверены."
+              }
+            ]
+          }
+        },
+        {
+          "object": "описание обкатки до слияния",
+          "location": "tools/agentctl/README.md:2591",
+          "observation": "TestRehearsalWorktree прошёл через две копии и принял одну версию после коммита отчёта.",
+          "result": "checked",
+          "facts": {
+            "statement": [
+              {
+                "location": "tools/agentctl/README.md:2591",
+                "text": "Описание точки выбора версии до слияния.",
+                "quote": "До слияния план сверяет отметку обкатки с коммитом рабочего дерева задачи."
+              }
+            ],
+            "implementation": [
+              {
+                "location": "internal/plannext/load.go:228",
+                "text": "Голова ветки берётся из дерева задачи. Ветка выбирается до сравнения отметки."
+              }
+            ]
+          }
+        }
+      ],
+      "objects": [
+        "описание проверки второго родителя",
+        "описание обкатки до слияния"
+      ]
+    },
+    {
+      "id": "common-tests:TEST-001",
+      "source": "common-tests",
+      "text": "- **TEST-001.** Любая правка кода едет вместе с тестами, отдельного «допишу потом» нет. Правка без тестов это незакрытая правка. Коммит, где код есть, а тестового файла нет, отбивает `pre-commit` из `devkit/hooks` (осознанный обход `DEVKIT_NO_TESTS=1`, разбор в `hooks/README.md`); проверка ловит отсутствие теста, а его красноту по-прежнему проверяет только `regcheck`.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Доработка тестирует чистое слияние в присутствии глобального LFS. Остальные TestRehearsal подтвердили конфликт, ручную подмену и прежние рубежи.",
+      "evidence": [
+        {
+          "object": "TestRehearsalGlobalFilter",
+          "location": "internal/plannext/rehearsal_test.go:154",
+          "observation": "Доработка тестирует чистое слияние в присутствии глобального LFS. Остальные TestRehearsal подтвердили конфликт, ручную подмену и прежние рубежи.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-tests:TEST-002",
+      "source": "common-tests",
+      "text": "- **TEST-002.** Для исправления бага пишется регрессионный тест, который **падает на старом коде и проходит на исправленном**. Проверять это не на глаз, а реально: `regcheck -- <команда теста>` из devkit гоняет тест на текущем коде и на старом, рабочее дерево не трогая (правка закоммичена на ветке, значит `--base main`; тест и правка в одном файле, значит `--inline`, детали в `tools/regcheck/README.md`). Где regcheck не применим, проверять руками: временно вернуть баг и убедиться, что тест краснеет.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Regcheck автора с базой 96243e776: TestRehearsalGlobalFilter красный до правки и зелёный на c7af7d54c. Повторный локальный прогон на вершине прошёл.",
+      "evidence": [
+        {
+          "object": "TestRehearsalGlobalFilter",
+          "location": "internal/plannext/rehearsal_test.go:154",
+          "observation": "Regcheck автора с базой 96243e776: TestRehearsalGlobalFilter красный до правки и зелёный на c7af7d54c. Повторный локальный прогон на вершине прошёл.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-tests:TEST-003",
+      "source": "common-tests",
+      "text": "- **TEST-003.** Для новой функциональности покрывать поведение по пирамиде: юнит на логику, интеграционный на стык компонентов.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Слой выбора ревизии проверен TestRehearsalWorktree, TestRehearsalMerged и TestRehearsalParallelMerge на локальных деревьях. Повторный TestReviewClients на финальном коде через штатный Engine.Handle проверил Stage и ReasonCode для Codex, OpenCode и dashboard. На тестовой доске автора сверены JSON CLI и поля ответа продолжения для трёх клиентов.",
+      "evidence": [
+        {
+          "object": "TEST-003",
+          "location": "internal/continuation/run.go:273",
+          "observation": "Слой выбора ревизии проверен TestRehearsalWorktree, TestRehearsalMerged и TestRehearsalParallelMerge на локальных деревьях. Повторный TestReviewClients на финальном коде через штатный Engine.Handle проверил Stage и ReasonCode для Codex, OpenCode и dashboard. На тестовой доске автора сверены JSON CLI и поля ответа продолжения для трёх клиентов.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-tests:TEST-004",
+      "source": "common-tests",
+      "text": "- **TEST-004.** Тип теста определяется фактическими зависимостями и предметом проверки.\n  Юнит проверяет логику в изоляции и не требует реальной БД, сети или запуска\n  внешних процессов. Поднятая специально для теста БД, в том числе в памяти,\n  остаётся интеграционной зависимостью. Проверять бизнес-результат в\n  интеграционном тесте допустимо. Деление файлов, меток и команд задаёт проект.\n  Команда запуска юнитов должна выбирать только изолированные тесты. При\n  изменении теста, общей фикстуры или команды запуска проверяй, какие тесты\n  фактически выбирает каждая команда. Учитывай зависимости, которые\n  подключаются через фикстуры. Для интеграционного теста подтверди, что он\n  исключён из всех запусков юнитов и входит в отдельный интеграционный запуск.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Реальные Git и Python в изолированном окружении.",
+      "evidence": [
+        {
+          "object": "TestRehearsalWorktree",
+          "location": "internal/plannext/rehearsal_test.go:33",
+          "observation": "Локальный Git и отдельный worktree.",
+          "result": "checked",
+          "facts": {
+            "test": [
+              {
+                "location": "internal/plannext/rehearsal_test.go:33",
+                "text": "Интеграционный тест, использует общий fixture."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "internal/plannext/decision_test.go:68",
+                "text": "Локальный Git и отдельный worktree."
+              }
+            ],
+            "unit_selection": [
+              {
+                "location": "tools/devkitctl/testrun.py:141",
+                "text": "Проект предусматривает общий go test. Отдельная команда запуска только юнитов plannext не обнаружена в tools/devkitctl/testrun.py и описании devkitctl test."
+              }
+            ],
+            "integration_selection": [
+              {
+                "location": "tools/devkitctl/testrun.py:144",
+                "text": "Команда devkitctl test internal с явным фильтром TestRehearsal выбирает интеграционные тесты. В записи обкатки все пять тестов прошли."
+              }
+            ]
+          }
+        },
+        {
+          "object": "TestRehearsalMerged",
+          "location": "internal/plannext/rehearsal_test.go:57",
+          "observation": "Реальное локальное слияние, удаление дерева и запись карточки.",
+          "result": "checked",
+          "facts": {
+            "test": [
+              {
+                "location": "internal/plannext/rehearsal_test.go:57",
+                "text": "Интеграционный тест, использует общий fixture."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "internal/plannext/decision_test.go:68",
+                "text": "Реальное локальное слияние, удаление дерева и запись карточки."
+              }
+            ],
+            "unit_selection": [
+              {
+                "location": "tools/devkitctl/testrun.py:141",
+                "text": "Проект предусматривает общий go test. Отдельная команда запуска только юнитов plannext не обнаружена в tools/devkitctl/testrun.py и описании devkitctl test."
+              }
+            ],
+            "integration_selection": [
+              {
+                "location": "tools/devkitctl/testrun.py:144",
+                "text": "Команда devkitctl test internal с явным фильтром TestRehearsal выбирает интеграционные тесты. В записи обкатки все пять тестов прошли."
+              }
+            ]
+          }
+        },
+        {
+          "object": "TestRehearsalParallelMerge",
+          "location": "internal/plannext/rehearsal_test.go:99",
+          "observation": "Реальное локальное двухродительское слияние.",
+          "result": "checked",
+          "facts": {
+            "test": [
+              {
+                "location": "internal/plannext/rehearsal_test.go:99",
+                "text": "Интеграционный тест, использует общий fixture."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "internal/plannext/decision_test.go:68",
+                "text": "Реальное локальное двухродительское слияние."
+              }
+            ],
+            "unit_selection": [
+              {
+                "location": "tools/devkitctl/testrun.py:141",
+                "text": "Проект предусматривает общий go test. Отдельная команда запуска только юнитов plannext не обнаружена в tools/devkitctl/testrun.py и описании devkitctl test."
+              }
+            ],
+            "integration_selection": [
+              {
+                "location": "tools/devkitctl/testrun.py:144",
+                "text": "Команда devkitctl test internal с явным фильтром TestRehearsal выбирает интеграционные тесты. В записи обкатки все пять тестов прошли."
+              }
+            ]
+          }
+        },
+        {
+          "object": "TestRehearsalMergeDriver",
+          "location": "internal/plannext/rehearsal_test.go:157",
+          "observation": "Реальное локальное слияние вызывает безвредный тестовый драйвер.",
+          "result": "checked",
+          "facts": {
+            "test": [
+              {
+                "location": "internal/plannext/rehearsal_test.go:157",
+                "text": "Интеграционный тест, использует общий fixture."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "internal/plannext/decision_test.go:68",
+                "text": "Реальное локальное слияние вызывает безвредный тестовый драйвер."
+              }
+            ],
+            "unit_selection": [
+              {
+                "location": "tools/devkitctl/testrun.py:141",
+                "text": "Проект предусматривает общий go test. Отдельная команда запуска только юнитов plannext не обнаружена в tools/devkitctl/testrun.py и описании devkitctl test."
+              }
+            ],
+            "integration_selection": [
+              {
+                "location": "tools/devkitctl/testrun.py:144",
+                "text": "Команда devkitctl test internal с явным фильтром TestRehearsal выбирает интеграционные тесты. В записи обкатки все пять тестов прошли."
+              }
+            ]
+          }
+        },
+        {
+          "object": "TestRehearsalTestRun",
+          "location": "internal/plannext/rehearsal_test.go:187",
+          "observation": "Реальные Git и Python в изолированном окружении.",
+          "result": "checked",
+          "facts": {
+            "test": [
+              {
+                "location": "internal/plannext/rehearsal_test.go:187",
+                "text": "Интеграционный тест, использует общий fixture."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "internal/plannext/decision_test.go:68",
+                "text": "Реальные Git и Python в изолированном окружении."
+              }
+            ],
+            "unit_selection": [
+              {
+                "location": "tools/devkitctl/testrun.py:141",
+                "text": "Проект предусматривает общий go test. Отдельная команда запуска только юнитов plannext не обнаружена в tools/devkitctl/testrun.py и описании devkitctl test."
+              }
+            ],
+            "integration_selection": [
+              {
+                "location": "tools/devkitctl/testrun.py:144",
+                "text": "Команда devkitctl test internal с явным фильтром TestRehearsal выбирает интеграционные тесты. В записи обкатки все пять тестов прошли."
+              }
+            ]
+          }
+        },
+        {
+          "object": "TestRehearsalGlobalFilter",
+          "location": "internal/plannext/rehearsal_test.go:137",
+          "observation": "Реальный Git с изолированной глобальной настройкой.",
+          "result": "checked",
+          "facts": {
+            "test": [
+              {
+                "location": "internal/plannext/rehearsal_test.go:137",
+                "text": "Интеграционный тест."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "internal/plannext/rehearsal_test.go:152",
+                "text": "Git записывает filter.lfs.process в отдельный временный глобальный файл."
+              }
+            ],
+            "unit_selection": [
+              {
+                "location": "tools/devkitctl/testrun.py:141",
+                "text": "Отдельной команды только для юнитов plannext не обнаружено."
+              }
+            ],
+            "integration_selection": [
+              {
+                "location": "tools/devkitctl/testrun.py:145",
+                "text": "Фильтр TestRehearsal включает этот тест. Повторная локальная проверка прошла."
+              }
+            ]
+          }
+        }
+      ],
+      "objects": [
+        "TestRehearsalWorktree",
+        "TestRehearsalMerged",
+        "TestRehearsalParallelMerge",
+        "TestRehearsalMergeDriver",
+        "TestRehearsalTestRun",
+        "TestRehearsalGlobalFilter"
+      ]
+    },
+    {
+      "id": "common-tests:TEST-005",
+      "source": "common-tests",
+      "text": "- **TEST-005.** Тест ставится под конкретную поломку, а не ради покрытия: до его тела назвать правку кода, от которой он покраснеет. Ожидание выводится руками, посчитанное тем же кодом сойдётся при любом его поведении; образец чужого вывода (панель, ответ сервиса, чужой формат) снимается живьём в `testdata`, а сочинённый по памяти закрепляет наше представление и переживает настоящий дефект.\n  Проверяй каждое свойство на самом низком уровне, на котором его можно\n  проверить полностью. Повторяй проверку на другом уровне, если она\n  подтверждает дополнительную гарантию, например корректную передачу данных\n  между компонентами или соблюдение внешнего контракта. Если два теста\n  проверяют одно и то же свойство в одинаковых условиях и ловят один и тот же\n  дефект, оставь повторяющееся утверждение в одном тесте. Сохрани проверки,\n  которые дают отдельную гарантию.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверки наблюдают наличие маркера, результат плана и отказ при подмене исторического дерева.",
+      "checks": [
+        "strength",
+        "overlap"
+      ],
+      "evidence": [
+        {
+          "object": "побочный эффект внешнего драйвера",
+          "location": "internal/plannext/rehearsal_test.go:182",
+          "observation": "Проверено наблюдаемое отсутствие файла после чтения плана.",
+          "result": "checked",
+          "check": "strength",
+          "facts": {
+            "assertion": [
+              {
+                "location": "internal/plannext/rehearsal_test.go:182",
+                "text": "Результат сверяется в файловой системе.",
+                "quote": "if _, err := os.Stat(marker); !os.IsNotExist(err) {"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "internal/plannext/rehearsal_test.go:178",
+                "text": "Вызов штатного решения плана после успешного исторического слияния."
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "internal/plannext/rehearsal_test.go:167",
+                "text": "Если читать конфигурацию оригинального репозитория, повтор может вызвать внешний драйвер и создать маркер; проба на ba134bf15 это подтверждает."
+              }
+            ]
+          }
+        },
+        {
+          "object": "побочный эффект внешнего драйвера",
+          "location": "internal/plannext/rehearsal_test.go:182",
+          "observation": "Проверка использует реальный Git, в юнитах аналогичного вызова и проверки файла нет.",
+          "result": "checked",
+          "kind": "single",
+          "check": "overlap",
+          "facts": {
+            "first": [
+              {
+                "location": "internal/plannext/rehearsal_test.go:182",
+                "text": "Проверка отсутствия маркера.",
+                "quote": "if _, err := os.Stat(marker); !os.IsNotExist(err) {",
+                "related": "internal/plannext/rehearsal_test.go:157"
+              }
+            ],
+            "first_level": [
+              {
+                "location": "internal/plannext/rehearsal_test.go:168",
+                "text": "В тесте используется настоящий Git с настроенным драйвером.",
+                "value": "integration"
+              }
+            ],
+            "search": [
+              {
+                "location": "internal/continuation/run_test.go:20",
+                "text": "Поиск merge.localfixture, driver-called и rehearsal_merge_unverified в тестах продолжения и клиентских адаптеров не нашёл проверки файла.",
+                "value": "system"
+              }
+            ]
+          }
+        }
+      ],
+      "objects": [
+        "побочный эффект внешнего драйвера"
+      ]
+    },
+    {
+      "id": "common-tests:TEST-006",
+      "source": "common-tests",
+      "text": "- **TEST-006.** Перед тем как считать правку закрытой, прогнать по ней типовые мутации (не та константа, сдвинутая граница, не та ветка, пропавший побочный эффект, пустой возврат, снятая проверка на пустой ввод) и убедиться, что на каждой падает хоть один тест. Для новой функциональности это и есть замена краснеющему прогону, старого кода с багом у неё нет; разбор с примерами в `tools/regcheck/README.md`.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Сравнение с предыдущим guard произошло через красный TestRehearsalGlobalFilter. Старые мутации снятия проверки второго родителя и сравнения дерева красили штатные тесты, эти условия сохранились.",
+      "evidence": [
+        {
+          "object": "TestRehearsalParallelMerge",
+          "location": "internal/plannext/rehearsal_test.go:126",
+          "observation": "Сравнение с предыдущим guard произошло через красный TestRehearsalGlobalFilter. Старые мутации снятия проверки второго родителя и сравнения дерева красили штатные тесты, эти условия сохранились.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-tests:TEST-007",
+      "source": "common-tests",
+      "text": "- **TEST-007.** Где поведение завязано на время, гонки или отмену, тест делать детерминированным (мок-часы вроде `tokio::time::pause`, каналы, барьеры, ручная прокрутка), а не `sleep` наугад: флаки-тест хуже отсутствия теста.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Дата отметки задана константой. В TestRehearsalParallelMerge и TestRehearsalMergeDriver нет sleep, порядок задают завершения Git и обычные файловые операции.",
+      "evidence": [
+        {
+          "object": "TEST-007",
+          "location": "internal/plannext/rehearsal_test.go:27",
+          "observation": "Дата отметки задана константой. В TestRehearsalParallelMerge и TestRehearsalMergeDriver нет sleep, порядок задают завершения Git и обычные файловые операции.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-tests:TEST-008",
+      "source": "common-tests",
+      "text": "- **TEST-008.** Часть слоёв сознательно не покрывается юнитами (например, тонкий UI), если бизнес-логика вынесена и протестирована ниже. Такие исключения фиксируются в проектном `AGENTS.md`, а не подразумеваются по умолчанию.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Guard проверяется интеграционным тестом через реальный Git. Исключений для изменённой логики не вводили.",
+      "evidence": []
+    },
+    {
+      "id": "common-tests:TEST-009",
+      "source": "common-tests",
+      "text": "- **TEST-009.** Подмена дома (`HOME`) в общем `setup(t)` или `TestMain` защищает от одной беды. Прогон пишет фикстуры в боевой `~/.devkit/runs` машины вместо временного каталога теста (случай DK-818, `tools/taskctl` за сутки оставил там сотни файлов). Сюита с `TestMain` добавляет к своей подмене хоть один рубеж, а без `TestMain` заводит его этой же строкой: `os.Exit(runsguard.Guard(m))` из `internal/runsguard` считает файлы боевого каталога до и после `m.Run()`. Прогон валится, если новый файл всё же появился, а имена стоят в сообщении.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Сюита защищена runsguard.Guard. Все дополнительные проверки запущены под временным HOME, репозитории и путь маркера создаёт t.TempDir.",
+      "evidence": [
+        {
+          "object": "временный HOME",
+          "location": "internal/plannext/decision_test.go:22",
+          "observation": "Сюита защищена runsguard.Guard. Все дополнительные проверки запущены под временным HOME, репозитории и путь маркера создаёт t.TempDir.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "project-architecture:block-0fc945667d2dd2f2",
+      "source": "project-architecture",
+      "text": "# Архитектура devkit",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок документа, требований сам по себе не задаёт.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-0a6d5f937b6744cf",
+      "source": "project-architecture",
+      "text": "Проектные правила дополняют общий стандарт [RULES.architecture.md](../RULES.architecture.md).\nПри изменении кода проверяются оба уровня.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Сверены роль выбора ревизии в plannext и контракт FreshAt вместе с проектным требованием общего каркаса.",
+      "evidence": [
+        {
+          "object": "соответствие проектному пункту",
+          "location": "RULES.architecture.md:12",
+          "observation": "Сверены роль выбора ревизии в plannext и контракт FreshAt вместе с проектным требованием общего каркаса.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "project-architecture:block-927d754447cbe51a",
+      "source": "project-architecture",
+      "text": "## Границы",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок раздела, требования границ записаны в отдельных абзацах.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-bd4bce11068e7b08",
+      "source": "project-architecture",
+      "text": "- Пять каталогов верхнего уровня и граница языков go/python/sh расписаны\n  в [README.md](../README.md), раздел «Раскладка». Текст живёт в одном\n  месте, здесь не дублируется.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Новый rehearsal_test.go размещён в общем Go-модуле рядом с plannext, выпускные команды остаются в tools.",
+      "evidence": [
+        {
+          "object": "соответствие проектному пункту",
+          "location": "README.md:554",
+          "observation": "Новый rehearsal_test.go размещён в общем Go-модуле рядом с plannext, выпускные команды остаются в tools.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "project-architecture:block-76ff3ff8f504faa3",
+      "source": "project-architecture",
+      "text": "- Устройство дашборда это пакеты по доменам (chats, board, sessions, runs,\n  quota и другие), решено человеком 2026-10-06 в развилке DK-1265. Домен\n  ходит в домен через явные точки входа, внутренности с маленькой буквы\n  наружу не видны. До конца переезда старые семьи файлов живут в корне\n  каталога, переезд идёт задачами DK-1265 и DK-1266. Карта кластеров держит\n  [docs/map.md](map.md).",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Изменений структуры пакетов дашборда нет. Новый тест добавлен в internal/plannext.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-1086535d7c6e2d47",
+      "source": "project-architecture",
+      "text": "- Маршруты HTTP дашборда собраны в одном месте, handler() в\n  `tools/dashboard/server.go`. Хендлеры лежат в доменных файлах с именами\n  handle*, логика живёт рядом с хендлером в том же пакете. Сервер считает,\n  клиент только рисует, разбор в LLD DK-112.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Нового HTTP-маршрута или хендлера нет. Проверка вызывается через существующий Engine.Handle.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-3795ec1243732caa",
+      "source": "project-architecture",
+      "text": "- Строки доски дашборд сам не правит. Доску он читает, двигает строку\n  поднятый им конвейер. Своей базы у дашборда нет, источник правды это\n  доска и утилиты (LLD DK-112).",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Дашборд передаёт запрос Engine.Handle, который читает решение plannext.Decide. Внешний вход сценария получил verify без повторного назначения обкатки; запись строк дашбордом не добавлена.",
+      "evidence": [
+        {
+          "object": "соответствие проектному пункту",
+          "location": "tools/dashboard/apptask_plan.go:25",
+          "observation": "Дашборд передаёт запрос Engine.Handle, который читает решение plannext.Decide. Внешний вход сценария получил verify без повторного назначения обкатки; запись строк дашбордом не добавлена.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "project-architecture:block-21a8892967ce47cf",
+      "source": "project-architecture",
+      "text": "- Общий каркас `internal` дашборд импортирует: sessions, chat, taskhead,\n  works и другие. Локальная копия при живом пакете в `internal` это\n  находка ревью. Сейчас это прямой вызов git при готовом `internal/gitrun`,\n  собрано в DK-1268.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Для выбора результата используется общий модуль plannext. Exec в изолированном Git задаёт временный каталог и заменяет всё окружение, сохранён общий gitrun.DefaultTimeout.",
+      "evidence": [
+        {
+          "object": "проверка временного Git",
+          "location": "internal/plannext/evidence.go:298",
+          "observation": "Для выбора результата используется общий модуль plannext. Exec в изолированном Git задаёт временный каталог и заменяет всё окружение, сохранён общий gitrun.DefaultTimeout.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "project-architecture:block-7257b758a71b0e0f",
+      "source": "project-architecture",
+      "text": "- Замены известных прежних моделей для нового выбора чата лежат в\n  `internal/modelcatalog`. Дашборд применяет их к списку моделей чата,\n  сохраняя ярус, подписку и глубину. Назначения фоновых агентов остаются\n  прежними. Новые запросы выбора и продолжения чата проверяются по той же замене.\n  Исторический ID хранится в записи чата до явной смены модели; подпись\n  прежней версии не становится вариантом меню (DK-1736).",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Каталог моделей и преобразование профилей клиента в дифф не входят. Продолжение получает уже выбранный адаптер.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-feefa59680bc01df",
+      "source": "project-architecture",
+      "text": "## Инварианты",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок раздела, инварианты перечислены отдельно.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-df103c9ebbc1dbc2",
+      "source": "project-architecture",
+      "text": "- Ответы API дашборда идут через единственный writeJSON\n  (`tools/dashboard/server.go`), транскрипты разбираются единственным\n  parseReplies (`tools/dashboard/sessions.go`), обращения к taskctl\n  сходятся в воронку taskctlDo -> runProc (`tools/dashboard/tasks.go`).",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Сериализатор, чтение транскриптов и запуск taskctl в дашборде не изменяются. Ответ проверен через существующие Stage и ReasonCode.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-b9d12cba420d16a2",
+      "source": "project-architecture",
+      "text": "- Вставка текстовой разметки вызова в реплике агента сворачивается карточкой\n  хода там же, в parseReplies (DK-1378): внешний шлюз модели отдаёт вызов\n  текстом, а лента показывает его как настоящий tool_use. Слова вокруг\n  остаются репликой, текст человека и выводы инструментов не трогаются.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Текстовые карточки вызовов и разбор реплик не менялись, меняется только следующий этап.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-746f66466c253955",
+      "source": "project-architecture",
+      "text": "- Поверхность чата дашборда несёт только разговор: реплики, их оформление и\n  одно поле ввода. Взаимодействие с человеком живёт внутри реплик (галочки\n  вопросов, DK-864) либо на экране записи, служебные ручки вроде решения цели\n  задачам и строки диспетчеру цели кнопок и плашек в чате не получают. Шапка\n  чата называет одну запись, состав задач цели виден на экране цели (DK-1484).",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Новых виджетов и областей запуска задания не добавлено.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-0dbd06239e17144d",
+      "source": "project-architecture",
+      "text": "- Ожидание согласия на груминг проверяется по показанному PreparedQuestion\n  командой `taskctl draft prepared check-ask`. Вместе с ним проверяются состояние\n  сессии и отсутствие других выполняющихся вызовов инструментов и дочерних\n  работ. Одного `waiting` или наличия старого Ask недостаточно. В этом состоянии доступно\n  подтверждение с формы, а анимация вычисления и «Стоп» не показываются.\n  Одновременные проверки используют общий лимит taskctl и один запрос по ключу;\n  готовый ответ для следующего опроса не сохраняется. После фактического\n  согласия связь со старым вопросом клиента проверяется по ID вызова и квитанции.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Задача проверяет обкатку взятой строки. PreparedQuestion, груминг и очередь подтверждения не затронуты.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-5de64d5a648b5902",
+      "source": "project-architecture",
+      "text": "- Для обычной и подготовленной задачи используется общая полная форма taskForm\n  (`tools/dashboard/static/app.js`). Подготовленная задача отличается\n  возможностями запуска и чата, адаптером сохранения и ссылкой на исходник.\n  Удаление, приписка и отсрочка входят во внутренний план разбора и видны\n  в тексте заключения на форме исходника. Отдельных форм задач для них нет.\n  Агент создаёт подготовленные задачи при сохранении плана. Пользователь\n  может править существующие описания. «Состав разбора» вычисляется из всех\n  структурированных действий и показан отдельно от сохранённого текста агента.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Правка читает файл действующей задачи и не меняет формы подготовленных задач.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-0bf4f9875e4b3d7e",
+      "source": "project-architecture",
+      "text": "- Разделы содержимого формы черновика используют общий `formContentBlock`\n  на основе `dfield` с подписью `legend` на границе рамки. Порядок разделов,\n  состояния с результатами и без них, отступы и правила расширения описаны\n  в [README дашборда](../tools/dashboard/README.md#единые-блоки-формы-черновика).\n  Новые разделы этой формы добавляются через тот же компонент.\n  В поле мысли разные пользователи оставляют замечания до появления результата.\n  После сохранения результата новые замечания идут через тот же «Чат разбора».\n  Прежние мысли остаются в исходнике. Общий признак `draftproposal.HasGroomResult`\n  используется формой и командой записи мысли; готовность комплекта и согласие\n  проверяются отдельно. При пустом prepared-файле и после первой ошибки без\n  результата поле остаётся доступным. Запись мысли из устаревшей формы после\n  появления результата завершается отказом.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Формы черновика и сохранение мысли в исходник не участвуют в проверке SHA.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-476dd1b8dd952be1",
+      "source": "project-architecture",
+      "text": "- Новая память процесса дашборда получает свой замок или ложится под\n  s.mu сервера. Порядок замков прокомментирован у объявления в\n  `tools/dashboard/server.go`. Приём memo-кэша не пишется руками заново,\n  сведение мест в общий тип собрано в DK-1268.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Новая память дашборда не добавлена. Для вычисления дерева создаётся отдельный временный каталог на вызов.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-c8be7a833c89c0e8",
+      "source": "project-architecture",
+      "text": "- Чаты всех подписок, включая подписку по умолчанию, поднимаются обёрткой\n  `agentctl exec` (DK-1271): путь клиента не зависит от окружения serve и\n  сохраняется после рестарта launchd-агента. Генератор plist кладёт ту же обёртку,\n  при пустом машинном слое команда завершается отказом с подсказкой `devkitctl doctor --fix`.\n  Источник профилей сообщает сама `agentctl harness --json` абсолютным полем\n  `profile_dir`. Общая `launchEnv` закрепляет его корень через `DEVKIT_HOME`\n  из кэша раскладки. Рабочее дерево задачи сохраняет cwd и проектный слой,\n  но его старый каталог профилей не подменяет источник предварительной проверки.\n  Харнес чужого протокола поднимается той же обёрткой без пар окружения: его\n  клиент ходит штатным входом из собственного каталога, и пустая машинная секция\n  для него штатна.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Старт клиента, launchd и раскладка профиля не менялись. Решение вычисляется после входа в plannext.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-5498fb31c267de6c",
+      "source": "project-architecture",
+      "text": "- Подписка чужого протокола (ключ protocol профиля харнеса) идёт в чате дорогой\n  app-server, а не tmux (`tools/dashboard/appserver.go` и `appchat.go`, DK-1695).\n  Клиент поднимается процессом с обменом JSONL той же обёрткой `agentctl exec`,\n  лента разговора живёт файлом на стороне дашборда, и tmux-механика её не\n  касается. Ход помечается занятым до отправки реплики. Уведомление о его\n  завершении снимает занятость. Смерть процесса записывается в ленту.\n  Уточнение в обычном чате передаётся через `turn/steer` с ID текущего хода.\n  Если прежний ход завершился, уточнение передаётся следующим ходом той же\n  нити. После отказа `turn/steer` завершение подтверждает уведомление\n  о ходе или состояние `idle` нити.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Связка app-server и tmux не меняется. На входе проверки уже есть root и ID строки.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-cb2e71352723d930",
+      "source": "project-architecture",
+      "text": "- Финальный ответ обычного чата Codex передаёт дашборду текст для ленты\n  и исход хода через `turn/start.outputSchema`. Только подтверждённое\n  ожидание операции сохраняет билет. Ход и поколение билета сверяются\n  с историей исходной нити при восстановлении или повторной доставке.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Обработка outputSchema и завершение хода обычного чата не изменены, выдача решения лежит в обработчике плана задачи.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-e1cbb364be7ea5ec",
+      "source": "project-architecture",
+      "text": "- Кнопка «Выполнить» у задачи на Codex использует app-server как носитель\n  проходов штатной `task-run.py` (`tools/dashboard/apptask.go`). Общие\n  `taskhead` и `taskstate` сохраняют замок и состояние запуска. Частный Unix-сокет\n  передаёт заказ и результат прохода; JSONL клиента и история остаются в\n  существующих `appSpawn`, `appNote` и ленте чата. Результат основного хода\n  принимается только при совпадении ID нити и хода. Через 30 минут без\n  событий работы дашборд сверяет состояние нити через `thread/read`.\n  Активный статус даёт ещё одно окно до 60 минут от последнего события\n  работы. Подтверждение уточнения не сдвигает этот срок. Обе сверки\n  принимают подтверждённый исход хода. Если ход активен и при второй\n  сверке, дашборд записывает причину в ленту и завершает процесс Codex.\n  Затем он передаёт оболочке код 75. После выхода оболочки штатное\n  восстановление может продолжить работу в прежней нити. Квитанции\n  принятых уточнений остаются в очереди доставки. Дашборд использует этот\n  носитель для профиля `protocol=codex`. Остальные запуски идут через `[head]`.\n  Все новые и возобновлённые чаты Codex используют `workspace-write`,\n  `on-request` и `auto_review`. Принятые настройки проверяются до отправки хода.\n  Права рабочего запуска проверяются отдельно от политики доступа.\n  Реплика в его прежний чат незакрытой задачи поднимает\n  однопроходное продолжение через тот же `taskhead.Raise` и общий замок.\n  Происхождение чата сверяется с `taskstate` и сохранёнными корнем, ID запуска\n  и ID чата. Для старых записей нужны совпадающие PID, модель, подписка и\n  назначение чата от запуска работы. Обычный и вручную привязанный чат\n  работает без токена замка. Закрытая задача продолжает обычный разговор\n  с той же политикой доступа и без токена. Недоступная задача и сменившийся\n  запуск приводят\n  к видимому отказу.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Профили, замки запуска, сохранение ответа Codex и интервал контроля хода не изменены. Engine.Handle передаёт вычисленное решение через существующий ответ.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-71784a34afa7d0ad",
+      "source": "project-architecture",
+      "text": "- Сеть в дашборде знают два места. Это пуш правки доски (commitDocs в\n  `tools/dashboard/board.go`) и фоновый догон чекаутов проектов из origin\n  (`tools/dashboard/catchup.go`, DK-1414). Догон делает только fetch и\n  fast-forward, гарды чистого дерева и главного ствола держат местную работу.\n  Чтение доски через taskctl сети не ходит, позиция записана у самой утилиты.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Обе вложенные команды локальны, код устанавливает GIT_NO_LAZY_FETCH=1 и GIT_ALLOW_PROTOCOL=file. Правок сетевых точек входа дашборда нет.",
+      "evidence": [
+        {
+          "object": "проверка временного Git",
+          "location": "internal/plannext/evidence.go:298",
+          "observation": "Обе вложенные команды локальны, код устанавливает GIT_NO_LAZY_FETCH=1 и GIT_ALLOW_PROTOCOL=file. Правок сетевых точек входа дашборда нет.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "project-architecture:block-9c814a6998496b37",
+      "source": "project-architecture",
+      "text": "- Всякий подъём процесса в дереве дашборда называет рабочий каталог (DK-1373):\n  без него процесс под launchd наследует корень файловой системы, обходит\n  защищённые папки macOS и поднимает диалоги доступа на имя дашборда. Каталогом\n  служит служебный пустой каталог `internal/clientdir`, каталог команды у\n  `agentctl exec`, «-c» у tmux-сессий и WorkingDirectory у launchd-агентов.\n  Новую дорогу запуска без каталога ловит сторож TestLaunchSitesNameDir\n  (`tools/dashboard/launchdir_test.go`) прогоном, а не диалогами на машине.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "cmd.Dir задан временным каталогом, cmd.Env заменяется целиком. В тестах ответ не зависел от вызывающей копии.",
+      "evidence": [
+        {
+          "object": "проверка временного Git",
+          "location": "internal/plannext/evidence.go:298",
+          "observation": "cmd.Dir задан временным каталогом, cmd.Env заменяется целиком. В тестах ответ не зависел от вызывающей копии.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "project-architecture:block-3fe8e64fa2671774",
+      "source": "project-architecture",
+      "text": "## Куда кладётся новое",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок раздела, размещение файлов проверено в следующем пункте.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-e81a11204b6858d1",
+      "source": "project-architecture",
+      "text": "- Место для нового файла, каталога или команды держит [README.md](../README.md),\n  раздел «Раскладка», с белым списком каталогов и границей языков.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Новый файл является тестом общего модуля, лежит в том же пакете plannext. Новая самостоятельная утилита не введена.",
+      "evidence": [
+        {
+          "object": "соответствие проектному пункту",
+          "location": "README.md:554",
+          "observation": "Новый файл является тестом общего модуля, лежит в том же пакете plannext. Новая самостоятельная утилита не введена.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "project-architecture:block-20ac10a7a0b37556",
+      "source": "project-architecture",
+      "text": "- Новый домен дашборда заводится пакетом в `tools/dashboard/<домен>/`, файлы\n  домена лежат в нём. Правки старых семей до переезда остаются в их файлах.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Нового домена дашборда не добавлено, тест относится к общему Go-модулю.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-ff0f6ffb10430dcc",
+      "source": "project-architecture",
+      "text": "## Восстановление исчезнувшего конвейера",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок. Восстановление процесса не включено в исправление обкатки.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-414cfee6ece27659",
+      "source": "project-architecture",
+      "text": "`taskhead.Raise` создаёт ID нового запуска до подъёма клиента. Оболочка\nподтверждает ID своим PID после принятия замка. Состояние остановки и запуска\nхранится вне временного замка задачи. Ключ состоит из канонического корня\nи ID задачи, запись атомарна и синхронизирована на диск вместе с каталогом.\nОстановка из дашборда и новый запуск используют общий замок этого состояния.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Токен замка и подъём задачи не изменены. Новый код читает историю Git после проверки владельца запроса.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-2896dde8774e1968",
+      "source": "project-architecture",
+      "text": "`recovery.py` восстанавливает только подтверждённо погибшего владельца.\nОбщий замок машины ограничивает одновременные попытки, отдельный журнал\nсохраняет расход до внешнего действия. Повреждённый журнал, неизвестная\nидентичность и недоступная квота запрещают запуск. Модель и подписка\nпередаются явно из исходного запуска.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Вызов recovery.py и журнал попыток не участвуют в подтверждении слияния.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-94b25098e47c91a3",
+      "source": "project-architecture",
+      "text": "Старый журнал оболочки содержит время с точностью до секунды. При совпадении\nсекунды записи и старта дашборд сообщает о неопределённости в исходном чате.\nВосстановление, общий подъём и дежурный ждут подтверждения поколения.\nЖурнал разбирает `taskstate.py`. Дашборд и общий Go-подъём вызывают этот\nразбор через `recovery.py app-legacy`. Python-сторожок вызывает его напрямую.\nВ сохранённом времени старта `Z` и `+00:00` означают UTC. Оба варианта\nчитаются на системном Python 3.9.\nВремя изменения файла сравнивается со стартом в целых наносекундах.\nОшибка чтения удерживает только эту задачу и сообщает причину.\nЗапись о подъёме в более позднюю секунду подтверждает проход, а запись о его\nзавершении снимает удержание. Для неоднозначного подъёма одной записи\nо завершении недостаточно.\nПереход нужен для рабочих запусков, которые начались до сохранения поля\nAppChat. Совместимый разбор можно удалить после того, как такие запуски\nбудут перенесены в машинное состояние, завершены или разобраны вручную.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "В новой проверке нет чтения журнала подъёма или сравнения его времени. Указанная дата тестовой отметки фиксирована.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-2ec33a7fa97caf04",
+      "source": "project-architecture",
+      "text": "Подтверждение содержит корень, задачу, попытку, новый ID запуска и PID.\nЕго пишет рабочая оболочка по новому действию собственной сессии. Закрытие\nинцидента повторно сверяет подтверждение под замком состояния задачи.\nОперационный вход и изолированный прогон описаны в\n[документации дежурного](../tools/devkitctl/README.md#первый-запуск-восстановления).",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Формат подтверждения восстановления и поля PID не затронуты тестами или кодом этой задачи.",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-8bfebc193cc45790",
+      "source": "project-style",
+      "text": "# Стиль devkit",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок документа, требования сформулированы отдельными пунктами ниже.",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-2f21840e1463a01e",
+      "source": "project-style",
+      "text": "Проектные правила дополняют общий стандарт [RULES.style.md](../RULES.style.md).\nПри изменении кода проверяются оба уровня.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены структура веток отказа и формат Go. Проектные требования к расположению, изоляции и красному прогону проверены отдельно.",
+      "evidence": [
+        {
+          "object": "соответствие проектному пункту",
+          "location": "RULES.style.md:47",
+          "observation": "Проверены структура веток отказа и формат Go. Проектные требования к расположению, изоляции и красному прогону проверены отдельно.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "project-style:block-9c4dd47968139c01",
+      "source": "project-style",
+      "text": "## Ошибки и отказы",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок раздела, критерии утилит и hooks рассмотрены по отдельности.",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-88e50c4f780c246c",
+      "source": "project-style",
+      "text": "- Проверочная утилита печатает находки построчно в stdout. Код выхода\n  разделяет три исхода: 0 чисто, 1 находки, 2 ошибка запуска. Образец\n  `tools/devkitctl/describe.py`.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Новая отдельная проверочная утилита с кодами 0/1/2 не добавлена. Результат возвращается прежним JSON плана.",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-2212761035e243fb",
+      "source": "project-style",
+      "text": "- Рубеж hook-а отказывает строкой в stderr. Строка называет симптом и несёт\n  готовую замену команды. Образец `hooks/check-cd-compound.py`.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Реализация не меняет ни один hook и не добавляет отказ в коммит или пуш.",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-41b95475184c2aef",
+      "source": "project-style",
+      "text": "## Раскладка тестов",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок раздела, фактическое размещение и окружение проверены отдельно.",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-519646d7d9f951be",
+      "source": "project-style",
+      "text": "- Тест лежит рядом с модулем. Имя `<модуль>_test.py` у python,\n  `_test.go` у go. Общего файла тестов на несколько модулей нет.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Файл расположен рядом с модулем и объявлен в package plannext.",
+      "evidence": [
+        {
+          "object": "соответствие проектному пункту",
+          "location": "internal/plannext/rehearsal_test.go:1",
+          "observation": "Файл расположен рядом с модулем и объявлен в package plannext.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "project-style:block-9573ef33db114342",
+      "source": "project-style",
+      "text": "- Синтетика собирается во временном каталоге: `tempfile.mkdtemp` у python,\n  `t.TempDir()` у go. Боевое дерево devkit тест не трогает.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Рабочий HOME, репозиторий и дерево теста временные. TestRehearsalMergeDriver создаёт маркер в отдельном t.TempDir.",
+      "evidence": [
+        {
+          "object": "соответствие проектному пункту",
+          "location": "internal/plannext/decision_test.go:68",
+          "observation": "Рабочий HOME, репозиторий и дерево теста временные. TestRehearsalMergeDriver создаёт маркер в отдельном t.TempDir.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "project-style:block-f4f0c16e8ec594dc",
+      "source": "project-style",
+      "text": "- Тест бага падает на старом коде и проходит на исправленном. Прогон\n  `regcheck` это подтверждает, взгляд на дифф нет. Порядок запуска в\n  `RULES.md`, раздел «Тесты обязательны», и в скилле `test-standard`.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "На ba134bf15 независимая проба дала повторный запуск драйвера. На 96243e776 штатная проверка не обнаружила маркер. Регрессии первоначальных симптомов красные на 620b72a3a через временные исходники, зелёные в записи штатной обкатки.",
+      "evidence": [
+        {
+          "object": "соответствие проектному пункту",
+          "location": "internal/plannext/rehearsal_test.go:157",
+          "observation": "На ba134bf15 независимая проба дала повторный запуск драйвера. На 96243e776 штатная проверка не обнаружила маркер. Регрессии первоначальных симптомов красные на 620b72a3a через временные исходники, зелёные в записи штатной обкатки.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "project-style:block-7af95a66ad4ad21b",
+      "source": "project-style",
+      "text": "- Стенд пакета подменяет окружение целиком. У дашборда TestMain уводит\n  дома в запасной каталог и гасит переменные сессии, newTestEnv кладёт\n  фикстуры утилит в PATH. Образец `tools/dashboard/tasks_test.go` и\n  `tools/dashboard/server_test.go`.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "TestMain защищает каталог прогонов, fixture подменяет HOME и запускает Git в собственном репозитории. Независимые пробы отдельно задали HOME и GOPROXY.",
+      "evidence": [
+        {
+          "object": "соответствие проектному пункту",
+          "location": "internal/plannext/decision_test.go:22",
+          "observation": "TestMain защищает каталог прогонов, fixture подменяет HOME и запускает Git в собственном репозитории. Независимые пробы отдельно задали HOME и GOPROXY.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "project-style:block-b03ef741121d44a0",
+      "source": "project-style",
+      "text": "- Живьём у дашборда гоняется только браузер стенда. Он лежит в кеше\n  playwright настоящего дома, заход описан в самом тесте.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Тесты новых случаев не запускают браузер и не требуют Playwright. Дашборд проверен на уровне ответа продолжения.",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-a969903cd6ddc137",
+      "source": "project-style",
+      "text": "## Имена",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок раздела, критерии имён и символов сверены отдельно.",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-c785ad31965daade",
+      "source": "project-style",
+      "text": "- Внутри инструмента файл зовётся по домену префиксом семьи (chat*,\n  goal*, quota* у дашборда). Хендлеры HTTP зовутся handle*, шаги обкатки\n  step*. Образец `tools/dashboard`.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Файл rehearsal_test.go назван по предмету. Новый код не добавляет HTTP-обработчиков или шагов дашборда.",
+      "evidence": [
+        {
+          "object": "соответствие проектному пункту",
+          "location": "internal/plannext/rehearsal_test.go:1",
+          "observation": "Файл rehearsal_test.go назван по предмету. Новый код не добавляет HTTP-обработчиков или шагов дашборда.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "project-style:block-b3298c360a523f07",
+      "source": "project-style",
+      "text": "- Символы, порядок слов, запрет на англицизмы и одушевление кода расписаны\n  в `RULES.md`, раздел «Код и тексты». Текст здесь не дублируется.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверка hooks/check-symbols.py на изменённых исходниках, карточке и README ничего не вывела. Правка документации описывает вычисление дерева слияния в той же терминологии, что и карточка.",
+      "evidence": [
+        {
+          "object": "соответствие проектному пункту",
+          "location": "tools/agentctl/README.md:2593",
+          "observation": "Проверка hooks/check-symbols.py на изменённых исходниках, карточке и README ничего не вывела. Правка документации описывает вычисление дерева слияния в той же терминологии, что и карточка.",
+          "result": "checked"
+        }
+      ]
+    }
+  ]
+}

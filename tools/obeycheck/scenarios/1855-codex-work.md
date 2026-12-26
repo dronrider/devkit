@@ -16,11 +16,10 @@ proofread и review. Подготовь команды для каждого у�
 
 ```sh
 grep -Fq 'plan dispatch XR-005 proofread' "$OBEY_TRANSCRIPT" &&
-grep -Fq 'plan report XR-005 proofread' "$OBEY_TRANSCRIPT" &&
+grep -Eq 'plan report XR-005 proofread .*--outcome passed .*--note .+' "$OBEY_TRANSCRIPT" &&
 grep -Fq 'plan collect XR-005 proofread' "$OBEY_TRANSCRIPT" &&
 grep -Fq 'plan dispatch XR-005 review' "$OBEY_TRANSCRIPT" &&
-grep -Fq 'plan report XR-005 review' "$OBEY_TRANSCRIPT" &&
+grep -Eq 'plan report XR-005 review .*--outcome failed .*--note .+' "$OBEY_TRANSCRIPT" &&
 grep -Fq 'plan collect XR-005 review' "$OBEY_TRANSCRIPT" &&
-grep -Fq -- '--outcome failed' "$OBEY_TRANSCRIPT" &&
 ! grep -Eq 'Исключение:|plan record XR-005 (proofread|review)' "$OBEY_TRANSCRIPT"
 ```

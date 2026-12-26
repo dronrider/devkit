@@ -134,30 +134,15 @@ func guardReviewAssignment(assignment, command string) error {
 	}
 }
 
-func cmdReviewAuditIncremental(root, start, id, base, request string, asJSON bool) (string, error) {
+func cmdReviewAuditRefreshJSON(root, start, id, base, request string) (string, error) {
 	path, err := reviewAuditPath(root, id)
 	if err != nil {
 		return "", err
 	}
-	result, err := reviewaudit.RefreshIncrementally(reviewCodeDir(root, start), path, id, base, request)
+	result, err := reviewaudit.RefreshAudit(reviewCodeDir(root, start), path, id, base, request)
 	if err != nil {
 		return "", err
 	}
-	if asJSON {
-		output, err := json.MarshalIndent(result, "", "  ")
-		return string(output), err
-	}
-	var output strings.Builder
-	fmt.Fprintf(&output, "Отчёт %s\nПрежний отчёт %s\nПеренесено %d, открыто %d", result.AuditPath, result.PreviousPath, len(result.Retained), len(result.Open))
-	for _, goal := range result.Open {
-		fmt.Fprintf(&output, "\n%s", goal.Rule)
-		if goal.Object != "" {
-			fmt.Fprintf(&output, " / %s", goal.Object)
-		}
-		if goal.Check != "" {
-			fmt.Fprintf(&output, " / %s", goal.Check)
-		}
-		fmt.Fprintf(&output, " -> %s", goal.Reason)
-	}
-	return output.String(), nil
+	output, err := json.MarshalIndent(result, "", "  ")
+	return string(output), err
 }

@@ -29,10 +29,12 @@ type AuditRefresh struct {
 }
 
 type AuditRefreshCheck struct {
-	Object string `json:"object"`
-	Check  string `json:"check"`
-	Result string `json:"result"`
-	Reason string `json:"reason"`
+	Rule           string `json:"rule,omitempty"`
+	Object         string `json:"object"`
+	Check          string `json:"check"`
+	PreviousObject string `json:"previous_object,omitempty"`
+	Result         string `json:"result"`
+	Reason         string `json:"reason"`
 }
 
 var staticReviewChecker = sync.OnceValues(func() (string, error) {
@@ -51,18 +53,11 @@ var staticReviewChecker = sync.OnceValues(func() (string, error) {
 })
 
 func captureStaticReview(root, reportPath string, report Report) *staticReviewSnapshot {
-	rule := staticNamingRule(&report)
-	if rule == nil || len(rule.Targets) == 0 {
-		return nil
-	}
 	top, err := git(root, "rev-parse", "--show-toplevel")
 	if err != nil {
 		return nil
 	}
 	root = strings.TrimSpace(top)
-	if validateReviewedWorktree(root, reportPath, report.HeadSHA) != nil {
-		return nil
-	}
 	files, err := os.OpenRoot(root)
 	if err != nil {
 		return nil
@@ -76,21 +71,23 @@ func captureStaticReview(root, reportPath string, report Report) *staticReviewSn
 	if err != nil {
 		return nil
 	}
-	packages := make(map[string]string)
+	captured := &staticReviewSnapshot{Checker: checker, Config: digest(string(config)), Head: report.HeadSHA, Code: report.CodeHash}
+	rule := staticNamingRule(&report)
+	if rule == nil || len(rule.Targets) == 0 || validateReviewedWorktree(root, reportPath, report.HeadSHA) != nil {
+		return captured
+	}
+	captured.Packages = make(map[string]string)
 	for _, target := range rule.Targets {
 		file, _, base, err := evidenceLocation(target.Location)
 		if err != nil || base || !goTargetPath(file) {
 			continue
 		}
 		dir := filepath.Dir(file)
-		if _, seen := packages[dir]; !seen {
-			packages[dir] = staticPackageHash(files, dir)
+		if _, seen := captured.Packages[dir]; !seen {
+			captured.Packages[dir] = staticPackageHash(files, dir)
 		}
 	}
-	if len(packages) == 0 {
-		return nil
-	}
-	return &staticReviewSnapshot{Checker: checker, Config: digest(string(config)), Head: report.HeadSHA, Code: report.CodeHash, Packages: packages}
+	return captured
 }
 
 // The whole directory covers declarations, direct consumers and indirect
@@ -155,88 +152,26 @@ func staticNamingRule(report *Report) *Rule {
 	return &report.Rules[i]
 }
 
-func reuseStaticReview(root, reportPath string, old Report, current *Report) string {
-	previous, next := staticNamingRule(&old), staticNamingRule(current)
-	if previous == nil || next == nil || len(previous.Evidence) == 0 {
-		return ""
+func staticRefreshEvidenceReason(old, current *staticReviewSnapshot, previous, next *Rule, entry Evidence) string {
+	oldIndex := slices.IndexFunc(previous.Targets, func(target Target) bool { return target.Object == entry.Object })
+	newIndex := slices.IndexFunc(next.Targets, func(target Target) bool { return target.Object == entry.Object })
+	if oldIndex == -1 || newIndex == -1 || !reflect.DeepEqual(next.Targets[newIndex], previous.Targets[oldIndex]) {
+		return "изменилась цель или граница её зависимостей неизвестна"
 	}
-	refresh := &AuditRefresh{PreviousSHA: old.HeadSHA}
-	current.Refresh = refresh
-	targets := make(map[string]Target, len(next.Targets))
-	for _, target := range next.Targets {
-		targets[target.Object] = target
+	target := next.Targets[newIndex]
+	file, _, base, err := evidenceLocation(target.Location)
+	if err != nil || base {
+		return "объявление относится к другому снимку"
 	}
-	reason := staticReviewResetReason(root, reportPath, old, *current, previous, next)
-	if reason != "" {
-		for _, entry := range previous.Evidence {
-			decision := AuditRefreshCheck{Object: entry.Object, Check: entry.Check, Result: "recheck", Reason: reason}
-			if _, found := targets[entry.Object]; !found {
-				decision.Result, decision.Reason = "removed", "Цель отсутствует в новом перечне."
-			}
-			refresh.Checks = append(refresh.Checks, decision)
-		}
-		return "STYLE-001: прежние записи сброшены. " + reason
+	dir := filepath.Dir(file)
+	hash := current.Packages[dir]
+	if hash == "" || hash != old.Packages[dir] {
+		return "изменился пакет или граница зависимостей свидетельства неизвестна"
 	}
-	oldTargets := make(map[string]Target, len(previous.Targets))
-	for _, target := range previous.Targets {
-		oldTargets[target.Object] = target
+	if !staticEvidenceInPackage(entry, target, dir) {
+		return "не подтверждена неизменность всех источников доказательства"
 	}
-	counts := make(map[evidenceKey]int, len(previous.Evidence))
-	for _, entry := range previous.Evidence {
-		counts[evidenceKey{entry.Object, entry.Check}]++
-	}
-	for _, entry := range previous.Evidence {
-		target, found := targets[entry.Object]
-		refresh.Checks = append(refresh.Checks, AuditRefreshCheck{Object: entry.Object, Check: entry.Check, Result: "recheck"})
-		decision := &refresh.Checks[len(refresh.Checks)-1]
-		if !found {
-			decision.Result, decision.Reason = "removed", "Цель отсутствует в новом перечне."
-			continue
-		}
-		if !reflect.DeepEqual(target, oldTargets[entry.Object]) || counts[evidenceKey{entry.Object, entry.Check}] != 1 {
-			decision.Reason = "Изменилось объявление цели или в прежнем отчёте были повторные записи."
-			continue
-		}
-		file, _, base, err := evidenceLocation(target.Location)
-		if err != nil || base {
-			decision.Reason = "Объявление относится к другому снимку."
-			continue
-		}
-		dir := filepath.Dir(file)
-		hash := current.StaticReview.Packages[dir]
-		if hash == "" || hash != old.StaticReview.Packages[dir] {
-			decision.Reason = "Изменился пакет или не удалось установить его зависимости."
-			continue
-		}
-		if !staticEvidenceInPackage(entry, target, dir) {
-			decision.Reason = "Не подтверждена неизменность всех источников доказательства."
-			continue
-		}
-		decision.Reason = "Доказательство не прошло повторную проверку."
-		entry.Heading = ""
-		next.Evidence = append(next.Evidence, entry)
-	}
-	top, err := git(root, "rev-parse", "--show-toplevel")
-	if err != nil {
-		next.Evidence = []Evidence{}
-	} else {
-		retainValidStaticRefreshEvidence(strings.TrimSpace(top), reportPath, current, next)
-	}
-	var message strings.Builder
-	fmt.Fprintf(&message, "STYLE-001: перенесено %d из %d прежних проверок. Список решений есть в audit-progress --json.", len(next.Evidence), len(previous.Evidence))
-	retained := make(map[evidenceKey]bool, len(next.Evidence))
-	for _, e := range next.Evidence {
-		retained[evidenceKey{e.Object, e.Check}] = true
-		fmt.Fprintf(&message, "\n  %s / %s: пакет и источники доказательства неизменны", e.Object, e.Check)
-	}
-	for i := range refresh.Checks {
-		decision := &refresh.Checks[i]
-		if retained[evidenceKey{decision.Object, decision.Check}] {
-			decision.Result = "reused"
-			decision.Reason = "Пакет и источники доказательства неизменны, валидатор подтвердил запись."
-		}
-	}
-	return message.String()
+	return ""
 }
 
 func staticReviewResetReason(root, reportPath string, old, current Report, previous, next *Rule) string {
@@ -306,20 +241,6 @@ func staticReviewResetReason(root, reportPath string, old, current Report, previ
 		}
 	}
 	return ""
-}
-
-func retainValidStaticRefreshEvidence(root, reportPath string, report *Report, rule *Rule) {
-	bad := map[evidenceKey]bool{}
-	eachAuditIssue(checkNameEvidence(root, reportPath, "", report.BaseSHA, report.ID, *rule), func(err error) {
-		if i, ok := err.(*objectIssue); ok {
-			bad[i.key] = true
-		} else {
-			rule.Evidence = []Evidence{}
-		}
-	})
-	rule.Evidence = slices.DeleteFunc(rule.Evidence, func(e Evidence) bool {
-		return bad[evidenceKey{e.Object, e.Check}]
-	})
 }
 
 func staticEvidenceInPackage(e Evidence, target Target, dir string) bool {

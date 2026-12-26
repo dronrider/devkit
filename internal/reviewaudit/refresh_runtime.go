@@ -9,23 +9,23 @@ import (
 
 const refreshedPublication = "Публикация требует независимого наблюдения на новом снимке."
 
-func reopenPublicationChecks(root, reportPath string, old Report, current *Report) []string {
+func reopenPublicationChecks(root, reportPath string, old Report, current *Report) {
 	previous, next := staticNamingRule(&old), staticNamingRule(current)
 	if previous == nil || next == nil || len(next.Targets) == 0 ||
 		!slices.ContainsFunc(previous.Evidence, publicationObservationHint) {
-		return nil
+		return
 	}
 	top, err := git(root, "rev-parse", "--show-toplevel")
 	if err != nil {
-		return nil
+		return
 	}
 	root = strings.TrimSpace(top)
 	if validateReviewedWorktree(root, reportPath, current.HeadSHA) != nil {
-		return nil
+		return
 	}
 	files, err := os.OpenRoot(root)
 	if err != nil {
-		return nil
+		return
 	}
 	defer files.Close()
 	source := &evidenceSource{root: root, reportPath: reportPath, taskID: current.ID, base: current.BaseSHA, files: files, cache: make(map[string][]string)}
@@ -44,7 +44,6 @@ func reopenPublicationChecks(root, reportPath string, old Report, current *Repor
 		targets[key] = append(targets[key], target)
 	}
 	used := make(map[string]bool)
-	var reopened []string
 	for _, entry := range previous.Evidence {
 		before := previousTargets[entry.Object]
 		candidates := targets[publicationTargetIdentity(before)]
@@ -70,21 +69,25 @@ func reopenPublicationChecks(root, reportPath string, old Report, current *Repor
 		if runtimeAnalyzerIssue(check, target.Location, target.Symbol, source) == nil {
 			continue
 		}
+		next.Evidence = slices.DeleteFunc(next.Evidence, func(e Evidence) bool {
+			return e.Object == check.Object && e.Check == check.Check
+		})
 		next.Evidence = append(next.Evidence, check)
+		next.Result = "pending"
 		used[target.Object] = true
-		reopened = append(reopened, target.Object+" / writes")
-		if current.Refresh != nil {
-			for i := range current.Refresh.Checks {
-				decision := &current.Refresh.Checks[i]
-				if decision.Object == entry.Object && decision.Check == entry.Check {
+		for i := range current.Refresh.Checks {
+			decision := &current.Refresh.Checks[i]
+			if decision.Rule == namingRule && decision.Check == check.Check &&
+				(decision.Object == entry.Object || decision.PreviousObject == entry.Object) {
+				if decision.Object != target.Object {
+					decision.PreviousObject = decision.Object
 					decision.Object = target.Object
-					decision.Result = "observe"
-					decision.Reason = "Текущий вызов os.Link требует квитанции наблюдения для нового снимка."
 				}
+				decision.Result = "observe"
+				decision.Reason = "текущий вызов os.Link требует квитанции наблюдения для нового снимка"
 			}
 		}
 	}
-	return reopened
 }
 
 type publicationTargetKey struct {

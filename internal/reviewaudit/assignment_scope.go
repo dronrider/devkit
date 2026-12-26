@@ -90,39 +90,13 @@ func UnassignedAuditChecks(path string, assigned []DelegationCheck) (DelegationR
 	for _, check := range assigned {
 		seen[ids.Normalize(check).Key()] = true
 	}
-	add := func(check DelegationCheck) {
-		if !seen[check.Key()] {
-			seen[check.Key()] = true
-			result.Checks = append(result.Checks, check)
-		}
-	}
-	for _, rule := range report.Rules {
-		if rule.Result == "" || rule.Result == "pending" {
-			add(DelegationCheck{Rule: rule.ID})
-		}
-		for _, e := range rule.Evidence {
-			if e.Result == "pending" {
-				add(DelegationCheck{Rule: rule.ID, Object: e.Object, Check: e.Check})
-			}
-		}
-		if rule.Applicability == "not_applicable" {
+	for _, goal := range openAuditGoals(report) {
+		if goal.Rule == "architecture" {
 			continue
 		}
-		checks := objectChecks(rule.ID)
-		if len(checks) == 0 && tracksObjects(rule.ID) {
-			checks = []string{""}
-		}
-		known := make(map[evidenceKey]bool, len(rule.Evidence))
-		for _, e := range rule.Evidence {
-			known[evidenceKey{e.Object, e.Check}] = e.Result == "checked" || e.Result == "not_applicable" || e.Result == "violated"
-		}
-		for _, object := range rule.Objects {
-			for _, name := range checks {
-				check := DelegationCheck{Rule: rule.ID, Object: object, Check: name}
-				if !known[evidenceKey{object, name}] {
-					add(check)
-				}
-			}
+		check := DelegationCheck{Rule: goal.Rule, Object: goal.Object, Check: goal.Check}
+		if !seen[check.Key()] {
+			result.Checks = append(result.Checks, check)
 		}
 	}
 	return result, nil

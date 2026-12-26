@@ -143,7 +143,7 @@ func TestDelegationRegistrationSurvivesAuditRefresh(t *testing.T) {
 				t.Fatal(err)
 			}
 			if incremental {
-				if _, err := RefreshIncrementally(root, path, report.ID, report.BaseSHA, ""); err != nil {
+				if _, err := RefreshAudit(root, path, report.ID, report.BaseSHA, ""); err != nil {
 					t.Fatal(err)
 				}
 			} else if _, err := Create(root, path, report.ID, report.BaseSHA, true); err != nil {

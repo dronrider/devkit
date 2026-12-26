@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-func TestIncrementalDeclaredMetadataDependency(t *testing.T) {
+func TestRefreshTransferDeclaredMetadataDependency(t *testing.T) {
 	const related = "docs/tasks/related/XR-2.md"
 	for _, tc := range []struct {
 		name         string
@@ -75,14 +75,14 @@ func TestIncrementalDeclaredMetadataDependency(t *testing.T) {
 				write(t, summary, "# Итог ревью\n")
 				assertStaleMetadataDependency(t, CheckCoverage(root, path, report.ID, summary), tc.dependency)
 			}
-			out, err := RefreshIncrementally(root, path, report.ID, base, "")
+			out, err := RefreshAudit(root, path, report.ID, base, "")
 			if err != nil {
 				t.Fatal(err)
 			}
 			if out.CodeHash != report.CodeHash || out.TaskHash != report.TaskHash {
 				t.Fatal("контроль требует совпадения кода и основной постановки")
 			}
-			isEvidence := func(goal IncrementalGoal) bool {
+			isEvidence := func(goal AuditRefreshGoal) bool {
 				return goal.Rule == rule.ID && goal.Object == evidence.Object
 			}
 			if !tc.expectReopen {
@@ -97,7 +97,7 @@ func TestIncrementalDeclaredMetadataDependency(t *testing.T) {
 			if slices.ContainsFunc(out.Retained, isEvidence) {
 				t.Error("устаревшее свидетельство сохранилось")
 			}
-			if !slices.ContainsFunc(out.Open, func(goal IncrementalGoal) bool {
+			if !slices.ContainsFunc(out.Open, func(goal AuditRefreshGoal) bool {
 				return isEvidence(goal) && strings.Contains(goal.Reason, tc.dependency) &&
 					strings.Contains(goal.Reason, "("+boundary+")")
 			}) {

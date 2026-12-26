@@ -250,7 +250,7 @@ func resumeAudit(tree, code, id, levelSHA string, attempts *taskstate.ReviewReco
 		fmt.Fprintf(&order, "\nОткрытые замечания:\n%s\nСверь каждое замечание с текущим кодом. Автору передавай только дефекты, которые ещё воспроизводятся; исход подтверждай через review resolve.", strings.Join(findings, "\n"))
 	}
 	if auditErr != nil {
-		fmt.Fprintf(&order, "\nДиагностика audit-check:\n%s\nЕсли снимок устарел после коммита правки, обнови его через review audit <ID> --refresh --incremental. При смене базы передай --base <база>. Проверь причины возврата открытых целей. Для полного сброса используй review audit <ID> --refresh. Перед clean выполни полный audit-check.", auditErr)
+		fmt.Fprintf(&order, "\nДиагностика audit-check:\n%s\nЕсли снимок устарел после коммита правки, обнови его через review audit <ID> --refresh. При смене базы передай --base <база>. Проверь причины возврата открытых целей. Перед clean выполни полный audit-check.", auditErr)
 	}
 	for _, failure := range audit.ObservationFailures {
 		for _, target := range failure.Targets {

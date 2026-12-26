@@ -159,6 +159,16 @@ func TestRefreshRequestsPublicationForCurrentSHAAndKey(t *testing.T) {
 	if _, remaining, err := RuntimeTargets(root, "XR-1"); err != nil || len(remaining) != 0 {
 		t.Fatalf("после новой подписи осталось назначение: %v, %v", remaining, err)
 	}
+	if _, err := RefreshAudit(root, path, "XR-1", "", ""); err != nil {
+		t.Fatal(err)
+	}
+	refreshed, err := readReport(path)
+	if err != nil || containsRuntimeProof(refreshed) {
+		t.Fatalf("обновление на том же HEAD сохранило подпись: %v", err)
+	}
+	if current, pending, err := RuntimeTargets(root, "XR-1"); err != nil || current != sha || !slices.Equal(pending, targets) {
+		t.Fatalf("после обновления нет запроса на тот же HEAD: %s %v, %v", current, pending, err)
+	}
 	write(t, callFile, strings.Replace(relocated, "os.Link", "os.Rename", 1))
 	gitT(t, root, "add", "publication.go")
 	gitT(t, root, "commit", "-qm", "replace publication operation")

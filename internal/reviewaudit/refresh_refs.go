@@ -59,7 +59,7 @@ func readReviewTrees(root, auditPath string, old, fresh Report) (*reviewTreeDelt
 		if delta.trees[rev] != nil {
 			continue
 		}
-		sha, err := git(root, "rev-parse", "--verify", rev+"^{commit}")
+		sha, err := git(root, "--no-replace-objects", "rev-parse", "--verify", "--end-of-options", rev+"^{commit}")
 		if err != nil || sha != rev {
 			return nil, fmt.Errorf("ожидается доступный полный SHA ревизии %q", rev)
 		}
@@ -392,7 +392,7 @@ func (d *reviewTreeDelta) readLineMap(pair reviewTreePair, name string) reviewLi
 	if (mode != "100644" && mode != "100755") || !strings.HasPrefix(fresh, mode+" blob ") {
 		return reviewLineMap{err: fmt.Errorf("путь удалён или изменился тип файла")}
 	}
-	before, err := gitRaw(d.root, "cat-file", "blob", pair.from+":"+name)
+	before, err := gitRaw(d.root, "--no-replace-objects", "cat-file", "blob", pair.from+":"+name)
 	if err != nil {
 		return reviewLineMap{err: err}
 	}
@@ -404,7 +404,7 @@ func (d *reviewTreeDelta) readLineMap(pair reviewTreePair, name string) reviewLi
 		return mapping
 	}
 	// A prefix offset leaves the contents and internal line relationships intact.
-	after, err := gitRaw(d.root, "cat-file", "blob", pair.to+":"+name)
+	after, err := gitRaw(d.root, "--no-replace-objects", "cat-file", "blob", pair.to+":"+name)
 	if err != nil {
 		return reviewLineMap{err: err}
 	}

@@ -297,7 +297,7 @@ const usageText = `taskctl: механика канбан-доски docs/TASKS.
 
 Ревью задачи (раздел «Ревью» в docs/tasks/<ID>.md):
   review audit <ID> --base REF [--refresh] [--request FILE]  создать отчёт покрытия правил;
-  review audit <ID> --refresh --incremental [--base REF] [--json]  сверить перенос свидетельств
+  review audit <ID> --refresh [--base REF] [--json]  обновить снимок и сверить свидетельства
   review audit-template <RULE> [--check NAME] [--object NAME] [--result STATUS] [--kind NAME]  вывести заготовки evidence
                                               refresh сохраняет прежний JSON
                                               и сбрасывает выводы
@@ -1285,22 +1285,21 @@ func main() {
 			fs := flag.NewFlagSet("review "+args[1], flag.ExitOnError)
 			dir := fs.String("C", gdir, "стартовая директория")
 			base := fs.String("base", "", "база всей проверяемой правки")
-			refresh := fs.Bool("refresh", false, "сохранить старый отчёт и сбросить выводы для нового снимка")
-			incremental := fs.Bool("incremental", false, "перенести свидетельства с подтверждёнными зависимостями")
+			refresh := fs.Bool("refresh", false, "сохранить старый отчёт и обновить свидетельства для нового снимка")
 			asJSON := fs.Bool("json", false, "выдать результат переноса в JSON")
 			coverage := fs.String("coverage", "", "сверить покрытие и ссылки на файл итогового отчёта при любом вердикте")
 			request := fs.String("request", "", "файл постановки для ревью вне доски")
 			pos := frame.ParseArgs(fs, args[2:])
-			needArgs(pos, 1, 1, "review audit <ID> --base <REF> [--request FILE] | review audit <ID> --refresh [--incremental [--base REF] [--json]] | review audit-check <ID> [--request FILE]")
+			needArgs(pos, 1, 1, "review audit <ID> --base <REF> [--request FILE] | review audit <ID> --refresh [--base REF] [--json] | review audit-check <ID> [--request FILE]")
 			r := noteRoot(*dir)
 			if r == "" {
 				r = root(*dir)
 			}
-			if *incremental || *asJSON {
-				if !*incremental || !*refresh || args[1] != "audit" || *coverage != "" {
-					fail(fmt.Errorf("--incremental [--json] применяется с review audit --refresh"))
+			if *asJSON {
+				if !*refresh || args[1] != "audit" || *coverage != "" {
+					fail(fmt.Errorf("--json применяется с review audit --refresh"))
 				}
-				msg, err = cmdReviewAuditIncremental(r, *dir, pos[0], *base, *request, *asJSON)
+				msg, err = cmdReviewAuditRefreshJSON(r, *dir, pos[0], *base, *request)
 				break
 			}
 			msg, err = cmdReviewAudit(r, *dir, pos[0], *base, *coverage, *request, *refresh, args[1] == "audit-check")

@@ -2,6 +2,7 @@
 package reviewaudit
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -156,114 +157,119 @@ func decodeReport(input io.Reader) (Report, error) {
 	return r, nil
 }
 
-// Create never silently replaces evidence. Refresh archives it and checks
-// whether any static evidence still applies to the new snapshot.
+// Create creates the first audit or refreshes the existing one.
 func Create(root, path, id, base string, refresh bool) (string, error) {
 	return CreateWithRequest(root, path, id, base, "", refresh)
 }
 
 func CreateWithRequest(root, path, id, base, request string, refresh bool) (string, error) {
-	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
-		return "", err
-	}
-	lock, err := lockAuditDirectory(path)
-	if err != nil {
-		return "", err
-	}
-	defer lock.Close()
-	old, e := readReport(path)
-	exists := e == nil
-	if e != nil && !os.IsNotExist(e) {
-		return "", fmt.Errorf("прочитать прежний отчёт: %w", e)
-	}
-	if exists && old.ID != id {
-		return "", fmt.Errorf("ID прежнего отчёта не совпадает с %s", id)
-	}
-	if exists && !refresh {
-		return "", fmt.Errorf("отчёт уже есть: %s; для нового снимка review audit %s --refresh", path, id)
-	}
-	if refresh && !exists {
-		return "", fmt.Errorf("обновлять нечего: создайте review audit %s --base <база>", id)
-	}
-	if base == "" && exists {
-		base = old.BaseSHA
-	}
-	if request == "" && exists {
-		request = old.RequestPath
-	}
-	if base == "" {
-		return "", fmt.Errorf("первый отчёт требует явный --base <база всей правки>")
-	}
-	r, e := snapshot(root, path, id, base, "", request)
-	if e != nil {
-		return "", e
-	}
-	resetConclusions(&r)
-	r.Delegation = pendingDelegation(old)
-	r.StaticReview = captureStaticReview(root, path, r)
-	var refreshMessages []string
-	if exists {
-		refreshMessages = append(refreshMessages, reuseStaticReview(root, path, old, &r))
-		if reopened := reopenPublicationChecks(root, path, old, &r); len(reopened) > 0 {
-			refreshMessages = append(refreshMessages, "Нужно свежее независимое наблюдение для "+strings.Join(reopened, ", ")+".")
-		}
-	}
-	data, e := json.MarshalIndent(r, "", "  ")
-	if e != nil {
-		return "", e
-	}
-	data = append(data, '\n')
-	backup := ""
-	if exists {
-		previous, err := os.ReadFile(path)
+	if refresh {
+		result, err := RefreshAudit(root, path, id, base, request)
 		if err != nil {
 			return "", err
 		}
-		backup, e = archiveAuditReport(root, path, id, previous)
-		if e != nil {
-			return "", e
+		return result.String(), nil
+	}
+	result, err := writeAuditSnapshot(root, path, id, base, request, false)
+	return result.AuditPath, err
+}
+
+func writeAuditSnapshot(root, path, id, base, request string, refresh bool) (AuditRefreshResult, error) {
+	var result AuditRefreshResult
+	top, err := git(root, "rev-parse", "--show-toplevel")
+	if err != nil {
+		return result, err
+	}
+	root = strings.TrimSpace(top)
+	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+		return result, err
+	}
+	lock, err := lockAuditDirectory(path)
+	if err != nil {
+		return result, err
+	}
+	defer lock.Close()
+
+	var old Report
+	previous, err := os.ReadFile(path)
+	switch {
+	case err == nil && !refresh:
+		return result, fmt.Errorf("отчёт уже есть: %s; для нового снимка review audit %s --refresh", path, id)
+	case err == nil:
+		old, err = decodeReport(bytes.NewReader(previous))
+		if err != nil {
+			return result, fmt.Errorf("прочитать прежний отчёт: %w", err)
+		}
+		if old.Version != 1 || old.ID != id {
+			return result, fmt.Errorf("версия или ID прежнего аудита не совпадают")
+		}
+		if base == "" {
+			base = old.BaseSHA
+		}
+		if request == "" {
+			request = old.RequestPath
+		}
+	case !os.IsNotExist(err):
+		return result, fmt.Errorf("прочитать прежний отчёт: %w", err)
+	case refresh:
+		return result, fmt.Errorf("обновлять нечего: создайте review audit %s --base <база>", id)
+	}
+	if base == "" {
+		return result, fmt.Errorf("первый отчёт требует явный --base <база всей правки>")
+	}
+	fresh, err := snapshot(root, path, id, base, "", request)
+	if err != nil {
+		return result, err
+	}
+	r := fresh
+	resetConclusions(&r)
+	r.StaticReview = captureStaticReview(root, path, r)
+	result = AuditRefreshResult{
+		AuditPath: path, HeadSHA: r.HeadSHA, BaseSHA: r.BaseSHA,
+		PreviousHeadSHA: old.HeadSHA, PreviousBaseSHA: old.BaseSHA,
+		CodeHash: r.CodeHash, TaskHash: r.TaskHash,
+	}
+	if refresh {
+		r.Delegation = pendingDelegation(old)
+		refreshAuditEvidence(root, path, old, fresh, &r, &result)
+		if err := checkRefreshInputs(root, path, previous, fresh); err != nil {
+			return result, err
+		}
+		if err := checkRecordedDependencies(root, path, r, fresh); err != nil {
+			return result, err
 		}
 	}
-	if e = replaceAuditFile(path, data, 0600); e != nil {
-		return "", e
+	data, err := json.MarshalIndent(r, "", "  ")
+	if err != nil {
+		return result, err
 	}
-	msg := path
-	if backup != "" {
-		msg += "; прежний отчёт: " + backup
-	}
-	for _, message := range refreshMessages {
-		if message != "" {
-			msg += "\n" + message
+	data = append(data, '\n')
+	if refresh {
+		result.PreviousPath, err = archiveAuditReport(root, path, id, previous)
+		if err != nil {
+			return result, err
 		}
 	}
-	return msg, nil
+	if err := replaceAuditFile(path, data, 0600); err != nil {
+		return result, err
+	}
+	result.AuditSHA = digest(string(data))
+	return result, nil
 }
 
 func resetConclusions(r *Report) {
 	r.Architecture = Architecture{Result: "pending", Evidence: []string{}}
 	r.Rules = slices.Clone(r.Rules)
 	for i := range r.Rules {
-		r.Rules[i].Applicability = "pending"
-		r.Rules[i].Result = "pending"
-		r.Rules[i].Evidence = []Evidence{}
-		r.Rules[i].Files = slices.Clone(r.Rules[i].Files)
-		for _, target := range r.Rules[i].Targets {
-			r.Rules[i].Objects = append(r.Rules[i].Objects, target.Object)
+		rule := &r.Rules[i]
+		rule.Applicability = "pending"
+		rule.Result = "pending"
+		rule.Evidence = []Evidence{}
+		rule.Files = slices.Clone(rule.Files)
+		for _, target := range rule.Targets {
+			rule.Objects = append(rule.Objects, target.Object)
 		}
 	}
-}
-
-func archiveAudit(path string, previous []byte) (string, error) {
-	file, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".previous-")
-	if err != nil {
-		return "", err
-	}
-	_, writeErr := file.Write(previous)
-	if err := errors.Join(writeErr, file.Close()); err != nil {
-		os.Remove(file.Name())
-		return "", err
-	}
-	return file.Name(), nil
 }
 
 func archiveAuditReport(root, path, id string, body []byte) (string, error) {
@@ -859,9 +865,13 @@ func validateSnapshot(root, path, auditPath string, r, now Report, id string) er
 	for _, rr := range r.Rules {
 		issues = append(issues, checkRuleVerdict(rr))
 	}
-	return errors.Join(append(issues, checkNames(root, path, "", r), checkQueryEvidence(root, path, "", auditPath, r),
-		checkComments(root, path, "", r), checkMissingFiles(root, r, now),
-		checkReviewFacts(root, path, "", auditPath, r, now.taskText))...)
+	return errors.Join(append(issues, checkAuditEvidence(root, path, "", auditPath, r, now))...)
+}
+
+func checkAuditEvidence(root, path, output, auditPath string, report, snapshot Report) error {
+	return errors.Join(checkNames(root, path, output, report), checkQueryEvidence(root, path, output, auditPath, report),
+		checkComments(root, path, output, report), checkMissingFiles(root, report, snapshot),
+		checkReviewFacts(root, path, output, auditPath, report, snapshot.taskText))
 }
 
 func checkRuleVerdict(rr Rule) error {

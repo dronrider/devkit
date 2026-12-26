@@ -11,16 +11,16 @@ import (
 	"strings"
 )
 
-func (d *reviewTreeDelta) addLocalGoals(rule *Rule, result *IncrementalResult) {
+func (d *reviewTreeDelta) addLocalGoals(rule *Rule, decisions *AuditRefresh) {
 	head := d.pairs[false]
 	for _, file := range rule.Files {
 		if !d.head[file.Path] || !goTargetPath(file.Path) || !regularTreeFile(d.trees[head.to][file.Path]) {
 			continue
 		}
-		err := d.addFileLocalGoals(rule, head, file.Path)
-		if err != nil {
-			result.Open = append(result.Open, IncrementalGoal{
-				Rule: rule.ID, Object: file.Path, Reason: "нужна сверка локальных объявлений: " + oneLine(err.Error()),
+		if err := d.addFileLocalGoals(rule, head, file.Path); err != nil {
+			decisions.Checks = append(decisions.Checks, AuditRefreshCheck{
+				Rule: rule.ID, Object: file.Path, Result: "recheck",
+				Reason: "нужна сверка локальных объявлений: " + oneLine(err.Error()),
 			})
 		}
 	}
@@ -35,7 +35,7 @@ func (d *reviewTreeDelta) addFileLocalGoals(rule *Rule, head reviewTreePair, nam
 		if !regularTreeFile(d.trees[sha][name]) {
 			return nil, nil
 		}
-		body, err := gitRaw(d.root, "cat-file", "blob", sha+":"+name)
+		body, err := gitRaw(d.root, "--no-replace-objects", "cat-file", "blob", sha+":"+name)
 		if err != nil {
 			return nil, err
 		}

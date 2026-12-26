@@ -1,6 +1,9 @@
 package main
 
 import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -320,8 +323,8 @@ func TestReviewResumeRoutesRequiredObservationOnce(t *testing.T) {
 	gitCommitFiles(t, root, "публикация", map[string]string{"publication.go": `package sample
 import "os"
 func writePath(temp, path string) {
-	if err := os.Link(temp, path); err != nil {
-		panic(err)
+	if os.Link(temp, path) != nil {
+		panic("publication failed")
 	}
 }
 `})
@@ -852,12 +855,93 @@ func TestReviewCleanNewRoundRechecksChangedRulesAndTask(t *testing.T) {
 	}
 }
 
+func TestReviewAuditRefreshJSONMatchesTextRefresh(t *testing.T) {
+	root := setup(t)
+	if err := os.WriteFile(filepath.Join(root, "code.txt"), []byte("operation\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	const id = "XR-001"
+	path := completeReviewAudit(t, root, id)
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := runCLI(t, "-C", root, "review", "audit", id, "--base", "HEAD"); err != nil {
+		t.Fatalf("первый снимок: %s, %v", out, err)
+	}
+	fillReviewAudit(t, path)
+	var report reviewaudit.Report
+	body, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(body, &report); err != nil {
+		t.Fatal(err)
+	}
+	const ruleID = "common-architecture:ARCH-001"
+	for i := range report.Rules {
+		if report.Rules[i].ID == ruleID {
+			report.Rules[i].Evidence[0].Dependencies = []string{"code.txt"}
+		}
+	}
+	previous, err := json.MarshalIndent(report, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	putPrevious := func() {
+		t.Helper()
+		if err := os.WriteFile(path, previous, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	putPrevious()
+	if err := os.WriteFile(filepath.Join(root, "other.txt"), []byte("another operation\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	gitOut(t, root, "add", "other.txt")
+	gitOut(t, root, "commit", "-qm", "independent change")
+	args := []string{"-C", root, "review", "audit", id, "--refresh"}
+	if out, err := runCLI(t, args...); err != nil || !strings.Contains(out, ruleID+" / операция") {
+		t.Fatalf("обычное обновление не показало перенесённое свидетельство: %s, %v", out, err)
+	}
+	textReport, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	putPrevious()
+	out, err := runCLI(t, append(args, "--json")...)
+	if err != nil {
+		t.Fatalf("обновление с JSON: %s, %v", out, err)
+	}
+	var receipt struct {
+		AuditPath    string `json:"audit_path"`
+		PreviousPath string `json:"previous_path"`
+		AuditSHA     string `json:"audit_sha"`
+		Retained     []struct {
+			Rule   string `json:"rule"`
+			Object string `json:"object"`
+		} `json:"retained"`
+	}
+	if err := json.Unmarshal([]byte(out), &receipt); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(path)
+	sha := sha256.Sum256(got)
+	if err != nil || !bytes.Equal(got, textReport) || receipt.AuditSHA != hex.EncodeToString(sha[:]) ||
+		receipt.AuditPath != path || len(receipt.Retained) != 1 || receipt.Retained[0].Rule != ruleID || receipt.Retained[0].Object != "операция" {
+		t.Fatalf("расхождение обычного и машинного обновления: %s, %v", out, err)
+	}
+	archive, err := os.ReadFile(receipt.PreviousPath)
+	if err != nil || !bytes.Equal(archive, previous) {
+		t.Fatalf("прежний отчёт не сохранён: %v", err)
+	}
+}
+
 func TestReviewAssignmentCannotEditSharedAuditOrVerdict(t *testing.T) {
 	root := setup(t)
 	t.Setenv("DEVKIT_REVIEW_ASSIGNMENT", filepath.Join(t.TempDir(), "assignment.json"))
 	for _, args := range [][]string{
 		{"audit", "XR-001", "--refresh"},
-		{"audit", "XR-001", "--refresh", "--incremental"},
+		{"audit", "XR-001", "--refresh", "--json"},
 		{"audit-repair", "XR-001", "--targets"},
 		{"audit-record", "XR-001", "--batch", "--input", "evidence.json"},
 		{"add", "XR-001", "Shared finding"},

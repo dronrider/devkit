@@ -60,13 +60,13 @@ func incrementalFixture(t *testing.T) (root, path, base string, report Report) {
 	return root, path, base, report
 }
 
-func TestIncrementalPreservesCheckedEvidenceAndRelocatesReferences(t *testing.T) {
+func TestRefreshTransferPreservesCheckedEvidenceAndRelocatesReferences(t *testing.T) {
 	root, path, _, old := incrementalFixture(t)
 	write(t, filepath.Join(root, "code.go"), "\n\npackage sample\n\nfunc inspect() int {\n\treturn value\n}\n")
 	write(t, filepath.Join(root, "new.go"), "package sample\n\nfunc newTarget() bool { return true }\n")
 	gitT(t, root, "add", "code.go", "new.go")
 	gitT(t, root, "commit", "-qm", "shift and add a target")
-	out, err := RefreshIncrementally(root, path, "XR-1", "", "")
+	out, err := RefreshAudit(root, path, "XR-1", "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,10 +89,10 @@ func TestIncrementalPreservesCheckedEvidenceAndRelocatesReferences(t *testing.T)
 	if e.Object != "code.go:5#inspect" || e.Location != "code.go:5" || e.WordChecks[0].Location != "code.go:6" {
 		t.Fatalf("не пересчитаны ссылки: %+v", e)
 	}
-	assertIncrementalGoal(t, out.Retained, "#inspect", "meaning", "прошло сверку")
-	assertIncrementalGoal(t, out.Open, "#newTarget", "meaning", "новая цель")
-	assertIncrementalGoal(t, out.Open, "#legacy", "meaning", "граница зависимостей")
-	assertIncrementalGoal(t, out.Open, "#inspect", "writes", "не сохранённое")
+	assertAuditRefreshGoal(t, out.Retained, "#inspect", "meaning", "прошло сверку")
+	assertAuditRefreshGoal(t, out.Open, "#newTarget", "meaning", "новая цель")
+	assertAuditRefreshGoal(t, out.Open, "#legacy", "meaning", "граница зависимостей")
+	assertAuditRefreshGoal(t, out.Open, "#inspect", "writes", "не сохранённое")
 	if err := Validate(root, path, "XR-1"); err == nil {
 		t.Fatal("готовые подпроверки пропустили незавершённое ревью")
 	}
@@ -106,7 +106,7 @@ func TestIncrementalPreservesCheckedEvidenceAndRelocatesReferences(t *testing.T)
 	}
 }
 
-func TestIncrementalReopensDependencyOnHeadOrRebasedBase(t *testing.T) {
+func TestRefreshTransferReopensDependencyOnHeadOrRebasedBase(t *testing.T) {
 	for _, changeBase := range []bool{false, true} {
 		name := "head"
 		if changeBase {
@@ -131,7 +131,7 @@ func TestIncrementalReopensDependencyOnHeadOrRebasedBase(t *testing.T) {
 					t.Fatalf("контроль требует совпадения дерева HEAD: %s", diff)
 				}
 			}
-			out, err := RefreshIncrementally(root, path, "XR-1", currentBase, "")
+			out, err := RefreshAudit(root, path, "XR-1", currentBase, "")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -139,13 +139,13 @@ func TestIncrementalReopensDependencyOnHeadOrRebasedBase(t *testing.T) {
 			if changeBase {
 				reason = "изменилась зависимость dep.go (база)"
 			}
-			assertIncrementalGoal(t, out.Open, "#inspect", "meaning", reason)
-			assertIncrementalGoal(t, out.Retained, "#quiet", "meaning", "прошло сверку")
+			assertAuditRefreshGoal(t, out.Open, "#inspect", "meaning", reason)
+			assertAuditRefreshGoal(t, out.Retained, "#quiet", "meaning", "прошло сверку")
 		})
 	}
 }
 
-func TestIncrementalRequiresFullReviewAfterTaskOrRuleChange(t *testing.T) {
+func TestRefreshTransferRequiresFullReviewAfterTaskOrRuleChange(t *testing.T) {
 	for _, name := range []string{"task", "rules"} {
 		t.Run(name, func(t *testing.T) {
 			root, path, _, _ := incrementalFixture(t)
@@ -157,19 +157,19 @@ func TestIncrementalRequiresFullReviewAfterTaskOrRuleChange(t *testing.T) {
 				write(t, filepath.Join(os.Getenv("DEVKIT_HOME"), "RULES.style.md"), "# Стиль\n\n- **STYLE-001.** Имя уточняется по назначению.\n")
 				reason = "изменились источники правил"
 			}
-			out, err := RefreshIncrementally(root, path, "XR-1", "", "")
+			out, err := RefreshAudit(root, path, "XR-1", "", "")
 			if err != nil {
 				t.Fatal(err)
 			}
 			if len(out.Retained) != 0 {
 				t.Fatalf("перенос после изменения требований: %+v", out.Retained)
 			}
-			assertIncrementalGoal(t, out.Open, "#inspect", "meaning", reason)
+			assertAuditRefreshGoal(t, out.Open, "#inspect", "meaning", reason)
 		})
 	}
 }
 
-func TestIncrementalRejectsInvalidOldEvidenceAndDirtyNewSnapshot(t *testing.T) {
+func TestRefreshRejectsInvalidOldEvidence(t *testing.T) {
 	root, path, _, old := incrementalFixture(t)
 	rule := indexAuditRules(old.Rules)[namingRule]
 	for i := range rule.Evidence {
@@ -179,25 +179,36 @@ func TestIncrementalRejectsInvalidOldEvidenceAndDirtyNewSnapshot(t *testing.T) {
 	}
 	save(t, path, old)
 	write(t, filepath.Join(root, "new.go"), "package sample\n")
-	if _, err := RefreshIncrementally(root, path, "XR-1", "", ""); err == nil {
-		t.Fatal("снимок незакоммиченного дерева перенесён")
-	}
 	gitT(t, root, "add", "new.go")
 	gitT(t, root, "commit", "-qm", "unrelated change")
-	out, err := RefreshIncrementally(root, path, "XR-1", "", "")
+	out, err := RefreshAudit(root, path, "XR-1", "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertIncrementalGoal(t, out.Open, "#inspect", "meaning", "проверка прежнего свидетельства")
-	assertIncrementalGoal(t, out.Retained, "#quiet", "meaning", "прошло сверку")
+	assertAuditRefreshGoal(t, out.Open, "#inspect", "meaning", "проверка прежнего свидетельства")
+	assertAuditRefreshGoal(t, out.Retained, "#quiet", "meaning", "прошло сверку")
 }
 
-func TestIncrementalKeepsCompleteVerdictOnMetadataCommit(t *testing.T) {
+func TestRefreshArchivesDirtySnapshotWithoutTransferringEvidence(t *testing.T) {
+	root, path, _, old := incrementalFixture(t)
+	write(t, filepath.Join(root, "new.go"), "package sample\n")
+	out, err := RefreshAudit(root, path, "XR-1", "", "")
+	if err != nil || len(out.Retained) != 0 || out.HeadSHA != old.HeadSHA || out.CodeHash == old.CodeHash {
+		t.Fatalf("незакоммиченный снимок: %+v, %v", out, err)
+	}
+	assertAuditRefreshGoal(t, out.Open, "#quiet", "meaning", "код не подтверждён в HEAD")
+	previous, err := readReport(out.PreviousPath)
+	if err != nil || previous.CodeHash != old.CodeHash {
+		t.Fatalf("прежние доказательства потерялись: %+v, %v", previous, err)
+	}
+}
+
+func TestRefreshTransferKeepsCompleteVerdictOnMetadataCommit(t *testing.T) {
 	root, path := fixture(t)
 	old := completed(t, root, path)
 	gitT(t, root, "add", path)
 	gitT(t, root, "commit", "-qm", "save only audit")
-	out, err := RefreshIncrementally(root, path, "XR-1", "", "")
+	out, err := RefreshAudit(root, path, "XR-1", "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -209,13 +220,13 @@ func TestIncrementalKeepsCompleteVerdictOnMetadataCommit(t *testing.T) {
 	}
 }
 
-func assertIncrementalGoal(t *testing.T, goals []IncrementalGoal, object, check, reason string) {
+func assertAuditRefreshGoal(t *testing.T, goals []AuditRefreshGoal, object, check, reason string) {
 	t.Helper()
-	if !slices.ContainsFunc(goals, func(goal IncrementalGoal) bool {
+	if !slices.ContainsFunc(goals, func(goal AuditRefreshGoal) bool {
 		return goal.Rule == namingRule && strings.HasSuffix(goal.Object, object) &&
 			goal.Check == check && strings.Contains(goal.Reason, reason)
 	}) {
-		var relevant []IncrementalGoal
+		var relevant []AuditRefreshGoal
 		for _, goal := range goals {
 			if goal.Rule == "architecture" || strings.HasSuffix(goal.Object, object) {
 				relevant = append(relevant, goal)
@@ -225,12 +236,17 @@ func assertIncrementalGoal(t *testing.T, goals []IncrementalGoal, object, check,
 	}
 }
 
-func TestIncrementalDK1843History(t *testing.T) {
+func TestRefreshTransferDK1843History(t *testing.T) {
 	if os.Getenv("DEVKIT_DK1843_CONTROL") != "1" {
 		t.Skip("контроль на полном Git-графе DK-1843 включается через DEVKIT_DK1843_CONTROL=1")
 	}
 	project := gitT(t, ".", "rev-parse", "--show-toplevel")
-	t.Setenv("DEVKIT_HOME", project)
+	standards, cleanup, err := auditCheckout(project, "344dfc363")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cleanup()
+	t.Setenv("DEVKIT_HOME", standards)
 	const id = "DK-1843"
 	const rel = "docs/tasks/DK-1843.review-audit.json"
 	for _, tc := range []struct {
@@ -270,14 +286,17 @@ func TestIncrementalDK1843History(t *testing.T) {
 			prior.Evidence[index].Dependencies = tc.dependencies
 			path := filepath.Join(tree, rel)
 			save(t, path, report)
-			out, err := RefreshIncrementally(tree, path, id, tc.base, "")
+			out, err := RefreshAudit(tree, path, id, tc.base, "")
 			if err != nil {
 				t.Fatal(err)
 			}
 			t.Logf("retained=%d open=%d", len(out.Retained), len(out.Open))
-			assertIncrementalGoal(t, out.Retained, "#"+tc.symbol, "meaning", "прошло сверку")
+			if len(out.Retained) == 0 && len(out.Open) != 0 {
+				t.Logf("архитектурная оценка: %s", out.Open[0].Reason)
+			}
+			assertAuditRefreshGoal(t, out.Retained, "#"+tc.symbol, "meaning", "прошло сверку")
 			if tc.name == "signal" {
-				assertIncrementalGoal(t, out.Open, "#worker", "meaning", "новая цель")
+				assertAuditRefreshGoal(t, out.Open, "#worker", "meaning", "новая цель")
 				fresh, err := readReport(path)
 				if err != nil {
 					t.Fatal(err)
@@ -302,7 +321,7 @@ func TestIncrementalDK1843History(t *testing.T) {
 			}
 			if tc.name == "resume" {
 				for _, rule := range []string{"ARCH-009", "ARCH-012", "ARCH-014", "STYLE-001", "STYLE-011", "STYLE-013", "STYLE-014"} {
-					if !slices.ContainsFunc(out.Open, func(goal IncrementalGoal) bool {
+					if !slices.ContainsFunc(out.Open, func(goal AuditRefreshGoal) bool {
 						return strings.HasSuffix(goal.Rule, ":"+rule) && goal.Object == ""
 					}) {
 						t.Fatalf("незавершённое правило %s скрыто", rule)

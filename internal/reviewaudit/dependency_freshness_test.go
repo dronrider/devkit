@@ -58,7 +58,7 @@ func TestReviewOwnTaskServiceHistoryPreservesDependencies(t *testing.T) {
 			if err := ValidateAt(root, file, report.ID, "HEAD"); err != nil {
 				t.Fatalf("служебная запись в коммите изменила постановку: %v", err)
 			}
-			out, err := RefreshIncrementally(root, file, report.ID, "", "")
+			out, err := RefreshAudit(root, file, report.ID, "", "")
 			if err != nil || len(out.Open) != 0 {
 				t.Fatalf("служебная запись открыла проверенные цели: %v, %v", out.Open, err)
 			}

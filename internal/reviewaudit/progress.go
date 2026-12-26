@@ -43,7 +43,7 @@ func nameProgressForSnapshot(root, path, id, output string, report, snapshot Rep
 	checks := errors.Join(
 		errors.Join(checkSplitRule(rule, requiredChecks(namingRule))...),
 		checkNames(root, path, output, report), checkMissingFiles(root, report, snapshot),
-		validateTargetCoverage(rule, original.Targets))
+		checkRecordedDependencies(root, path, report, snapshot), validateTargetCoverage(rule, original.Targets))
 	progress := describeNameProgress(rule, original.Files, checks)
 	progress.AuditPath, progress.BaseSHA, progress.HeadSHA = path, snapshot.BaseSHA, snapshot.HeadSHA
 	progress.InventoryIssues = inventoryIssues

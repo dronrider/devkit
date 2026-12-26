@@ -62,10 +62,10 @@ func FollowUpInputsUnchanged(root, auditPath string, old, current DelegationScop
 		}
 		paths = append(paths, ref)
 	}
-	if len(paths) == 0 || old.HeadSHA == current.HeadSHA {
+	if len(paths) == 0 {
 		return true
 	}
-	delta, err := readReviewTrees(root, auditPath, Report{HeadSHA: old.HeadSHA, BaseSHA: old.BaseSHA},
+	delta, err := compareReviewTrees(root, auditPath, Report{HeadSHA: old.HeadSHA, BaseSHA: old.BaseSHA},
 		Report{HeadSHA: current.HeadSHA, BaseSHA: current.BaseSHA})
 	return err == nil && delta.checkDependencies(paths, false) == ""
 }

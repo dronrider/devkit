@@ -267,6 +267,20 @@ func (s *task) rehearsalCommit() (string, error) {
 // merge-tree пишет промежуточные объекты даже при конфликте. Оставляем их
 // во временном каталоге, чтобы чтение плана не меняло репозиторий.
 func checkMergeTree(root, tree, main, branch string) error {
+	// Изоляция объектов не изолирует программы, вызываемые Git из конфига.
+	keys, err := git(root, "config", "--null", "--name-only", "--list")
+	if err != nil {
+		return err
+	}
+	for key := range strings.SplitSeq(keys, "\x00") {
+		mergeDriver := strings.HasPrefix(key, "merge.") && strings.HasSuffix(key, ".driver")
+		filter := strings.HasPrefix(key, "filter.") && (strings.HasSuffix(key, ".clean") ||
+			strings.HasSuffix(key, ".smudge") || strings.HasSuffix(key, ".process"))
+		if mergeDriver || filter {
+			return fmt.Errorf("проверка слияния требует внешней команды из конфигурации Git (%s)", key)
+		}
+	}
+
 	objects, err := git(root, "rev-parse", "--path-format=absolute", "--git-path", "objects")
 	if err != nil {
 		return err
@@ -277,7 +291,7 @@ func checkMergeTree(root, tree, main, branch string) error {
 	}
 	defer os.RemoveAll(dir)
 	env := []string{"GIT_OBJECT_DIRECTORY=" + dir, "GIT_ALTERNATE_OBJECT_DIRECTORIES=" + objects}
-	result, err := gitrun.RunRawEnv(root, []string{"merge-tree", "--write-tree", main, branch}, env, gitrun.DefaultTimeout)
+	result, err := gitrun.RunRawEnv(root, []string{"-c", "core.fsmonitor=false", "merge-tree", "--write-tree", main, branch}, env, gitrun.DefaultTimeout)
 	if err != nil {
 		return fmt.Errorf("не удалось подтвердить чистое слияние %.12s и %.12s: %w", main, branch, err)
 	}

@@ -2,7 +2,9 @@ package plannext
 
 import (
 	"bytes"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -129,6 +131,36 @@ func TestRehearsalParallelMerge(t *testing.T) {
 			g(t, root, "commit", "-qam", "unrelated code")
 			want(t, root, Done, "")
 		})
+	}
+}
+
+func TestRehearsalMergeDriver(t *testing.T) {
+	root, tree := fixture(t, step("rehearsal", trace.WordRehearsal, plans.ConfirmAuto), true)
+	marker := filepath.Join(t.TempDir(), "driver-called")
+	put(t, root, ".gitattributes", "src.txt merge=localfixture\n")
+	g(t, root, "add", ".")
+	g(t, root, "commit", "-qm", "attributes")
+	g(t, tree, "merge", "--ff-only", "main")
+	head, doc := rehearseCode(t, tree)
+	put(t, root, "src.txt", "from main\n")
+	g(t, root, "commit", "-qam", "first parent")
+	g(t, root, "config", "merge.localfixture.driver", "touch \""+marker+"\"")
+	g(t, root, "merge", "--no-ff", "-m", "merge with driver", "xr-005-fixture")
+	merge, err := git(root, "rev-parse", "HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	g(t, root, "worktree", "remove", tree)
+	put(t, root, card, doc+"\n## Выкат\n\n- Слито: "+merge[:10]+", "+head[:10]+"\n")
+	if err := os.Remove(marker); err != nil {
+		t.Fatal(err)
+	}
+	d := want(t, root, Stopped, "rehearsal")
+	if d.Reason.Code != "rehearsal_merge_unverified" {
+		t.Fatal(d.Text())
+	}
+	if _, err := os.Stat(marker); !os.IsNotExist(err) {
+		t.Fatalf("план вызвал драйвер слияния: %v", err)
 	}
 }
 

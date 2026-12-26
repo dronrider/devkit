@@ -32,6 +32,8 @@ type codexTurn struct {
 
 var threadID = regexp.MustCompile(`^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$`)
 
+func hasCodexThread() bool { return threadID.MatchString(os.Getenv("CODEX_THREAD_ID")) }
+
 func readTurn(thread string, a *assignment) (codexTurn, error) {
 	var turn codexTurn
 	if !threadID.MatchString(thread) || thread == a.Parent {
@@ -39,7 +41,7 @@ func readTurn(thread string, a *assignment) (codexTurn, error) {
 	}
 	home := codexHome()
 	if home != a.Profile {
-		return turn, fmt.Errorf("профиль сменился после назначения, вернитесь к профилю выдавшего поручение чата")
+		return turn, fmt.Errorf("профиль Codex изменился с %q на %q. Вернитесь к профилю выдавшего поручение чата", a.Profile, home)
 	}
 	files, err := filepath.Glob(filepath.Join(home, "sessions", "????", "??", "??", "rollout-*-"+thread+".jsonl"))
 	if err != nil || len(files) != 1 {
@@ -118,7 +120,7 @@ func (a *assignment) finish() error {
 	if err != nil {
 		return err
 	}
-	if turn.ID != a.Turn || turn.Answer != a.response() {
+	if turn.ID != a.Turn || turn.Answer != a.workerReply.response(a.Work) {
 		return fmt.Errorf("нет завершения назначенного хода с ответом исполнителя, дождитесь конца работы")
 	}
 	a.End = time.Now()

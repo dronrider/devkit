@@ -68,9 +68,9 @@ func ChangedWorkFiles(root, base string) ([]string, error) {
 	return strings.Split(string(changed)+string(untracked), "\x00"), nil
 }
 
-// ChangedTexts covers Markdown in the diff by contents, including edits
+// ChangedTextsFingerprint covers Markdown in the diff by contents, including edits
 // before commit. Review already accounts for paths outside docs/tasks.
-func ChangedTexts(root, id string, changed []string, taskFilesOnly bool) (string, error) {
+func ChangedTextsFingerprint(root, id string, changed []string, taskFilesOnly bool) (string, error) {
 	paths := slices.Clone(changed)
 	slices.Sort(paths)
 	hash := sha256.New()

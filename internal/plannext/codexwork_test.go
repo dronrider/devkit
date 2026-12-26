@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/dronrider/devkit/internal/plans"
 	"github.com/dronrider/devkit/internal/stage"
@@ -25,6 +26,9 @@ trace = "stage:вычитка"
 `
 
 func TestCodexWork(t *testing.T) {
+	if testing.Short() {
+		t.Skip("интеграция с локальным Git")
+	}
 	t.Run("worktree", func(t *testing.T) { checkCodexWork(t, false) })
 	t.Run("linked", func(t *testing.T) { checkCodexWork(t, true) })
 }
@@ -92,6 +96,17 @@ func checkCodexWork(t *testing.T, linked bool) {
 	log(separateChat, a.Work, "")
 	run(separateChat, "report", false)
 	log(parentChat, a.Work, "")
+	if err := os.MkdirAll(a.replyPath(), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("CODEX_THREAD_ID", parentChat)
+	if _, err := CodexWork(root, sampleID, "copydesk", "collect", "", ""); err == nil ||
+		!strings.Contains(err.Error(), "не удалось прочитать отчёт") {
+		t.Fatalf("ожидалась ошибка чтения отчёта, получено %v", err)
+	}
+	if err := os.Remove(a.replyPath()); err != nil {
+		t.Fatal(err)
+	}
 	put(t, tree, "docs/tasks/"+sampleID+".md", "# Стенд\n\n## Чего хотим\n\nПравка редактора.\n")
 	put(t, tree, "GUIDE.md", "# Вычитанный текст\n")
 	put(t, tree, "README.md", "# Исходный текст\n")
@@ -118,6 +133,9 @@ func checkCodexWork(t *testing.T, linked bool) {
 	}
 	log(parentChat, a.Work, fmt.Sprintf(`{"type":"event_msg","payload":{"type":"task_complete","turn_id":"turn","last_agent_message":%q}}`, answer))
 	run(parentChat, "collect", true)
+	if _, err := os.Stat(a.replyPath()); !os.IsNotExist(err) {
+		t.Fatalf("ответ остался после зачёта: %v", err)
+	}
 	run(parentChat, "collect", true)
 	want(t, root, Done, "")
 	g(t, tree, "add", "-A")
@@ -137,6 +155,9 @@ func checkCodexWork(t *testing.T, linked bool) {
 }
 
 func TestCodexReviewNeedsAudit(t *testing.T) {
+	if testing.Short() {
+		t.Skip("интеграция с локальным Git")
+	}
 	root, _ := fixture(t, strings.NewReplacer("copydesk", "independent", "proofread", "review-*", "stage:вычитка", "review").Replace(editorStage), true)
 	t.Setenv("CODEX_THREAD_ID", parentChat)
 	if _, err := CodexWork(root, sampleID, "independent", "dispatch", "", ""); err != nil {
@@ -153,4 +174,34 @@ func TestCodexReviewNeedsAudit(t *testing.T) {
 	if err := s.validateReview(false); err == nil {
 		t.Fatal("ревью без уровня и аудита прошло")
 	}
+}
+
+func TestProofreadKeepsLegacyCompletion(t *testing.T) {
+	if testing.Short() {
+		t.Skip("интеграция с локальным Git")
+	}
+	t.Setenv("CODEX_THREAD_ID", "")
+	root, _ := fixture(t, editorStage, true)
+	d := want(t, root, Ready, "copydesk")
+	if d.Resume == nil || !strings.Contains(*d.Resume, "plan record") {
+		t.Fatal(d.Text())
+	}
+	s, err := load(root, sampleID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := stage.Put(stage.Home(), s.root, sampleID, stage.Stage{
+		Kind: stage.Proof, Session: "editor", Work: "legacy", Start: time.Unix(1, 0), End: time.Unix(2, 0),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("CODEX_THREAD_ID", parentChat)
+	d = want(t, root, Ready, "copydesk")
+	if d.Resume == nil || !strings.Contains(*d.Resume, "plan record") {
+		t.Fatal(d.Text())
+	}
+	if err := Record(root, sampleID, Result{StepKey: "copydesk", Progress: d.Progress, Outcome: "passed", Note: "Редактор сверил текст"}); err != nil {
+		t.Fatal(err)
+	}
+	want(t, root, Done, "")
 }

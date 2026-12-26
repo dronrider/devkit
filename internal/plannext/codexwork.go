@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/dronrider/devkit/internal/drafttx"
@@ -22,6 +23,7 @@ type assignment struct {
 	Track, Role, Work, Parent, Profile string
 	Start, End                         time.Time
 	Before, Model                      string
+	ReviewTree                         string
 	workerReply
 }
 
@@ -35,6 +37,28 @@ func (a *assignment) replyPath() string {
 	return filepath.Join(stage.Dir(stage.Home()), "codex-"+digest(a.Parent, a.Work)+".json")
 }
 
+func (a *assignment) removeReply() error {
+	if err := os.Remove(a.replyPath()); err != nil && !os.IsNotExist(err) {
+		return fmt.Errorf("удалить временный отчёт поручения %s: %w", a.Work, err)
+	}
+	return nil
+}
+
+func acquireFactsReadLock(root, id string) (*os.File, error) {
+	path, err := factPath(plans.BoardRoot(root), id)
+	if err != nil {
+		return nil, err
+	}
+	file, err := os.Open(path + ".lock")
+	if err != nil {
+		return nil, fmt.Errorf("открыть замок исходного поручения: %w", err)
+	}
+	if err := syscall.Flock(int(file.Fd()), syscall.LOCK_SH); err != nil {
+		file.Close()
+		return nil, fmt.Errorf("сверить замок исходного поручения: %w", err)
+	}
+	return file, nil
+}
 func codexRole(step plans.Stage) string {
 	if step.By != "субагент" {
 		return ""
@@ -50,22 +74,22 @@ func codexRole(step plans.Stage) string {
 
 // Карточка исключена из TreeSubject. Учитываем её авторские разделы,
 // оставляя служебные отметки стенда и обкатки за пределами вычитки.
-func (s *task) edition(role string) string {
+func (s *task) editionFingerprint(role string) (string, error) {
 	review := role == stage.Review
 	paths := s.paths
 	if !review && s.hasTaskTree {
 		base, err := git(s.ctx.LogRoot, "merge-base", s.ctx.Main, s.ctx.Branch)
 		if err != nil {
-			return ""
+			return "", fmt.Errorf("определить базу вычитки: %w", err)
 		}
 		paths, err = trace.ChangedWorkFiles(s.ctx.LogRoot, base)
 		if err != nil {
-			return ""
+			return "", fmt.Errorf("прочитать изменённые пути вычитки: %w", err)
 		}
 	}
-	texts, err := trace.ChangedTexts(s.ctx.LogRoot, s.id, paths, review)
+	texts, err := trace.ChangedTextsFingerprint(s.ctx.LogRoot, s.id, paths, review)
 	if err != nil {
-		return ""
+		return "", fmt.Errorf("прочитать содержание проверяемых текстов: %w", err)
 	}
 	rows := strings.Split(s.ctx.Doc, "\n")
 	mask, _ := taskform.FenceMask(rows)
@@ -83,7 +107,7 @@ func (s *task) edition(role string) string {
 	if review {
 		parts = append(parts, s.subject, taskform.SectionLines(s.docFor(taskform.Review), taskform.Review))
 	}
-	return digest(parts...)
+	return digest(parts...), nil
 }
 
 func (s *task) assignedEvidence(step plans.Stage, a *assignment) outcome {
@@ -99,8 +123,15 @@ func (s *task) assignedEvidence(step plans.Stage, a *assignment) outcome {
 		return transition(Ready, "worker_failed", "Этап остался открыт. "+a.Note, retry)
 	}
 	last, ok := s.latestStage(a.Role)
-	if !ok || !last.Ended() || last.Work != a.Work || last.Session != a.Child || a.After == "" || s.edition(a.Role) != a.After {
+	if !ok || !last.Ended() || last.Work != a.Work || last.Session != a.Child || a.After == "" {
 		return transition(Ready, "worker_stale", "Изменился исполнитель, круг или проверенная редакция.", retry)
+	}
+	edition, err := s.editionFingerprint(a.Role)
+	if err != nil {
+		return transition(Stopped, "worker_edition_unavailable", err.Error(), "Восстановите доступ к дереву и повторите agentctl plan next "+s.id+".")
+	}
+	if edition != a.After {
+		return transition(Ready, "worker_stale", "Изменилась проверенная редакция.", retry)
 	}
 	if a.Role == stage.Review {
 		if err := s.review(); err != nil {
@@ -118,6 +149,11 @@ func CodexWork(root, id, key, action, result, note string) (string, error) {
 		return "", fmt.Errorf("запустите команду в обычном чате Codex")
 	}
 	if action == "report" {
+		lock, err := acquireFactsReadLock(root, strings.ToUpper(strings.TrimSpace(id)))
+		if err != nil {
+			return "", err
+		}
+		defer lock.Close()
 		s, err := load(root, id)
 		if err != nil {
 			return "", err
@@ -136,6 +172,7 @@ func CodexWork(root, id, key, action, result, note string) (string, error) {
 		return s.reportWork(a, thread, result, note)
 	}
 	var reply string
+	var completed *assignment
 	err := update(root, id, func(s *task) error {
 		step, ok := s.snapshot.Current().Template.Stage(key)
 		role := codexRole(step)
@@ -151,15 +188,24 @@ func CodexWork(root, id, key, action, result, note string) (string, error) {
 			if d.StepKey == nil || *d.StepKey != key || d.State != Ready {
 				return fmt.Errorf("этап не готов к выдаче: %s", d.Text())
 			}
+			if a != nil {
+				if err := a.removeReply(); err != nil {
+					return err
+				}
+			}
 			if s.facts.Assignments == nil {
 				s.facts.Assignments = make(map[string]*assignment)
 			}
+			before, err := s.editionFingerprint(role)
+			if err != nil {
+				return err
+			}
 			a = &assignment{
 				Track: s.track(), Role: role, Work: "dk" + strings.ToLower(rand.Text()[:16]),
-				Parent: thread, Start: time.Now(), Before: s.edition(role), Profile: codexHome(),
+				Parent: thread, Start: time.Now(), Before: before, Profile: codexHome(),
 			}
-			if a.Before == "" {
-				return fmt.Errorf("не удалось определить редакцию поручения")
+			if role == stage.Review {
+				a.ReviewTree = s.subject
 			}
 			s.facts.Assignments[key] = a
 			reply = fmt.Sprintf("%s [%s] %s. Запустите отдельного исполнителя %s без истории с task_name %s в %s. "+
@@ -174,7 +220,8 @@ func CodexWork(root, id, key, action, result, note string) (string, error) {
 			return fmt.Errorf("результат принимает только выдавший поручение чат")
 		}
 		if !a.End.IsZero() {
-			if action == "collect" && a.Child != "" && a.Outcome != "cancelled" {
+			if action == "collect" && a.Child != "" && a.Outcome != "cancelled" || action == "cancel" && a.Outcome == "cancelled" {
+				completed = a
 				reply = s.evaluate().Text()
 				return nil
 			}
@@ -185,12 +232,15 @@ func CodexWork(root, id, key, action, result, note string) (string, error) {
 			a.End, a.Outcome, a.Note = time.Now(), "cancelled", "Поручение отменено."
 		case "collect":
 			data, err := os.ReadFile(a.replyPath())
-			if err != nil {
+			if os.IsNotExist(err) {
 				return fmt.Errorf("нет отчёта отдельного исполнителя %s. Дождитесь его или отмените прерванное поручение", a.Work)
+			}
+			if err != nil {
+				return fmt.Errorf("не удалось прочитать отчёт исполнителя %s: %w", a.Work, err)
 			}
 			var r workerReply
 			if err := json.Unmarshal(data, &r); err != nil {
-				return err
+				return fmt.Errorf("не удалось разобрать отчёт исполнителя %s: %w", a.Work, err)
 			}
 			if r.Outcome != "passed" && r.Outcome != "failed" {
 				return fmt.Errorf("исполнитель не сообщил исход")
@@ -200,7 +250,11 @@ func CodexWork(root, id, key, action, result, note string) (string, error) {
 				return err
 			}
 			if a.Outcome == "passed" {
-				if s.edition(role) != a.After {
+				edition, err := s.editionFingerprint(role)
+				if err != nil {
+					return err
+				}
+				if edition != a.After {
 					return fmt.Errorf("редакция изменилась после отчёта, отмените поручение и повторите этап")
 				}
 				if role == stage.Review {
@@ -215,20 +269,27 @@ func CodexWork(root, id, key, action, result, note string) (string, error) {
 		default:
 			return fmt.Errorf("неизвестное действие с поручением")
 		}
+		completed = a
 		reply = s.evaluate().Text()
 		return nil
 	})
+	if err == nil && completed != nil {
+		if cleanupErr := completed.removeReply(); cleanupErr != nil {
+			return reply + "\nИтог сохранён. " + cleanupErr.Error(), nil
+		}
+	}
 	return reply, err
 }
 
 func (s *task) reportWork(a *assignment, thread, result, note string) (string, error) {
-	if err := s.checkReport(a, thread, result, note); err != nil {
+	report, err := s.prepareWorkerReply(a, thread, result, note)
+	if err != nil {
 		return "", err
 	}
 	if err := os.MkdirAll(filepath.Dir(a.replyPath()), 0700); err != nil {
 		return "", err
 	}
-	data, err := json.Marshal(a.workerReply)
+	data, err := json.Marshal(report)
 	if err != nil {
 		return "", err
 	}
@@ -249,58 +310,62 @@ func (s *task) reportWork(a *assignment, thread, result, note string) (string, e
 	if err := os.Link(path, a.replyPath()); err != nil {
 		return "", fmt.Errorf("не удалось сохранить ответ исполнителя: %w", err)
 	}
-	return a.response(), nil
+	return report.response(a.Work), nil
 }
 
-func (s *task) checkReport(a *assignment, thread, result, note string) error {
+func (s *task) prepareWorkerReply(a *assignment, thread, result, note string) (workerReply, error) {
 	if a.Child != "" || !a.End.IsZero() {
-		return fmt.Errorf("поручение уже получило ответ или отменено")
+		return workerReply{}, fmt.Errorf("поручение уже получило ответ или отменено")
 	}
 	if (result != "passed" && result != "failed") || strings.TrimSpace(note) == "" || strings.ContainsAny(note, "\r\n") {
-		return fmt.Errorf("нужны исход passed либо failed и непустой итог одной строкой")
+		return workerReply{}, fmt.Errorf("нужны исход passed либо failed и непустой итог одной строкой")
 	}
 	turn, err := readTurn(thread, a)
 	if err != nil {
-		return err
+		return workerReply{}, err
 	}
 	if turn.Answer != "" {
-		return fmt.Errorf("ход уже закрыт")
+		return workerReply{}, fmt.Errorf("ход уже закрыт")
 	}
-	lines, pending := s.stageSources()
+	if err := s.checkIndependentWorker(thread); err != nil {
+		return workerReply{}, err
+	}
+	after, err := s.editionFingerprint(a.Role)
+	if err != nil {
+		return workerReply{}, err
+	}
+	if a.Role == stage.Review && result == "passed" {
+		if a.ReviewTree != s.subject {
+			return workerReply{}, fmt.Errorf("код изменился после назначения ревью. Нужен новый круг на текущей редакции")
+		}
+		if a.Before == after {
+			return workerReply{}, fmt.Errorf("в этом круге нет свежего вердикта, обновите ревью и аудит")
+		}
+		if err := s.validateReview(false); err != nil {
+			return workerReply{}, err
+		}
+	}
+	return workerReply{thread, turn.ID, after, result, strings.TrimSpace(note)}, nil
+}
+
+func (r workerReply) response(work string) string {
+	return fmt.Sprintf("%s %s %s %s %s", work, r.Child, r.Outcome, r.After, r.Note)
+}
+
+func (s *task) checkIndependentWorker(thread string) error {
+	lines, pending, err := s.readStageSources()
+	if err != nil {
+		return fmt.Errorf("сверить состав участников разработки: %w", err)
+	}
 	for _, author := range stage.CircleAuthors(lines, pending) {
 		if author.Session == thread {
 			return fmt.Errorf("исполнитель участвовал в разработке")
 		}
 	}
-	after := s.edition(a.Role)
-	if after == "" {
-		return fmt.Errorf("не удалось определить проверенную редакцию")
-	}
-	if a.Role == stage.Review && result == "passed" {
-		if a.Before == after {
-			return fmt.Errorf("в этом круге нет свежего вердикта, обновите ревью и аудит")
-		}
-		if err := s.validateReview(false); err != nil {
-			return err
-		}
-	}
-	a.workerReply = workerReply{thread, turn.ID, after, result, strings.TrimSpace(note)}
 	return nil
 }
 
-func (a *assignment) response() string {
-	return fmt.Sprintf("%s %s %s %s %s", a.Work, a.Child, a.Outcome, a.After, a.Note)
-}
-
 func (s *task) recordWork(a *assignment) error {
-	last, found := s.latestStage(a.Role)
-	if found && last.Session == a.Child && last.Ended() &&
-		(last.Work == a.Work || strings.HasPrefix(last.Note, "поручение "+a.Work+", ")) {
-		return nil
-	}
-	if found && last.Start.After(a.Start) {
-		return fmt.Errorf("начался другой круг работы")
-	}
 	item := stage.Stage{
 		Kind: a.Role, Session: a.Child, Work: a.Work, Start: a.Start, End: a.End,
 		Note: "субагент " + a.Model + " по определению Codex, " + a.Outcome + ", " + a.Note,
@@ -309,5 +374,18 @@ func (s *task) recordWork(a *assignment) error {
 		item.Note = "поручение " + a.Work + ", " + item.Note
 		item.Work = ""
 	}
-	return stage.PutLocked(stage.Home(), s.root, s.id, item)
+	return stage.PutUnderTaskLock(stage.Home(), s.root, s.id, item, func() (bool, error) {
+		if err := s.checkIndependentWorker(a.Child); err != nil {
+			return false, err
+		}
+		last, found := s.latestStage(a.Role)
+		if found && last.Session == a.Child && last.Ended() &&
+			(last.Work == a.Work || strings.HasPrefix(last.Note, "поручение "+a.Work+", ")) {
+			return false, nil
+		}
+		if found && last.Start.After(a.Start) {
+			return false, fmt.Errorf("начался другой круг работы")
+		}
+		return true, nil
+	})
 }

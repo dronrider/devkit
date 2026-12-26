@@ -1,6 +1,7 @@
 package trace
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -571,17 +572,21 @@ func taskFilePath(root, id string) string {
 // работы» и незакрытый пакет из ~/.devkit/runs. Отсутствие файла или раздела
 // это пустой список, спрашивающие по нему молчат.
 func StageSources(root, id string) ([]string, []stage.Stage) {
+	lines, stages, _ := ReadStageSources(root, id)
+	return lines, stages
+}
+
+// ReadStageSources returns reading errors for gates that require the complete history.
+func ReadStageSources(root, id string) ([]string, []stage.Stage, error) {
 	var lines []string
-	if data, err := os.ReadFile(taskFilePath(root, id)); err == nil {
+	data, docErr := os.ReadFile(taskFilePath(root, id))
+	if docErr == nil {
 		if text, found := sectionOf(string(data), "## Ход работы"); found {
 			lines = strings.Split(text, "\n")
 		}
 	}
 	rec, err := stage.Load(stage.Path(stage.Home(), stage.MainRoot(root), id))
-	if err != nil {
-		return lines, nil
-	}
-	return lines, rec.Stages
+	return lines, rec.Stages, errors.Join(docErr, err)
 }
 
 // UnmergedTaskBranch ищет живую ветку задачи, у которой есть коммиты, не

@@ -16,8 +16,10 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
+	"github.com/dronrider/devkit/internal/drafttx"
 	"github.com/dronrider/devkit/internal/sessions"
 	"github.com/dronrider/devkit/internal/taskform"
 	"github.com/dronrider/devkit/internal/tasklink"
@@ -658,29 +660,7 @@ func Open(home, root, id, kind, note string, now time.Time) error {
 }
 
 func OpenWork(home, root, id, kind, note, work string, now time.Time) error {
-	closeLiveWait(home, root, id, now)
 	return Put(home, root, id, Stage{Kind: kind, Start: now, Note: note, Work: work})
-}
-
-// closeLiveWait закрывает живой этап записи, если это ожидание: открытие
-// любого следующего этапа гасит ожидание под ним, а живую работу не трогает.
-// Ошибка чтения записи не роняет Open, как и остальные сбои записи этапов:
-// без отметки конвейер работает молча, а не падает.
-func closeLiveWait(home, root, id string, now time.Time) {
-	if home == "" {
-		return
-	}
-	path := Path(home, root, id)
-	rec, err := Load(path)
-	if err != nil {
-		return
-	}
-	i := rec.lastOpen()
-	if i < 0 || !IsWait(rec.Stages[i].Kind) {
-		return
-	}
-	rec.Stages[i].End = now
-	_ = os.WriteFile(path, []byte(body(rec)), 0o644)
 }
 
 // Put дописывает этап в запись целиком, с концом и номером работы, когда они у
@@ -694,11 +674,27 @@ func Put(home, root, id string, s Stage) error {
 		return err
 	}
 	defer release()
-	return PutLocked(home, root, id, s)
+	return PutUnderTaskLock(home, root, id, s, nil)
 }
 
-// PutLocked вызывается при уже взятом tasklink.Writer для той же задачи.
-func PutLocked(home, root, id string, s Stage) error {
+func acquireRecordLock(path string) (*os.File, error) {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return nil, err
+	}
+	file, err := os.OpenFile(path+".lock", os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	if err := syscall.Flock(int(file.Fd()), syscall.LOCK_EX); err != nil {
+		file.Close()
+		return nil, err
+	}
+	return file, nil
+}
+
+// PutUnderTaskLock пишет этап при уже взятом tasklink.Writer. Предикат
+// проверяет допустимость добавления под общим с хуком замком журнала.
+func PutUnderTaskLock(home, root, id string, s Stage, allowAppend func() (bool, error)) error {
 	if home == "" {
 		return fmt.Errorf("домашней директории не видно, этап записывать некуда")
 	}
@@ -708,20 +704,33 @@ func PutLocked(home, root, id string, s Stage) error {
 	if !Known(s.Kind) {
 		return fmt.Errorf("неизвестный вид деятельности %q, жду один из: %s", s.Kind, strings.Join(Kinds, ", "))
 	}
-	if err := os.MkdirAll(Dir(home), 0o755); err != nil {
+	path := Path(home, root, id)
+	lock, err := acquireRecordLock(path)
+	if err != nil {
 		return err
 	}
-	path := Path(home, root, id)
+	defer lock.Close()
+	if allowAppend != nil {
+		appendOK, err := allowAppend()
+		if err != nil || !appendOK {
+			return err
+		}
+	}
 	rec, err := Load(path)
 	if err != nil {
 		return err
+	}
+	if !s.Ended() {
+		if i := rec.lastOpen(); i >= 0 && IsWait(rec.Stages[i].Kind) {
+			rec.Stages[i].End = s.Start
+		}
 	}
 	if s.Session == "" {
 		s.Session = sessions.Own()
 	}
 	rec.ID, rec.Root = id, root
 	rec.Stages = append(rec.Stages, s)
-	return os.WriteFile(path, []byte(body(rec)), 0o644)
+	return drafttx.WriteLocal(path, []byte(body(rec)))
 }
 
 // Close закрывает незакрытый этап названного вида: ставит ему конец и
@@ -747,6 +756,11 @@ func CloseWork(home, root, id, kind, work string, now time.Time, extra string) (
 		return false, nil
 	}
 	path := Path(home, root, id)
+	lock, err := acquireRecordLock(path)
+	if err != nil {
+		return false, err
+	}
+	defer lock.Close()
 	rec, err := Load(path)
 	if err != nil {
 		return false, err
@@ -769,7 +783,7 @@ func CloseWork(home, root, id, kind, work string, now time.Time, extra string) (
 		}
 		last.Note += extra
 	}
-	return true, os.WriteFile(path, []byte(body(rec)), 0o644)
+	return true, drafttx.WriteLocal(path, []byte(body(rec)))
 }
 
 // body собирает запись в текст. Формат тот же, что у остальных локальных файлов
@@ -886,6 +900,11 @@ func Flush(home, root, id string) ([]Stage, error) {
 		return nil, nil
 	}
 	path := Path(home, root, id)
+	lock, err := acquireRecordLock(path)
+	if err != nil {
+		return nil, err
+	}
+	defer lock.Close()
 	rec, err := Load(path)
 	if err != nil {
 		return nil, err

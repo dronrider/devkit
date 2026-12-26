@@ -130,7 +130,7 @@ func (s *task) evidence(step plans.Stage) outcome {
 		return result
 	}
 	if reportable(step) {
-		if codexRole(step) != "" {
+		if codexRole(step) != "" && hasCodexThread() && !completedStage(s, trace.StageKind(step.Trace)) {
 			resume = "В Codex выполните agentctl plan dispatch " + s.id + " " + step.Key + ". Передайте поручение отдельному исполнителю."
 		} else {
 			resume = "После выполнения запишите итог: agentctl plan record " + s.id + " " + step.Key +
@@ -154,7 +154,10 @@ func (s *task) evidence(step plans.Stage) outcome {
 		return s.testEvidence(step)
 	case trace.WordReview:
 		if err := s.review(); err != nil {
-			resume = "Запустите независимое ревью. В Codex выполните agentctl plan dispatch " + s.id + " " + step.Key + "."
+			resume = "Запустите независимое ревью и запишите вердикт с актуальным аудитом."
+			if codexRole(step) != "" && hasCodexThread() && !completedStage(s, stage.Review) {
+				resume = "Выполните agentctl plan dispatch " + s.id + " " + step.Key + " для независимого ревью."
+			}
 			return ready("review_required", err.Error())
 		}
 	case trace.WordMerged:
@@ -273,11 +276,16 @@ func (s *task) latestStage(kind string) (stage.Stage, bool) {
 }
 
 func (s *task) stageSources() ([]string, []stage.Stage) {
-	lines, pending := trace.StageSources(s.root, s.id)
+	lines, pending, _ := s.readStageSources()
+	return lines, pending
+}
+
+func (s *task) readStageSources() ([]string, []stage.Stage, error) {
+	lines, pending, err := trace.ReadStageSources(s.root, s.id)
 	if s.ctx.Doc != s.boardDoc {
 		lines = append(lines, taskform.SectionLines(s.ctx.Doc, taskform.Stages)...)
 	}
-	return lines, pending
+	return lines, pending, err
 }
 
 func (s *task) docFor(heading string) string {

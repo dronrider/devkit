@@ -14,9 +14,12 @@
 Поля этапа: вид, начало, текст записи, разговор, конец, номер работы. Конец
 пуст у живого этапа, номер работы пуст у этапов без субагента.
 """
+from contextlib import contextmanager
+import fcntl
 import os
 import re
 import subprocess
+import tempfile
 import time
 
 STAMP = "%Y-%m-%dT%H:%M:%S"
@@ -132,10 +135,28 @@ def stamp(seconds):
     return time.strftime(STAMP, time.localtime(seconds))
 
 
-def save(home, root, task, rec):
+@contextmanager
+def locked_record(home, root, task):
     os.makedirs(runs_dir(home), exist_ok=True)
-    with open(path(home, root, task), "w", encoding="utf-8") as f:
-        f.write(dump(task, root, rec["stages"]))
+    file = path(home, root, task)
+    with open(file + ".lock", "a", encoding="utf-8") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield file
+
+
+def save(file, root, task, rec):
+    fd, temp = tempfile.mkstemp(dir=os.path.dirname(file))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(dump(task, root, rec["stages"]))
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(temp, file)
+    finally:
+        try:
+            os.unlink(temp)
+        except FileNotFoundError:
+            pass
 
 
 def put(home, root, task, kind, note, session, start, end=None, work=""):
@@ -143,12 +164,13 @@ def put(home, root, task, kind, note, session, start, end=None, work=""):
     по его концу) кладётся сразу с концом. Возвращает путь записи."""
     if kind not in KINDS:
         raise ValueError("неизвестный вид деятельности %r" % kind)
-    rec = load(path(home, root, task))
-    rec["stages"].append({"kind": kind, "start": stamp(start), "note": note,
-                          "session": session, "end": stamp(end) if end else "",
-                          "work": work})
-    save(home, root, task, rec)
-    return path(home, root, task)
+    with locked_record(home, root, task) as file:
+        rec = load(file)
+        rec["stages"].append({"kind": kind, "start": stamp(start), "note": note,
+                              "session": session, "end": stamp(end) if end else "",
+                              "work": work})
+        save(file, root, task, rec)
+        return file
 
 
 def live(home, root, task):
@@ -194,22 +216,18 @@ def close(home, root, task, kind, end, extra="", work="", model=""):
     названа, вписывается в текст записи без исполнителя: спавн без параметра
     model её не знал, а транскрипт субагента по его концу знает. Возвращает
     True, когда этап закрыт."""
-    rec = load(path(home, root, task))
-    own = None
-    for s in reversed(rec["stages"]):
-        if not s["end"] and s["kind"] == kind:
-            own = s
-            break
-    if own is None:
-        return False
-    if work and own["work"] and own["work"] != work:
-        return False
-    own["end"] = stamp(end)
-    own["note"] = name_executor(own["note"], model)
-    if extra:
-        own["note"] = (own["note"] + ", " + extra) if own["note"] else extra
-    save(home, root, task, rec)
-    return True
+    with locked_record(home, root, task) as file:
+        rec = load(file)
+        own = next((stage for stage in reversed(rec["stages"])
+                    if not stage["end"] and stage["kind"] == kind), None)
+        if own is None or (work and own["work"] and own["work"] != work):
+            return False
+        own["end"] = stamp(end)
+        own["note"] = name_executor(own["note"], model)
+        if extra:
+            own["note"] = (own["note"] + ", " + extra) if own["note"] else extra
+        save(file, root, task, rec)
+        return True
 
 
 TURNS_RE = re.compile(r"ходов (\d+)")

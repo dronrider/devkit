@@ -19,8 +19,8 @@
     ]
   },
   "base_sha": "ffda8218845aeafb5fbae87ea9e32dd35289cd2a",
-  "code_hash": "0143d6ac0d5de5cc10491577fa7d1524cae9c35a4d04168ce05f95b79404bc27",
-  "head_sha": "2142bb431cdbe8dde81e47603d48b12571955fbf",
+  "code_hash": "3ce7061d1529953f258eb0cfeec6d4366344201a24675a0289bb7d34d98d2e7d",
+  "head_sha": "bad6074110f446231afb0b7ae9adeb905322ec9f",
   "id": "DK-1839",
   "rules": [
     {
@@ -4154,24 +4154,24 @@
           }
         },
         {
-          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:41#TestDK1839Link",
+          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:46#TestDK1839Link",
           "check": "result",
           "result": "not_applicable",
-          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:41",
+          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:46",
           "observation": "Сигнатура func TestDK1839Link(t *testing.T) не возвращает значения. Исход сценария сообщает тестовый раннер."
         },
         {
-          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:111#TestDK1839Journal",
+          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:116#TestDK1839Journal",
           "check": "result",
           "result": "not_applicable",
-          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:111",
+          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:116",
           "observation": "Сигнатура func TestDK1839Journal(t *testing.T) не возвращает значения. Исход сценария сообщает тестовый раннер."
         },
         {
-          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:214#TestDK1839New",
+          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:219#TestDK1839New",
           "check": "result",
           "result": "not_applicable",
-          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:214",
+          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:219",
           "observation": "Сигнатура func TestDK1839New(t *testing.T) не возвращает значения. Исход сценария сообщает тестовый раннер."
         },
         {
@@ -4420,17 +4420,17 @@
           "observation": "Сигнатура func TestReviewResumeReservesNewTargetsWithTheSameCause(t *testing.T) не возвращает значения. Исход сценария сообщает тестовый раннер."
         },
         {
-          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:11#runDK1839Fixture",
+          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:12#runDK1839Fixture",
           "check": "result",
           "result": "not_applicable",
-          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:11",
+          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:12",
           "observation": "В сигнатуре отсутствует список возвращаемых значений. Исходная сигнатура: func runDK1839Fixture(t *testing.T, source, scenario string)"
         },
         {
-          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:27#expectDK1839Diagnostic",
+          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:32#expectDK1839Diagnostic",
           "check": "result",
           "result": "not_applicable",
-          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:27",
+          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:32",
           "observation": "В сигнатуре отсутствует список возвращаемых значений. Исходная сигнатура: func expectDK1839Diagnostic(t *testing.T, err error, want string)"
         },
         {
@@ -9732,24 +9732,6 @@
           }
         },
         {
-          "object": "kit/skills/review/audit_progress.py:31#save_partial",
-          "check": "writes",
-          "result": "pending",
-          "location": "kit/skills/review/audit_progress.py:77",
-          "observation": "Какая проверяемая форма свяжет вызов write_partial_summary, атомарную публикацию и чтение частичного итога?",
-          "facts": {
-            "question": [
-              {
-                "location": "kit/skills/review/audit_progress.py:77",
-                "text": "Какая проверяемая форма свяжет вызов write_partial_summary, атомарную публикацию и чтение частичного итога?",
-                "value": "write_partial_summary"
-              }
-            ]
-          },
-          "kind": "flow",
-          "heading": "### Открытые подпроверки имён"
-        },
-        {
           "object": "kit/skills/review/audit_progress.py:94#run_queue",
           "check": "writes",
           "location": "kit/skills/review/audit_progress.py:111",
@@ -11243,162 +11225,131 @@
           "observation": "Тест передаёт значения из таблицы в rejectedNameEvidenceIssues и читает список причин. Пакет не передаётся записи отчёта."
         },
         {
-          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:11#runDK1839Fixture",
-          "check": "meaning",
-          "result": "checked",
-          "symbol": "runDK1839Fixture",
-          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:11",
-          "observation": "Сохраняет исходник и сценарий во временный каталог и запускает Go тест контрольной фикстуры DK-1839.",
-          "word_checks": [
-            {
-              "word": "run",
-              "meaning": "run в проверяемом сценарии",
-              "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:20",
-              "fact": "Запускает Go test с двумя созданными файлами.",
-              "result": "checked"
-            },
-            {
-              "word": "DK1839",
-              "meaning": "DK1839 в проверяемом сценарии",
-              "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:14",
-              "fact": "В отдельном каталоге записываются sample.go и sample_test.go для проверки DK-1839.",
-              "result": "checked"
-            },
-            {
-              "word": "Fixture",
-              "meaning": "Fixture в проверяемом сценарии",
-              "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:14",
-              "fact": "В отдельном каталоге записываются sample.go и sample_test.go для проверки DK-1839.",
-              "result": "checked"
-            }
-          ]
-        },
-        {
-          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:27#expectDK1839Diagnostic",
+          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:32#expectDK1839Diagnostic",
           "check": "meaning",
           "result": "checked",
           "symbol": "expectDK1839Diagnostic",
-          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:27",
+          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:32",
           "observation": "Сверяет наблюдаемую ошибку контрольной пробы со строкой ожидаемой диагностики.",
           "word_checks": [
             {
               "word": "expect",
               "meaning": "expect в проверяемом сценарии",
-              "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:29",
+              "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:34",
               "fact": "Пустое ожидание требует nil, иначе сравнивается подстрока.",
               "result": "checked"
             },
             {
               "word": "DK1839",
               "meaning": "DK1839 в проверяемом сценарии",
-              "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:35",
+              "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:40",
               "fact": "Несовпадение диагностики роняет тест, совпадение логируется.",
               "result": "checked"
             },
             {
               "word": "Diagnostic",
               "meaning": "Diagnostic в проверяемом сценарии",
-              "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:35",
+              "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:40",
               "fact": "Несовпадение диагностики роняет тест, совпадение логируется.",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:27#expectDK1839Diagnostic",
+          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:32#expectDK1839Diagnostic",
           "check": "writes",
           "result": "not_applicable",
-          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:35",
+          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:40",
           "observation": "Проверка только сравнивает входные error и строку. При несовпадении сообщает отказ через testing.T."
         },
         {
-          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:41#TestDK1839Link",
+          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:46#TestDK1839Link",
           "check": "meaning",
           "result": "checked",
           "symbol": "TestDK1839Link",
-          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:41",
+          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:46",
           "observation": "Повторяет исходный отказ доказательства os.Link и сравнивает его с контролем осознанной подмены операции.",
           "word_checks": [
             {
               "word": "Test",
               "meaning": "Test в проверяемом сценарии",
-              "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:86",
+              "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:91",
               "fact": "Сценарий DK-1839 меняет os.Link на контрольный вызов и сверяет поведение файлов.",
               "result": "checked"
             },
             {
               "word": "DK1839",
               "meaning": "DK1839 в проверяемом сценарии",
-              "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:86",
+              "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:91",
               "fact": "Сценарий DK-1839 меняет os.Link на контрольный вызов и сверяет поведение файлов.",
               "result": "checked"
             },
             {
               "word": "Link",
               "meaning": "Link в проверяемом сценарии",
-              "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:86",
+              "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:91",
               "fact": "Сценарий DK-1839 меняет os.Link на контрольный вызов и сверяет поведение файлов.",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:111#TestDK1839Journal",
+          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:116#TestDK1839Journal",
           "check": "meaning",
           "result": "checked",
           "symbol": "TestDK1839Journal",
-          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:111",
+          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:116",
           "observation": "Повторяет исходный отказ доказательства сохранения журнала и сверяет чтение и ошибку.",
           "word_checks": [
             {
               "word": "Test",
               "meaning": "Test в проверяемом сценарии",
-              "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:200",
+              "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:205",
               "fact": "Контроль декодирует сохранённый журнал, ниже проверяет ошибку записи при занятом пути.",
               "result": "checked"
             },
             {
               "word": "DK1839",
               "meaning": "DK1839 в проверяемом сценарии",
-              "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:200",
+              "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:205",
               "fact": "Контроль декодирует сохранённый журнал, ниже проверяет ошибку записи при занятом пути.",
               "result": "checked"
             },
             {
               "word": "Journal",
               "meaning": "Journal в проверяемом сценарии",
-              "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:200",
+              "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:205",
               "fact": "Контроль декодирует сохранённый журнал, ниже проверяет ошибку записи при занятом пути.",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:214#TestDK1839New",
+          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:219#TestDK1839New",
           "check": "meaning",
           "result": "checked",
           "symbol": "TestDK1839New",
-          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:214",
+          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:219",
           "observation": "Повторяет исходный отказ доказательства записи конструктора и сверяет реальные данные на выходе.",
           "word_checks": [
             {
               "word": "Test",
               "meaning": "Test в проверяемом сценарии",
-              "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:219",
+              "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:224",
               "fact": "Фикстура New записывает value в новый объект, который затем читает consume.",
               "result": "checked"
             },
             {
               "word": "DK1839",
               "meaning": "DK1839 в проверяемом сценарии",
-              "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:219",
+              "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:224",
               "fact": "Фикстура New записывает value в новый объект, который затем читает consume.",
               "result": "checked"
             },
             {
               "word": "New",
               "meaning": "New в проверяемом сценарии",
-              "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:219",
+              "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:224",
               "fact": "Фикстура New записывает value в новый объект, который затем читает consume.",
               "result": "checked"
             }
@@ -34905,62 +34856,6 @@
           "heading": "### Открытые подпроверки имён"
         },
         {
-          "object": "kit/skills/review/audit_progress.py:81#write_partial_summary",
-          "check": "meaning",
-          "result": "checked",
-          "location": "kit/skills/review/audit_progress.py:81",
-          "symbol": "write_partial_summary",
-          "observation": "Пишет частичный итог во временный файл и переносит его на выбранный путь.",
-          "word_checks": [
-            {
-              "word": "write",
-              "meaning": "файловая запись",
-              "fact": "Текст записывается в файловый дескриптор временного файла.",
-              "location": "kit/skills/review/audit_progress.py:87",
-              "result": "checked"
-            },
-            {
-              "word": "partial",
-              "meaning": "частичный путь",
-              "fact": "Входной путь выбирается при существовании основного итога.",
-              "location": "kit/skills/review/audit_progress.py:76",
-              "result": "checked"
-            },
-            {
-              "word": "summary",
-              "meaning": "итог ревью",
-              "fact": "Записанный Markdown читается регрессионным тестом по пути частичного итога.",
-              "location": "kit/skills/review/audit_progress_test.py:154",
-              "result": "checked"
-            }
-          ]
-        },
-        {
-          "object": "kit/skills/review/audit_progress.py:81#write_partial_summary",
-          "check": "result",
-          "result": "not_applicable",
-          "location": "kit/skills/review/audit_progress.py:88",
-          "observation": "Функция выполняет эффект и завершает вызов без явного возвращаемого значения."
-        },
-        {
-          "object": "kit/skills/review/audit_progress.py:81#write_partial_summary",
-          "check": "writes",
-          "result": "pending",
-          "location": "kit/skills/review/audit_progress.py:88",
-          "observation": "Какая проверяемая форма свяжет destination в os.replace и последующее чтение опубликованного Markdown?",
-          "facts": {
-            "question": [
-              {
-                "location": "kit/skills/review/audit_progress.py:88",
-                "text": "Какая проверяемая форма свяжет destination в os.replace и последующее чтение опубликованного Markdown?",
-                "value": "destination"
-              }
-            ]
-          },
-          "kind": "flow",
-          "heading": "### Открытые подпроверки имён"
-        },
-        {
           "object": "internal/reviewaudit/naming_assignment_handler.go:283#handlerMuxUse",
           "check": "result",
           "result": "checked",
@@ -38296,6 +38191,501 @@
               ]
             }
           }
+        },
+        {
+          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:12#runDK1839Fixture",
+          "check": "meaning",
+          "result": "checked",
+          "symbol": "runDK1839Fixture",
+          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:12",
+          "observation": "Записывает исходник и сценарий во временные Go-файлы и запускает их через go test.",
+          "word_checks": [
+            {
+              "word": "run",
+              "meaning": "run в проверяемом сценарии",
+              "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:25",
+              "fact": "Запускает Go test с двумя созданными файлами.",
+              "result": "checked"
+            },
+            {
+              "word": "DK1839",
+              "meaning": "DK1839 в проверяемом сценарии",
+              "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:15",
+              "fact": "В отдельном каталоге записываются sample.go и sample_test.go для проверки DK-1839.",
+              "result": "checked"
+            },
+            {
+              "word": "Fixture",
+              "meaning": "Fixture в проверяемом сценарии",
+              "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:15",
+              "fact": "Два файла получают исходник и сценарий. Дочерний go test читает их из того же каталога.",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:12#runDK1839Fixture",
+          "check": "writes",
+          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:15",
+          "observation": "Временная фикстура состоит из sample.go и sample_test.go. После прямой записи go test читает оба файла из root.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "run",
+              "DK1839",
+              "Fixture"
+            ],
+            "actual": "filepath.Join(root, \"sample.go\")",
+            "actual_at": "internal/reviewaudit/testdata/dk1839_repro_test.go:15",
+            "proof": {
+              "expression": "os.WriteFile(filepath.Join(root, \"sample.go\"), []byte(source), 0644)",
+              "words": [
+                {
+                  "word": "run",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:15",
+                    "quote": "os.WriteFile(filepath.Join(root, \"sample.go\"), []byte(source), 0644)",
+                    "value": "filepath.Join(root, \"sample.go\")",
+                    "text": "Временная фикстура состоит из sample.go и sample_test.go. После прямой записи go test читает оба файла из root."
+                  }
+                },
+                {
+                  "word": "DK1839",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:15",
+                    "quote": "os.WriteFile(filepath.Join(root, \"sample.go\"), []byte(source), 0644)",
+                    "value": "filepath.Join(root, \"sample.go\")",
+                    "text": "Временная фикстура состоит из sample.go и sample_test.go. После прямой записи go test читает оба файла из root."
+                  }
+                },
+                {
+                  "word": "Fixture",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:15",
+                    "quote": "os.WriteFile(filepath.Join(root, \"sample.go\"), []byte(source), 0644)",
+                    "value": "filepath.Join(root, \"sample.go\")",
+                    "text": "Временная фикстура состоит из sample.go и sample_test.go. После прямой записи go test читает оба файла из root."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Fixture",
+            "target": "filepath.Join(root, \"sample.go\")",
+            "value": "[]byte(source)",
+            "write_at": "internal/reviewaudit/testdata/dk1839_repro_test.go:15",
+            "file": {
+              "path": "filepath.Join(root, \"sample.go\")",
+              "role": "destination"
+            },
+            "calls": []
+          }
+        },
+        {
+          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:46#TestDK1839Link",
+          "check": "writes",
+          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:15",
+          "observation": "Проверка жёсткой ссылки передаёт подготовленный исходник и отрицательный контроль. Помощник записывает их во временные Go-файлы перед запуском.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "Test",
+              "DK1839",
+              "Link"
+            ],
+            "actual": "filepath.Join(root, \"sample.go\")",
+            "actual_at": "internal/reviewaudit/testdata/dk1839_repro_test.go:15",
+            "proof": {
+              "expression": "os.WriteFile(filepath.Join(root, \"sample.go\"), []byte(source), 0644)",
+              "words": [
+                {
+                  "word": "Test",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:15",
+                    "quote": "os.WriteFile(filepath.Join(root, \"sample.go\"), []byte(source), 0644)",
+                    "value": "filepath.Join(root, \"sample.go\")",
+                    "text": "Проверка жёсткой ссылки передаёт подготовленный исходник и отрицательный контроль. Помощник записывает их во временные Go-файлы перед запуском."
+                  }
+                },
+                {
+                  "word": "DK1839",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:15",
+                    "quote": "os.WriteFile(filepath.Join(root, \"sample.go\"), []byte(source), 0644)",
+                    "value": "filepath.Join(root, \"sample.go\")",
+                    "text": "Проверка жёсткой ссылки передаёт подготовленный исходник и отрицательный контроль. Помощник записывает их во временные Go-файлы перед запуском."
+                  }
+                },
+                {
+                  "word": "Link",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:15",
+                    "quote": "os.WriteFile(filepath.Join(root, \"sample.go\"), []byte(source), 0644)",
+                    "value": "filepath.Join(root, \"sample.go\")",
+                    "text": "Проверка жёсткой ссылки передаёт подготовленный исходник и отрицательный контроль. Помощник записывает их во временные Go-файлы перед запуском."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Link",
+            "target": "filepath.Join(root, \"sample.go\")",
+            "value": "[]byte(source)",
+            "write_at": "internal/reviewaudit/testdata/dk1839_repro_test.go:15",
+            "file": {
+              "path": "filepath.Join(root, \"sample.go\")",
+              "role": "destination"
+            },
+            "calls": [
+              {
+                "at": "internal/reviewaudit/testdata/dk1839_repro_test.go:97",
+                "declaration": "internal/reviewaudit/testdata/dk1839_repro_test.go:12",
+                "bindings": [
+                  {
+                    "parameter": "t",
+                    "argument": "t"
+                  },
+                  {
+                    "parameter": "source",
+                    "argument": "replacement"
+                  },
+                  {
+                    "parameter": "scenario",
+                    "argument": "behavior"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:116#TestDK1839Journal",
+          "check": "writes",
+          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:15",
+          "observation": "Сценарий журнала записывает переданные исходники во временный каталог. В них проверяются путь, сохранённые байты и обработка ошибки.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "Test",
+              "DK1839",
+              "Journal"
+            ],
+            "actual": "filepath.Join(root, \"sample.go\")",
+            "actual_at": "internal/reviewaudit/testdata/dk1839_repro_test.go:15",
+            "proof": {
+              "expression": "os.WriteFile(filepath.Join(root, \"sample.go\"), []byte(source), 0644)",
+              "words": [
+                {
+                  "word": "Test",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:15",
+                    "quote": "os.WriteFile(filepath.Join(root, \"sample.go\"), []byte(source), 0644)",
+                    "value": "filepath.Join(root, \"sample.go\")",
+                    "text": "Сценарий журнала записывает переданные исходники во временный каталог. В них проверяются путь, сохранённые байты и обработка ошибки."
+                  }
+                },
+                {
+                  "word": "DK1839",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:15",
+                    "quote": "os.WriteFile(filepath.Join(root, \"sample.go\"), []byte(source), 0644)",
+                    "value": "filepath.Join(root, \"sample.go\")",
+                    "text": "Сценарий журнала записывает переданные исходники во временный каталог. В них проверяются путь, сохранённые байты и обработка ошибки."
+                  }
+                },
+                {
+                  "word": "Journal",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:15",
+                    "quote": "os.WriteFile(filepath.Join(root, \"sample.go\"), []byte(source), 0644)",
+                    "value": "filepath.Join(root, \"sample.go\")",
+                    "text": "Сценарий журнала записывает переданные исходники во временный каталог. В них проверяются путь, сохранённые байты и обработка ошибки."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Journal",
+            "target": "filepath.Join(root, \"sample.go\")",
+            "value": "[]byte(source)",
+            "write_at": "internal/reviewaudit/testdata/dk1839_repro_test.go:15",
+            "file": {
+              "path": "filepath.Join(root, \"sample.go\")",
+              "role": "destination"
+            },
+            "calls": [
+              {
+                "at": "internal/reviewaudit/testdata/dk1839_repro_test.go:213",
+                "declaration": "internal/reviewaudit/testdata/dk1839_repro_test.go:12",
+                "bindings": [
+                  {
+                    "parameter": "t",
+                    "argument": "t"
+                  },
+                  {
+                    "parameter": "source",
+                    "argument": "source"
+                  },
+                  {
+                    "parameter": "scenario",
+                    "argument": "scenario"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:219#TestDK1839New",
+          "check": "writes",
+          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:15",
+          "observation": "Тест конструктора записывает исходник и сценарий чтения поля. Процесс Go выполняет обычный прогон и контроль с другим экземпляром.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "Test",
+              "DK1839",
+              "New"
+            ],
+            "actual": "filepath.Join(root, \"sample.go\")",
+            "actual_at": "internal/reviewaudit/testdata/dk1839_repro_test.go:15",
+            "proof": {
+              "expression": "os.WriteFile(filepath.Join(root, \"sample.go\"), []byte(source), 0644)",
+              "words": [
+                {
+                  "word": "Test",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:15",
+                    "quote": "os.WriteFile(filepath.Join(root, \"sample.go\"), []byte(source), 0644)",
+                    "value": "filepath.Join(root, \"sample.go\")",
+                    "text": "Тест конструктора записывает исходник и сценарий чтения поля. Процесс Go выполняет обычный прогон и контроль с другим экземпляром."
+                  }
+                },
+                {
+                  "word": "DK1839",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:15",
+                    "quote": "os.WriteFile(filepath.Join(root, \"sample.go\"), []byte(source), 0644)",
+                    "value": "filepath.Join(root, \"sample.go\")",
+                    "text": "Тест конструктора записывает исходник и сценарий чтения поля. Процесс Go выполняет обычный прогон и контроль с другим экземпляром."
+                  }
+                },
+                {
+                  "word": "New",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:15",
+                    "quote": "os.WriteFile(filepath.Join(root, \"sample.go\"), []byte(source), 0644)",
+                    "value": "filepath.Join(root, \"sample.go\")",
+                    "text": "Тест конструктора записывает исходник и сценарий чтения поля. Процесс Go выполняет обычный прогон и контроль с другим экземпляром."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "New",
+            "target": "filepath.Join(root, \"sample.go\")",
+            "value": "[]byte(source)",
+            "write_at": "internal/reviewaudit/testdata/dk1839_repro_test.go:15",
+            "file": {
+              "path": "filepath.Join(root, \"sample.go\")",
+              "role": "destination"
+            },
+            "calls": [
+              {
+                "at": "internal/reviewaudit/testdata/dk1839_repro_test.go:271",
+                "declaration": "internal/reviewaudit/testdata/dk1839_repro_test.go:12",
+                "bindings": [
+                  {
+                    "parameter": "t",
+                    "argument": "t"
+                  },
+                  {
+                    "parameter": "source",
+                    "argument": "code"
+                  },
+                  {
+                    "parameter": "scenario",
+                    "argument": "fmt.Sprintf(scenario, tc.observed)"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/reviewaudit/inventory_repair.go:65#RepairTargets",
+          "check": "result",
+          "location": "internal/reviewaudit/inventory_repair.go:143",
+          "result": "checked",
+          "observation": "Успешный путь передаёт вызывающему сообщение о восстановленном перечне и архиве прежнего отчёта. Обёртка CLI возвращает эту строку без изменения.",
+          "object_comparison": {
+            "expected": [
+              "Repair",
+              "Targets"
+            ],
+            "actual": "Sprintf",
+            "actual_at": "internal/reviewaudit/inventory_repair.go:143",
+            "proof": {
+              "expression": "fmt.Sprintf(\"targets восстановлены; доказательства и выводы сохранены; прежний отчёт: %s\", backup)",
+              "type": "string",
+              "words": [
+                {
+                  "word": "Repair",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/inventory_repair.go:143",
+                    "quote": "fmt.Sprintf(\"targets восстановлены; доказательства и выводы сохранены; прежний отчёт: %s\", backup)",
+                    "value": "fmt.Sprintf(\"targets восстановлены; доказательства и выводы сохранены; прежний отчёт: %s\", backup)",
+                    "text": "Сообщение формируется только после успешной замены отчёта."
+                  }
+                },
+                {
+                  "word": "Targets",
+                  "role": "object",
+                  "fact": {
+                    "location": "internal/reviewaudit/inventory_repair.go:143",
+                    "quote": "fmt.Sprintf(\"targets восстановлены; доказательства и выводы сохранены; прежний отчёт: %s\", backup)",
+                    "value": "fmt.Sprintf(\"targets восстановлены; доказательства и выводы сохранены; прежний отчёт: %s\", backup)",
+                    "text": "Строка сообщает о восстановлении перечня targets и называет архив."
+                  }
+                }
+              ]
+            }
+          },
+          "result_evidence": {
+            "word": "Targets",
+            "returned": "fmt.Sprintf(\"targets восстановлены; доказательства и выводы сохранены; прежний отчёт: %s\", backup)",
+            "return_at": "internal/reviewaudit/inventory_repair.go:143",
+            "consumer": "cmdReviewAuditRepair",
+            "consumer_at": "tools/taskctl/reviewaudit.go:40",
+            "flow": {
+              "caller": "tools/taskctl/reviewaudit.go:32",
+              "call_at": "tools/taskctl/reviewaudit.go:40",
+              "use_expression": "reviewaudit.RepairTargets(reviewCodeDir(root, start), path, id, request, summary)"
+            }
+          }
+        },
+        {
+          "object": "kit/skills/review/audit_progress.py:81#write_text_file",
+          "check": "meaning",
+          "result": "checked",
+          "location": "kit/skills/review/audit_progress.py:81",
+          "symbol": "write_text_file",
+          "observation": "Записывает переданные строки UTF-8 во временный файл и публикует его по переданному пути.",
+          "word_checks": [
+            {
+              "word": "write",
+              "meaning": "запись",
+              "fact": "Метод write получает объединённые строки.",
+              "location": "kit/skills/review/audit_progress.py:87",
+              "result": "checked"
+            },
+            {
+              "word": "text",
+              "meaning": "текст",
+              "fact": "Выход открыт в текстовом режиме с кодировкой UTF-8.",
+              "location": "kit/skills/review/audit_progress.py:85",
+              "result": "checked"
+            },
+            {
+              "word": "file",
+              "meaning": "файл",
+              "fact": "Временный файл заменяет файл назначения.",
+              "location": "kit/skills/review/audit_progress.py:88",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "kit/skills/review/audit_progress.py:81#write_text_file",
+          "check": "result",
+          "result": "not_applicable",
+          "location": "kit/skills/review/audit_progress.py:81",
+          "observation": "Успех означает запись файла, функция не возвращает данных. Сбой передаётся вызывающему как исключение."
+        },
+        {
+          "object": "kit/skills/review/audit_progress.py:81#write_text_file",
+          "check": "writes",
+          "result": "checked",
+          "location": "kit/skills/review/audit_progress.py:88",
+          "observation": "После закрытия временного файла os.replace атомарно публикует текст по destination. В тесте частичный итог читается по возвращённому пути.",
+          "object_comparison": {
+            "expected": [
+              "text",
+              "file"
+            ],
+            "actual": "destination",
+            "actual_at": "kit/skills/review/audit_progress.py:88",
+            "proof": {
+              "expression": "os.replace(temporary, destination)",
+              "words": [
+                {
+                  "word": "text",
+                  "role": "context",
+                  "fact": {
+                    "location": "kit/skills/review/audit_progress.py:88",
+                    "quote": "os.replace(temporary, destination)",
+                    "value": "temporary",
+                    "text": "Перед заменой временный файл получил объединённые строки на строке 87."
+                  }
+                },
+                {
+                  "word": "file",
+                  "role": "object",
+                  "fact": {
+                    "location": "kit/skills/review/audit_progress.py:88",
+                    "quote": "os.replace(temporary, destination)",
+                    "value": "destination",
+                    "text": "Замена публикует файл по указанному пути."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "file",
+            "target": "destination",
+            "value": "os.replace(temporary, destination)",
+            "write_at": "kit/skills/review/audit_progress.py:88",
+            "file": {
+              "path": "destination",
+              "role": "destination"
+            }
+          }
+        },
+        {
+          "object": "kit/skills/review/audit_progress.py:31#save_partial",
+          "check": "writes",
+          "result": "pending",
+          "location": "kit/skills/review/audit_progress.py:77",
+          "observation": "Какая проверяемая форма свяжет вызов write_text_file, атомарную публикацию и чтение частичного итога?",
+          "facts": {
+            "question": [
+              {
+                "location": "kit/skills/review/audit_progress.py:77",
+                "text": "Какая проверяемая форма свяжет вызов write_text_file, атомарную публикацию и чтение частичного итога?",
+                "value": "write_text_file"
+              }
+            ]
+          },
+          "kind": "flow",
+          "heading": "### Открытые подпроверки имён"
         }
       ],
       "files": [
@@ -38735,11 +39125,11 @@
         {
           "path": "internal/reviewaudit/testdata/dk1839_repro_test.go",
           "objects": [
-            "internal/reviewaudit/testdata/dk1839_repro_test.go:11#runDK1839Fixture",
-            "internal/reviewaudit/testdata/dk1839_repro_test.go:27#expectDK1839Diagnostic",
-            "internal/reviewaudit/testdata/dk1839_repro_test.go:41#TestDK1839Link",
-            "internal/reviewaudit/testdata/dk1839_repro_test.go:111#TestDK1839Journal",
-            "internal/reviewaudit/testdata/dk1839_repro_test.go:214#TestDK1839New"
+            "internal/reviewaudit/testdata/dk1839_repro_test.go:12#runDK1839Fixture",
+            "internal/reviewaudit/testdata/dk1839_repro_test.go:32#expectDK1839Diagnostic",
+            "internal/reviewaudit/testdata/dk1839_repro_test.go:46#TestDK1839Link",
+            "internal/reviewaudit/testdata/dk1839_repro_test.go:116#TestDK1839Journal",
+            "internal/reviewaudit/testdata/dk1839_repro_test.go:219#TestDK1839New"
           ]
         },
         {
@@ -38772,7 +39162,7 @@
             "kit/skills/review/audit_progress.py:231#diagnostic",
             "kit/skills/review/audit_progress.py:233#reason",
             "kit/skills/review/audit_progress.py:26#publish_partial_summary",
-            "kit/skills/review/audit_progress.py:81#write_partial_summary"
+            "kit/skills/review/audit_progress.py:81#write_text_file"
           ]
         },
         {
@@ -39160,11 +39550,11 @@
         "internal/reviewaudit/template.go:12#EvidenceTemplates",
         "internal/reviewaudit/template.go:114#fillNameExpectationTemplate",
         "internal/reviewaudit/template.go:244#fillEvidenceTemplate",
-        "internal/reviewaudit/testdata/dk1839_repro_test.go:11#runDK1839Fixture",
-        "internal/reviewaudit/testdata/dk1839_repro_test.go:27#expectDK1839Diagnostic",
-        "internal/reviewaudit/testdata/dk1839_repro_test.go:41#TestDK1839Link",
-        "internal/reviewaudit/testdata/dk1839_repro_test.go:111#TestDK1839Journal",
-        "internal/reviewaudit/testdata/dk1839_repro_test.go:214#TestDK1839New",
+        "internal/reviewaudit/testdata/dk1839_repro_test.go:12#runDK1839Fixture",
+        "internal/reviewaudit/testdata/dk1839_repro_test.go:32#expectDK1839Diagnostic",
+        "internal/reviewaudit/testdata/dk1839_repro_test.go:46#TestDK1839Link",
+        "internal/reviewaudit/testdata/dk1839_repro_test.go:116#TestDK1839Journal",
+        "internal/reviewaudit/testdata/dk1839_repro_test.go:219#TestDK1839New",
         "internal/taskstate/state.go:140#ReadSnapshot",
         "tools/agentctl/attest.go:75#loadRuntimePolicy",
         "tools/agentctl/attest.go:143#observeRuntime",
@@ -39245,7 +39635,7 @@
         "kit/skills/review/audit_progress.py:231#diagnostic",
         "kit/skills/review/audit_progress.py:233#reason",
         "kit/skills/review/audit_progress.py:26#publish_partial_summary",
-        "kit/skills/review/audit_progress.py:81#write_partial_summary",
+        "kit/skills/review/audit_progress.py:81#write_text_file",
         "kit/skills/review/audit_progress_test.py:13#mock",
         "kit/skills/review/audit_progress_test.py:21#EXECUTOR",
         "kit/skills/review/audit_progress_test.py:133#test_partial_summary_includes_current_observation_failure",
@@ -40350,29 +40740,29 @@
           "location": "internal/reviewaudit/template.go:244"
         },
         {
-          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:11#runDK1839Fixture",
+          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:12#runDK1839Fixture",
           "symbol": "runDK1839Fixture",
-          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:11"
+          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:12"
         },
         {
-          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:27#expectDK1839Diagnostic",
+          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:32#expectDK1839Diagnostic",
           "symbol": "expectDK1839Diagnostic",
-          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:27"
+          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:32"
         },
         {
-          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:41#TestDK1839Link",
+          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:46#TestDK1839Link",
           "symbol": "TestDK1839Link",
-          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:41"
+          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:46"
         },
         {
-          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:111#TestDK1839Journal",
+          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:116#TestDK1839Journal",
           "symbol": "TestDK1839Journal",
-          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:111"
+          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:116"
         },
         {
-          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:214#TestDK1839New",
+          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:219#TestDK1839New",
           "symbol": "TestDK1839New",
-          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:214"
+          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:219"
         },
         {
           "object": "internal/taskstate/state.go:140#ReadSnapshot",
@@ -42708,58 +43098,52 @@
           "observation": "Привязки параметров читаются в теле. id - internal/reviewaudit/template.go:245, entry - internal/reviewaudit/template.go:245, kind - internal/reviewaudit/template.go:267."
         },
         {
-          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:11#runDK1839Fixture",
-          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:11",
+          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:32#expectDK1839Diagnostic",
+          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:32",
           "result": "checked",
-          "observation": "Привязки параметров читаются в теле. t - internal/reviewaudit/testdata/dk1839_repro_test.go:12, source - internal/reviewaudit/testdata/dk1839_repro_test.go:14, scenario - internal/reviewaudit/testdata/dk1839_repro_test.go:15."
+          "observation": "Привязки параметров читаются в теле. t - internal/reviewaudit/testdata/dk1839_repro_test.go:33, err - internal/reviewaudit/testdata/dk1839_repro_test.go:35, want - internal/reviewaudit/testdata/dk1839_repro_test.go:34."
         },
         {
-          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:27#expectDK1839Diagnostic",
-          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:27",
+          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:46#TestDK1839Link",
+          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:46",
           "result": "checked",
-          "observation": "Привязки параметров читаются в теле. t - internal/reviewaudit/testdata/dk1839_repro_test.go:28, err - internal/reviewaudit/testdata/dk1839_repro_test.go:30, want - internal/reviewaudit/testdata/dk1839_repro_test.go:29."
+          "observation": "Привязки параметров читаются в теле. t - internal/reviewaudit/testdata/dk1839_repro_test.go:90."
         },
         {
-          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:41#TestDK1839Link",
-          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:41",
+          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:90#локальная функция",
+          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:90",
           "result": "checked",
-          "observation": "Привязки параметров читаются в теле. t - internal/reviewaudit/testdata/dk1839_repro_test.go:85."
+          "observation": "Привязки параметров читаются в теле. t - internal/reviewaudit/testdata/dk1839_repro_test.go:97."
         },
         {
-          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:85#локальная функция",
-          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:85",
+          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:116#TestDK1839Journal",
+          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:116",
           "result": "checked",
-          "observation": "Привязки параметров читаются в теле. t - internal/reviewaudit/testdata/dk1839_repro_test.go:92."
+          "observation": "Привязки параметров читаются в теле. t - internal/reviewaudit/testdata/dk1839_repro_test.go:173."
         },
         {
-          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:111#TestDK1839Journal",
-          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:111",
+          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:183#локальная функция",
+          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:183",
           "result": "checked",
-          "observation": "Привязки параметров читаются в теле. t - internal/reviewaudit/testdata/dk1839_repro_test.go:168."
+          "observation": "Привязки параметров читаются в теле. t - internal/reviewaudit/testdata/dk1839_repro_test.go:184."
         },
         {
-          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:178#локальная функция",
-          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:178",
+          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:189#локальная функция",
+          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:189",
           "result": "checked",
-          "observation": "Привязки параметров читаются в теле. t - internal/reviewaudit/testdata/dk1839_repro_test.go:179."
+          "observation": "Привязки параметров читаются в теле. t - internal/reviewaudit/testdata/dk1839_repro_test.go:213."
         },
         {
-          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:184#локальная функция",
-          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:184",
+          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:219#TestDK1839New",
+          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:219",
           "result": "checked",
-          "observation": "Привязки параметров читаются в теле. t - internal/reviewaudit/testdata/dk1839_repro_test.go:208."
+          "observation": "Привязки параметров читаются в теле. t - internal/reviewaudit/testdata/dk1839_repro_test.go:240."
         },
         {
-          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:214#TestDK1839New",
-          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:214",
+          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:240#локальная функция",
+          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:240",
           "result": "checked",
-          "observation": "Привязки параметров читаются в теле. t - internal/reviewaudit/testdata/dk1839_repro_test.go:235."
-        },
-        {
-          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:235#локальная функция",
-          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:235",
-          "result": "checked",
-          "observation": "Привязки параметров читаются в теле. t - internal/reviewaudit/testdata/dk1839_repro_test.go:237."
+          "observation": "Привязки параметров читаются в теле. t - internal/reviewaudit/testdata/dk1839_repro_test.go:242."
         },
         {
           "object": "internal/taskstate/state.go:140#ReadSnapshot",
@@ -43120,6 +43504,12 @@
           "location": "internal/reviewaudit/naming_effect.go:480",
           "result": "checked",
           "observation": "Параметры участвуют в проверке. scope и field дают выбор поля на naming_effect.go:470, binding даёт объявление на naming_effect.go:476, fn и write ограничивают переиспользование экземпляра на naming_effect.go:514."
+        },
+        {
+          "object": "internal/reviewaudit/testdata/dk1839_repro_test.go:12#runDK1839Fixture",
+          "location": "internal/reviewaudit/testdata/dk1839_repro_test.go:12",
+          "result": "checked",
+          "observation": "t выбирает временный каталог на строке 14 и сообщает об ошибке. source записывается в sample.go на строке 15. scenario записывается в sample_test.go на строке 18."
         }
       ],
       "id": "common-style:STYLE-006",

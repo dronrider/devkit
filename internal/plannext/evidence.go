@@ -363,8 +363,15 @@ func (s *task) merged() bool {
 	if len(shas) == 0 {
 		return false
 	}
-	_, err := git(s.root, "merge-base", "--is-ancestor", shas[0], s.ctx.Main)
-	return err == nil
+	// В строке слияния коммиты перечислены от нового к старому.
+	newer := s.ctx.Main
+	for _, sha := range shas {
+		if _, err := git(s.root, "merge-base", "--is-ancestor", sha, newer); err != nil {
+			return false
+		}
+		newer = sha
+	}
+	return true
 }
 
 func (s *task) verify() error {

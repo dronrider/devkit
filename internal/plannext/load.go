@@ -30,7 +30,7 @@ type task struct {
 	autonomous, diffKnown              bool
 	paths                              []string
 	boardDoc, workBaseDoc              string
-	hasTaskTree                        bool
+	hasTaskTree, failedCheck           bool
 	subject, head                      string
 	fatal                              outcome
 	hold                               *Hold
@@ -142,6 +142,7 @@ func (s *task) readBoard() error {
 		}
 	}
 	s.section = section
+	s.failedCheck = strings.Contains(title, "[провал: ")
 	s.accept = accept.KindOf(title)
 	s.ctx = trace.Ctx{ID: s.id, Root: s.root, Link: link, Accept: s.accept, Again: "этап"}
 	s.snapshot, err = plans.ReadTask(s.root, s.id)
@@ -259,6 +260,10 @@ func (s *task) readTree() error {
 func (s *task) readMergedTree() error {
 	shas := taskform.LatestMergedShas(s.boardDoc)
 	if len(shas) == 0 || !s.merged() {
+		return nil
+	}
+	// До новой ветки после возврата в работу в карточке ещё лежит прошлый выкат.
+	if s.section == "in-progress" && (s.failedCheck || taskform.SmokeCovers(s.boardDoc)) {
 		return nil
 	}
 	head, err := git(s.root, "rev-parse", "--verify", shas[0]+"^{commit}")

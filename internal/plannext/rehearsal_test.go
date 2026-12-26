@@ -57,13 +57,19 @@ func TestRehearsalMerged(t *testing.T) {
 		step("verify", trace.WordVerify, plans.ConfirmAuto) + "after = [\"rehearsal\"]\n"
 	root, tree := fixture(t, stages, true)
 	head, doc := rehearseCode(t, tree)
+	previous, err := git(tree, "rev-parse", "HEAD^")
+	if err != nil {
+		t.Fatal(err)
+	}
 	g(t, root, "merge", "--ff-only", "xr-005-fixture")
 	g(t, root, "worktree", "remove", tree)
 	put(t, root, card, doc)
 	t.Run("нет записи", func(t *testing.T) { want(t, root, Stopped, "rehearsal") })
 	put(t, root, card, doc+"\n## Выкат\n\n- Слито: deadbeef\n")
 	want(t, root, Stopped, "rehearsal")
-	put(t, root, card, doc+"\n## Выкат\n\n- 2026-12-25 слито: "+head[:10]+"\n")
+	put(t, root, card, doc+"\n## Выкат\n\n- 2026-12-25 слито: "+head[:10]+", deadbeef\n")
+	want(t, root, Stopped, "rehearsal")
+	put(t, root, card, doc+"\n## Выкат\n\n- 2026-12-25 слито: "+head[:10]+", "+previous[:10]+"\n")
 	board := strings.Replace(testBoard, "## Check\n\nНет.", "", 1)
 	put(t, root, "docs/TASKS.md", strings.Replace(board, "## In progress", "## In progress\n\nНет.\n\n## Check", 1))
 	g(t, root, "commit", "-qam", "release")
@@ -78,8 +84,9 @@ func TestRehearsalMerged(t *testing.T) {
 	if before.Progress != after.Progress {
 		t.Fatal("чужой коммит сменил решение")
 	}
-	put(t, root, "docs/TASKS.md", testBoard)
+	put(t, root, "docs/TASKS.md", strings.Replace(testBoard, "Стенд |", "Стенд [провал: сломан запуск] |", 1))
 	g(t, root, "commit", "-qam", "return")
+	want(t, root, Stopped, "rehearsal")
 	g(t, root, "worktree", "add", "-qb", "xr-005-again", tree)
 	want(t, root, Ready, "rehearsal")
 	put(t, tree, "src.txt", "next\n")

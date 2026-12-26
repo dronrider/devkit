@@ -14,18 +14,18 @@ import (
 	"github.com/dronrider/devkit/internal/reviewaudit"
 )
 
-func transferCheck(item reviewaudit.IncrementalGoal) reviewCheck {
+func transferCheck(item reviewaudit.AuditRefreshGoal) reviewCheck {
 	return reviewCheck{Rule: item.Rule, Object: item.Object, Check: item.Check}
 }
 
-func (s reviewStore) transfer(state reviewWorkState, next reviewWorkState) (reviewaudit.IncrementalResult, error) {
-	var receipt reviewaudit.IncrementalResult
+func (s reviewStore) transfer(state reviewWorkState, next reviewWorkState) (reviewaudit.AuditRefreshResult, error) {
+	var receipt reviewaudit.AuditRefreshResult
 	if _, err := os.Stat(s.audit); os.IsNotExist(err) {
 		return receipt, nil
 	} else if err != nil {
 		return receipt, err
 	}
-	cmd := exec.Command("taskctl", "review", "audit", s.id, "--refresh", "--incremental", "--json", "--base", next.Scope.BaseSHA)
+	cmd := exec.Command("taskctl", "review", "audit", s.id, "--refresh", "--json", "--base", next.Scope.BaseSHA)
 	cmd.Dir, cmd.Stderr = s.tree, os.Stderr
 	body, err := cmd.Output()
 	if err != nil {
@@ -180,9 +180,9 @@ func followUpPlanInputs(previous, current reviewWorkPlan, leadGoal string) ([]re
 	return evidence, true
 }
 
-func (s reviewStore) applyReviewTransfer(old reviewWorkState, next *reviewWorkState, receipt reviewaudit.IncrementalResult, aliases reviewaudit.DelegationRuleAliases) {
+func (s reviewStore) applyReviewTransfer(old reviewWorkState, next *reviewWorkState, receipt reviewaudit.AuditRefreshResult, aliases reviewaudit.DelegationRuleAliases) {
 	identity := func(check reviewCheck) string { return aliases.Normalize(check).Key() }
-	retained := make(map[string]reviewaudit.IncrementalGoal, len(receipt.Retained))
+	retained := make(map[string]reviewaudit.AuditRefreshGoal, len(receipt.Retained))
 	for _, item := range receipt.Retained {
 		retained[identity(transferCheck(item))] = item
 	}

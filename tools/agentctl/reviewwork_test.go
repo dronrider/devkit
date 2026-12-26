@@ -267,10 +267,10 @@ func TestReviewWorkStaleResultAndValidatedTransfer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	receipt := reviewaudit.IncrementalResult{HeadSHA: next.HeadSHA, BaseSHA: base, PreviousHeadSHA: first.Review.Scope.HeadSHA,
+	receipt := reviewaudit.AuditRefreshResult{HeadSHA: next.HeadSHA, BaseSHA: base, PreviousHeadSHA: first.Review.Scope.HeadSHA,
 		PreviousBaseSHA: base, AuditPath: s.audit, AuditSHA: "invalid", CodeHash: next.CodeHash, TaskHash: next.TaskHash,
-		Retained: []reviewaudit.IncrementalGoal{{Rule: first.Review.Checks[0].Rule, Object: first.Review.Checks[0].Object, Check: first.Review.Checks[0].Check, Reason: "граница прежняя"}},
-		Open:     []reviewaudit.IncrementalGoal{{Rule: first.Review.Checks[1].Rule, Object: first.Review.Checks[1].Object, Check: first.Review.Checks[1].Check, Reason: "изменилась зависимость"}}}
+		Retained: []reviewaudit.AuditRefreshGoal{{Rule: first.Review.Checks[0].Rule, Object: first.Review.Checks[0].Object, Check: first.Review.Checks[0].Check, Reason: "граница прежняя"}},
+		Open:     []reviewaudit.AuditRefreshGoal{{Rule: first.Review.Checks[1].Rule, Object: first.Review.Checks[1].Object, Check: first.Review.Checks[1].Check, Reason: "изменилась зависимость"}}}
 	toolDir := t.TempDir()
 	tool := filepath.Join(toolDir, "taskctl")
 	putReceipt := func() {
@@ -279,7 +279,7 @@ func TestReviewWorkStaleResultAndValidatedTransfer(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		script := fmt.Sprintf("#!/bin/sh\ntest \"$*\" = 'review audit T-001 --refresh --incremental --json --base %s' || exit 7\ncat <<'RECEIPT'\n%s\nRECEIPT\n", base, body)
+		script := fmt.Sprintf("#!/bin/sh\ntest \"$*\" = 'review audit T-001 --refresh --json --base %s' || exit 7\ncat <<'RECEIPT'\n%s\nRECEIPT\n", base, body)
 		if err := os.WriteFile(tool, []byte(script), 0700); err != nil {
 			t.Fatal(err)
 		}
@@ -701,7 +701,7 @@ func TestReviewWorkRejectsDuplicateAliasesBeforeIssuingOrAccepting(t *testing.T)
 		t.Fatalf("ворота не распознали повтор в старом плане: %v", err)
 	}
 
-	receipt, err := reviewaudit.RefreshIncrementally(s.tree, s.audit, s.id, job.Review.Scope.BaseSHA, "")
+	receipt, err := reviewaudit.RefreshAudit(s.tree, s.audit, s.id, job.Review.Scope.BaseSHA, "")
 	if err != nil {
 		t.Fatal(err)
 	}

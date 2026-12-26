@@ -42,6 +42,13 @@ func TestFlushToKeepsJournalUntilAccepted(t *testing.T) {
 	if _, err := os.Stat(path); err != nil {
 		t.Fatal(err)
 	}
+	rec, err := LoadChecked(path)
+	if err != nil || rec.SealedCount != 1 || rec.Stages[0].Ended() {
+		t.Fatalf("пакет после отказа карточки: %+v, ошибка %v", rec, err)
+	}
+	if closed, err := Close(home, root, id, WaitEvent, at(10, 10), "поздний конец"); err != nil || closed {
+		t.Fatalf("закрытие переданного этапа: closed=%v, ошибка %v", closed, err)
+	}
 	if _, err := FlushTo(home, root, id, func(Record) error { return nil }); err != nil {
 		t.Fatal(err)
 	}

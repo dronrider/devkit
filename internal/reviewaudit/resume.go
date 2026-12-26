@@ -96,7 +96,15 @@ func ObservationWaitCurrent(root, id, reportDigest string) bool {
 		return false
 	}
 	report, err := readReport(path)
-	return err == nil && report.ID == id && reportDigest == auditReportDigest(report)
+	if err != nil || report.ID != id || reportDigest != auditReportDigest(report) {
+		return false
+	}
+	var current Report
+	if err := current.loadTask(path, ""); err != nil || current.TaskHash != report.TaskHash {
+		return false
+	}
+	code, err := codeSnapshot(root, path, "")
+	return err == nil && code == report.CodeHash
 }
 
 func observationScope(home, root, scope, head string) string {

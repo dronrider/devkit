@@ -14,6 +14,7 @@ type nameWriteScope struct {
 	funcs   map[types.Object]queryFunc
 	active  map[*ast.BlockStmt]bool
 	checked map[nameWriteCall]bool
+	results map[nameWriteCall]map[int]bool
 }
 
 type nameWriteCall struct {
@@ -28,6 +29,9 @@ type nameWriteBindings struct {
 	fresh               map[types.Object]*ast.BlockStmt
 	callables           map[types.Object]nameWriteCallables
 	localVariadicSlices map[types.Object]bool
+	// Each invocation accumulates possible external references by result slot.
+	returned map[int]bool
+	calls    map[*ast.CallExpr]map[int]bool
 }
 
 type nameWriteCallables struct {
@@ -38,6 +42,7 @@ type nameWriteCallables struct {
 type nameWriteCallable struct {
 	closure  *ast.FuncLit
 	callee   types.Object
+	unbound  bool
 	receiver bool
 }
 
@@ -54,6 +59,8 @@ func newNameWriteBindings() nameWriteBindings {
 		fresh:               make(map[types.Object]*ast.BlockStmt),
 		callables:           make(map[types.Object]nameWriteCallables),
 		localVariadicSlices: make(map[types.Object]bool),
+		returned:            make(map[int]bool),
+		calls:               make(map[*ast.CallExpr]map[int]bool),
 	}
 }
 
@@ -63,6 +70,8 @@ func (b nameWriteBindings) clone() nameWriteBindings {
 		fresh:               maps.Clone(b.fresh),
 		callables:           maps.Clone(b.callables),
 		localVariadicSlices: maps.Clone(b.localVariadicSlices),
+		returned:            b.returned,
+		calls:               b.calls,
 	}
 }
 
@@ -134,6 +143,7 @@ func checkNameExternalWrites(fn queryFunc, source *nameStateSource) error {
 		funcs:   make(map[types.Object]queryFunc),
 		active:  make(map[*ast.BlockStmt]bool),
 		checked: make(map[nameWriteCall]bool),
+		results: make(map[nameWriteCall]map[int]bool),
 	}
 	for file, tree := range source.files {
 		for _, declaration := range tree.Decls {
@@ -240,7 +250,52 @@ func (s *nameWriteScope) check(fn queryFunc, body *ast.BlockStmt, bindings nameW
 			parents = parents[:len(parents)-1]
 			// Go evaluates the locations of the left-hand operands and
 			// the right-hand values before any rebinding takes effect.
+			for _, target := range nameWriteTargets(last) {
+				if target == nil || s.variable(target) != nil {
+					continue
+				}
+				_, called := last.(*ast.CallExpr)
+				if !called && !s.writeThroughReference(target) {
+					continue
+				}
+			root:
+				for {
+					switch x := ast.Unparen(target).(type) {
+					case *ast.StarExpr:
+						target = x.X
+					case *ast.SelectorExpr:
+						target = x.X
+					case *ast.IndexExpr:
+						target = x.X
+					default:
+						break root
+					}
+				}
+				if s.externalValue(bindings, target, parents) {
+					issue = fmt.Errorf("not_applicable запрещён: изменение состояния через результат вызова в %s", nameRef(fn, s.source.fset.Position(target.Pos()).Line))
+					return false
+				}
+			}
 			switch assignment := last.(type) {
+			case *ast.ReturnStmt:
+				if len(assignment.Results) == 0 && fn.node.Type.Results != nil {
+					slot := 0
+					for _, field := range fn.node.Type.Results.List {
+						for _, name := range field.Names {
+							if s.externalValue(bindings, name, parents) {
+								bindings.returned[slot] = true
+							}
+							slot++
+						}
+					}
+				}
+				for slot, value := range assignment.Results {
+					if call, ok := ast.Unparen(value).(*ast.CallExpr); ok && len(assignment.Results) == 1 {
+						maps.Copy(bindings.returned, bindings.calls[call])
+					} else if s.externalValue(bindings, value, parents) {
+						bindings.returned[slot] = true
+					}
+				}
 			case *ast.AssignStmt:
 				fresh := !nameWriteJumpBypasses(jumps, assignment) && nameWriteDirectStatement(assignment, parents)
 				s.bind(bindings, assignment.Lhs, assignment.Rhs, parents, fresh)
@@ -411,6 +466,11 @@ func (s *nameWriteScope) bind(bindings nameWriteBindings, lhs, rhs []ast.Expr, p
 				change.local = block
 			}
 		}
+		if len(rhs) == 1 && len(lhs) > 1 {
+			if call, ok := ast.Unparen(rhs[0]).(*ast.CallExpr); ok && bindings.calls[call][i] {
+				change.external = true
+			}
+		}
 		changes = append(changes, change)
 	}
 	for _, change := range changes {
@@ -470,13 +530,22 @@ func (s *nameWriteScope) checkCall(fn queryFunc, call *ast.CallExpr, bindings na
 		args[i] = s.externalValue(bindings, arg, argScope)
 	}
 	callables := s.callables(bindings, call.Fun, argScope)
+	outputs := make(map[int]bool)
+	bindings.calls[call] = outputs
 	var entry nameWriteBindings
 	if len(callables) > 1 && len(argScope) == len(parents) {
 		entry = bindings.clone()
 	}
 	for _, callable := range callables {
 		if callable.closure == nil {
-			if err := s.checkNamedCall(callable, args, spread); err != nil {
+			inputs := args
+			if callable.unbound {
+				if len(args) == 0 {
+					continue
+				}
+				callable.receiver, inputs = args[0], args[1:]
+			}
+			if err := s.checkNamedCall(callable, inputs, spread, outputs); err != nil {
 				return err
 			}
 			continue
@@ -493,6 +562,7 @@ func (s *nameWriteScope) checkCall(fn queryFunc, call *ast.CallExpr, bindings na
 			// change a binding used after the call.
 			captured = entry.clone()
 		}
+		captured.returned = outputs
 		s.bindArguments(captured, callable.closure.Type.Params, args, spread)
 		if err := s.check(fn, callable.closure.Body, captured, parents); err != nil {
 			return err
@@ -515,26 +585,45 @@ func (s *nameWriteScope) callables(bindings nameWriteBindings, expr ast.Expr, pa
 		}
 		return bindings.callables[object].candidates
 	case *ast.SelectorExpr:
-		if method := s.source.Selections[value]; method != nil && method.Kind() == types.MethodVal {
+		if method := s.source.Selections[value]; method != nil && (method.Kind() == types.MethodVal || method.Kind() == types.MethodExpr) {
 			if _, known := s.funcs[method.Obj()]; known {
-				return []nameWriteCallable{{callee: method.Obj(), receiver: nameWriteExternal(bindings, s.variable(value.X), parents)}}
+				return []nameWriteCallable{{callee: method.Obj(), unbound: method.Kind() == types.MethodExpr, receiver: s.externalValue(bindings, value.X, parents)}}
 			}
 		}
 	}
 	return nil
 }
 
-func (s *nameWriteScope) checkNamedCall(callable nameWriteCallable, args []bool, spread bool) error {
+func (s *nameWriteScope) checkNamedCall(callable nameWriteCallable, args []bool, spread bool, outputs map[int]bool) error {
 	callee := s.funcs[callable.callee]
 	key := nameWriteCall{body: callee.node.Body, inputs: fmt.Sprint(args), receiver: callable.receiver, spread: spread}
+	if s.active[callee.node.Body] {
+		// A recursive call may return any of its reference-bearing inputs.
+		if callable.receiver || slices.Contains(args, true) {
+			if signature, ok := callable.callee.Type().(*types.Signature); ok {
+				for i := range signature.Results().Len() {
+					if !nameWriteValueWithoutReferences(signature.Results().At(i).Type()) {
+						outputs[i] = true
+					}
+				}
+			}
+		}
+		return nil
+	}
 	if s.checked[key] {
+		maps.Copy(outputs, s.results[key])
 		return nil
 	}
 	s.checked[key] = true
 	inputs := newNameWriteBindings()
 	s.bindArguments(inputs, callee.node.Recv, []bool{callable.receiver}, false)
 	s.bindArguments(inputs, callee.node.Type.Params, args, spread)
-	return s.check(callee, callee.node.Body, inputs, nil)
+	if err := s.check(callee, callee.node.Body, inputs, nil); err != nil {
+		return err
+	}
+	s.results[key] = inputs.returned
+	maps.Copy(outputs, inputs.returned)
+	return nil
 }
 
 func nameWriteValueWithoutReferences(kind types.Type) bool {
@@ -585,6 +674,10 @@ func nameWriteExternal(bindings nameWriteBindings, variable *types.Var, parents 
 func (s *nameWriteScope) externalValue(bindings nameWriteBindings, expr ast.Expr, parents []ast.Node) bool {
 	expr = ast.Unparen(expr)
 	switch value := expr.(type) {
+	case *ast.CallExpr:
+		return bindings.calls[value][0]
+	case *ast.SliceExpr:
+		return s.externalValue(bindings, value.X, parents)
 	case *ast.UnaryExpr:
 		if value.Op == token.AND {
 			target := ast.Unparen(value.X)

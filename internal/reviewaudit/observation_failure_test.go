@@ -51,6 +51,23 @@ func TestObservationFailureWaitKeepsCurrentFailureAfterReportUpdate(t *testing.T
 		}
 	}
 	checkCurrent()
+	publicationPath := filepath.Join(root, "publication.go")
+	source := readRuntimeAudit(t, publicationPath)
+	write(t, publicationPath, string(source)+"\nfunc unrelated() {}\n")
+	if _, err := NameProgress(root, path, id, "", ""); err == nil {
+		t.Fatal("изменение исходника не сделало снимок устаревшим")
+	}
+	if ObservationWaitCurrent(root, id, saved.ReportDigest) {
+		t.Fatal("показано ожидание по устаревшему коду")
+	}
+	if status, current := ObservationFailureWait(home, saved.Tree, id, commit, saved); current {
+		t.Fatalf("карточка выдаёт отказ по устаревшему снимку: %+v", status)
+	}
+	write(t, publicationPath, string(source))
+	checkCurrent()
+	if !ObservationWaitCurrent(root, id, saved.ReportDigest) {
+		t.Fatal("после восстановления исходника ожидание не вернулось")
+	}
 
 	report, err := readReport(path)
 	if err != nil {

@@ -40,7 +40,10 @@ func auditWaitFixture(t *testing.T, failed bool) (*testEnv, taskstate.AuditWait,
 	auditWaitGit(t, e.proj, "worktree", "add", "-qb", "xr-005", tree)
 	tree = auditWaitGit(t, tree, "rev-parse", "--show-toplevel")
 	head := auditWaitGit(t, tree, "rev-parse", "HEAD")
-	report := reviewaudit.Report{Version: 1, ID: id, HeadSHA: head}
+	report := reviewaudit.Report{Version: 1, ID: id, HeadSHA: head,
+		TaskHash: fmt.Sprintf("%x", sha256.Sum256([]byte("# XR-005: Задача в работе"))),
+		CodeHash: fmt.Sprintf("%x", sha256.Sum256(nil)),
+	}
 	raw, err := json.Marshal(report)
 	if err != nil {
 		t.Fatal(err)

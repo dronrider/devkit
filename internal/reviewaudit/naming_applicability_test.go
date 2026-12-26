@@ -66,6 +66,29 @@ func localAddress(c *cache) { var local cache; c = &local; c.hits++ }
 func inBranch(c *cache, local bool) { if local { c = &cache{}; c.hits++ } }
 func imported(c *os.File) { *c = os.File{} }
 func indirect(c *cache) { alias := c; alias.hits++ }
+func pass(c *cache) *cache { return c }
+func returnedAlias(c *cache) { alias := pass(c); alias.hits++ }
+func directAlias(c *cache) { pass(c).hits++ }
+func localResult() { alias := pass(new(cache)); alias.hits++ }
+func forwardedPair(c *cache) (*cache, *cache) { return pair(c) }
+func forwardingAlias(c *cache) { alias, _ := forwardedPair(c); alias.hits++ }
+func returnedClosure(c *cache) { get := func() *cache { return c }; get().hits++ }
+func namedAlias(c *cache) (out *cache) { out = c; return }
+func namedResult(c *cache) { alias := namedAlias(c); alias.hits++ }
+func (c *cache) self() *cache { return c }
+func (c *cache) inc() { c.hits++ }
+func ordinaryMethodReturn(c *cache) { alias := c.self(); alias.hits++ }
+func localMethodReturn() { alias := new(cache).self(); alias.hits++ }
+func methodExpressionReturn(c *cache) { alias := (*cache).self(c); alias.hits++ }
+func methodStoredValueReturn(c *cache) { get := c.self; alias := get(); alias.hits++ }
+func methodMutatorExpression(c *cache) { (*cache).inc(c) }
+func pair(c *cache) (*cache, *cache) { return c, new(cache) }
+func reversePair(c *cache) (*cache, *cache) { return new(cache), c }
+func firstReturnAlias(c *cache) { alias, _ := pair(c); alias.hits++ }
+func secondReturnAlias(c *cache) { _, alias := reversePair(c); alias.hits++ }
+func selectedLocalReturn(c *cache) { _, local := pair(c); local.hits++ }
+func localAliasAmongReturns() { alias, _ := pair(new(cache)); alias.hits++ }
+func aliasedAfterAssignment(c *cache) { var alias *cache; alias, _ = pair(c); alias.hits++ }
 func updateNested(w struct{ p *cache }) { w.p.hits++ }
 func updateThroughNewWrapper(input *cache) {
 	wrapper := &struct{ p *cache }{p: input}
@@ -230,6 +253,22 @@ func verifyFixture() error { return fixture() }
 		{"func inBranch", "inBranch", "writes", "В ветке меняется только новый объект.", ""},
 		{"func imported", "imported", "writes", "Переданный объект не изменяется.", "изменение состояния"},
 		{"func indirect", "indirect", "writes", "Копия указателя меняет только локальные данные.", "изменение состояния"},
+		{"func returnedAlias", "returnedAlias", "writes", "Запись меняет локальный объект.", "изменение состояния"},
+		{"func directAlias", "directAlias", "writes", "Запись меняет локальный объект.", "изменение состояния"},
+		{"func localResult", "localResult", "writes", "Запись меняет локальный объект.", ""},
+		{"func forwardingAlias", "forwardingAlias", "writes", "Запись меняет локальный объект.", "изменение состояния"},
+		{"func returnedClosure", "returnedClosure", "writes", "Запись меняет локальный объект.", "изменение состояния"},
+		{"func namedResult", "namedResult", "writes", "Запись меняет локальный объект.", "изменение состояния"},
+		{"func ordinaryMethodReturn", "ordinaryMethodReturn", "writes", "Меняются только локальные данные.", "изменение состояния"},
+		{"func localMethodReturn", "localMethodReturn", "writes", "Меняются только локальные данные.", ""},
+		{"func methodExpressionReturn", "methodExpressionReturn", "writes", "Меняются только локальные данные.", "изменение состояния"},
+		{"func methodStoredValueReturn", "methodStoredValueReturn", "writes", "Меняются только локальные данные.", "изменение состояния"},
+		{"func methodMutatorExpression", "methodMutatorExpression", "writes", "Меняются только локальные данные.", "изменение состояния"},
+		{"func firstReturnAlias", "firstReturnAlias", "writes", "Меняются только локальные данные.", "изменение состояния"},
+		{"func secondReturnAlias", "secondReturnAlias", "writes", "Меняются только локальные данные.", "изменение состояния"},
+		{"func selectedLocalReturn", "selectedLocalReturn", "writes", "Меняются только локальные данные.", ""},
+		{"func localAliasAmongReturns", "localAliasAmongReturns", "writes", "Меняются только локальные данные.", ""},
+		{"func aliasedAfterAssignment", "aliasedAfterAssignment", "writes", "Меняются только локальные данные.", "изменение состояния"},
 		{"func updateNested", "updateNested", "writes", "По значению передана копия структуры.", "изменение состояния"},
 		{"func updateThroughNewWrapper", "updateThroughNewWrapper", "writes", "Новая структура изолирует запись.", "изменение состояния"},
 		{"func updateLocalWrapper", "updateLocalWrapper", "writes", "Структура хранит ссылку на новый локальный объект.", ""},

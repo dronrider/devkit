@@ -107,6 +107,16 @@ func checkCodexWork(t *testing.T, linked bool) {
 	if err := os.Remove(a.replyPath()); err != nil {
 		t.Fatal(err)
 	}
+	history := stage.Path(stage.Home(), s.root, sampleID)
+	put(t, filepath.Dir(history), filepath.Base(history), "этап = разработка | нарушена запись\n")
+	t.Setenv("CODEX_THREAD_ID", separateChat)
+	if _, err := CodexWork(root, sampleID, "copydesk", "report", "passed", "Проверена постановка"); err == nil ||
+		!strings.Contains(err.Error(), "сверить состав участников разработки") {
+		t.Fatalf("проверка приняла повреждённую историю: %v", err)
+	}
+	if err := os.Remove(history); err != nil {
+		t.Fatal(err)
+	}
 	put(t, tree, "docs/tasks/"+sampleID+".md", "# Стенд\n\n## Чего хотим\n\nПравка редактора.\n")
 	put(t, tree, "GUIDE.md", "# Вычитанный текст\n")
 	put(t, tree, "README.md", "# Исходный текст\n")
@@ -173,6 +183,46 @@ func TestCodexReviewNeedsAudit(t *testing.T) {
 	}
 	if err := s.validateReview(false); err == nil {
 		t.Fatal("ревью без уровня и аудита прошло")
+	}
+}
+
+func TestCodexWorkFailedCollectAfterJournalTransfer(t *testing.T) {
+	if testing.Short() {
+		t.Skip("интеграция с локальным Git")
+	}
+	root, _ := fixture(t, editorStage, false)
+	s, err := load(root, sampleID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().Truncate(time.Minute)
+	a := &assignment{
+		Work: "editor", Role: stage.Proof, Start: now, End: now.Add(time.Minute),
+		workerReply: workerReply{Child: separateChat, Outcome: "failed", Note: "Нужны правки"},
+	}
+	if err := s.recordWork(a); err != nil {
+		t.Fatal(err)
+	}
+	docPath := filepath.Join(root, "docs", "tasks", sampleID+".md")
+	_, err = stage.FlushTo(stage.Home(), s.root, s.id, func(items []stage.Stage) error {
+		doc, err := os.ReadFile(docPath)
+		if err != nil {
+			return err
+		}
+		next := stage.InsertIntoSection(string(doc), "## Ход работы", stage.Lines(items, now)...)
+		return os.WriteFile(docPath, []byte(next), 0o644)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.recordWork(a); err != nil {
+		t.Fatal(err)
+	}
+	if completedStage(s, stage.Proof) {
+		t.Fatal("замечание редактора засчитано как успешная вычитка")
+	}
+	if _, err := os.Stat(stage.Path(stage.Home(), s.root, s.id)); !os.IsNotExist(err) {
+		t.Fatalf("повтор создал дубликат перенесённого неуспешного этапа: %v", err)
 	}
 }
 

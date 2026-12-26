@@ -44,7 +44,10 @@ func readTurn(thread string, a *assignment) (codexTurn, error) {
 		return turn, fmt.Errorf("профиль Codex изменился с %q на %q. Вернитесь к профилю выдавшего поручение чата", a.Profile, home)
 	}
 	files, err := filepath.Glob(filepath.Join(home, "sessions", "????", "??", "??", "rollout-*-"+thread+".jsonl"))
-	if err != nil || len(files) != 1 {
+	if err != nil {
+		return turn, fmt.Errorf("найти журнал потока %s: %w", thread, err)
+	}
+	if len(files) != 1 {
 		return turn, fmt.Errorf("нет однозначного журнала потока %s в профиле Codex", thread)
 	}
 	file, err := os.Open(files[0])
@@ -55,9 +58,15 @@ func readTurn(thread string, a *assignment) (codexTurn, error) {
 	rows := bufio.NewScanner(file)
 	rows.Buffer(nil, 16<<20)
 	if !rows.Scan() {
+		if err := rows.Err(); err != nil {
+			return turn, fmt.Errorf("прочитать заголовок журнала Codex: %w", err)
+		}
 		return turn, fmt.Errorf("нет заголовка журнала Codex")
 	}
 	var meta codexEvent
+	if err := json.Unmarshal(rows.Bytes(), &meta); err != nil {
+		return turn, fmt.Errorf("разобрать заголовок журнала Codex: %w", err)
+	}
 	var source struct {
 		Subagent struct {
 			Spawn struct {
@@ -66,15 +75,21 @@ func readTurn(thread string, a *assignment) (codexTurn, error) {
 			} `json:"thread_spawn"`
 		} `json:"subagent"`
 	}
-	if json.Unmarshal(rows.Bytes(), &meta) != nil || meta.Type != "session_meta" || meta.Payload.ID != thread || meta.Payload.Fork != "" ||
-		json.Unmarshal(meta.Payload.Source, &source) != nil || source.Subagent.Spawn.Parent != a.Parent ||
+	if meta.Type != "session_meta" || meta.Payload.ID != thread || meta.Payload.Fork != "" ||
+		len(meta.Payload.Source) == 0 || meta.Payload.Source[0] != '{' {
+		return turn, fmt.Errorf("поток не соответствует назначению %s в родительском чате", a.Work)
+	}
+	if err := json.Unmarshal(meta.Payload.Source, &source); err != nil {
+		return turn, fmt.Errorf("разобрать происхождение потока %s: %w", thread, err)
+	}
+	if source.Subagent.Spawn.Parent != a.Parent ||
 		filepath.Base(source.Subagent.Spawn.Path) != a.Work {
 		return turn, fmt.Errorf("поток не соответствует назначению %s в родительском чате", a.Work)
 	}
 	for rows.Scan() {
 		var e codexEvent
-		if json.Unmarshal(rows.Bytes(), &e) != nil {
-			return turn, fmt.Errorf("неполное событие Codex")
+		if err := json.Unmarshal(rows.Bytes(), &e); err != nil {
+			return turn, fmt.Errorf("неполное событие Codex: %w", err)
 		}
 		p := e.Payload
 		switch e.Type {

@@ -87,13 +87,13 @@ func (s *task) editionFingerprint(role string) (string, error) {
 			return "", fmt.Errorf("прочитать изменённые пути вычитки: %w", err)
 		}
 	}
-	texts, err := trace.ChangedTextsFingerprint(s.ctx.LogRoot, s.id, paths, review)
+	textsFingerprint, err := trace.ChangedTextsFingerprint(s.ctx.LogRoot, s.id, paths, review)
 	if err != nil {
 		return "", fmt.Errorf("прочитать содержание проверяемых текстов: %w", err)
 	}
 	rows := strings.Split(s.ctx.Doc, "\n")
 	mask, _ := taskform.FenceMask(rows)
-	parts := []any{texts}
+	parts := []any{textsFingerprint}
 	skip := false
 	for i, row := range rows {
 		if !mask[i] && strings.HasPrefix(row, "## ") {
@@ -379,8 +379,8 @@ func (s *task) recordWork(a *assignment) error {
 			return false, err
 		}
 		last, found := s.latestStage(a.Role)
-		if found && last.Session == a.Child && last.Ended() &&
-			(last.Work == a.Work || strings.HasPrefix(last.Note, "поручение "+a.Work+", ")) {
+		if found && last.Session == a.Child &&
+			(last.Ended() && last.Work == a.Work || strings.HasPrefix(last.Note, "поручение "+a.Work+", ")) {
 			return false, nil
 		}
 		if found && last.Start.After(a.Start) {

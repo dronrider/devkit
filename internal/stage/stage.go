@@ -716,7 +716,7 @@ func PutUnderTaskLock(home, root, id string, s Stage, allowAppend func() (bool, 
 			return err
 		}
 	}
-	rec, err := Load(path)
+	rec, err := LoadChecked(path)
 	if err != nil {
 		return err
 	}
@@ -761,7 +761,7 @@ func CloseWork(home, root, id, kind, work string, now time.Time, extra string) (
 		return false, err
 	}
 	defer lock.Close()
-	rec, err := Load(path)
+	rec, err := LoadChecked(path)
 	if err != nil {
 		return false, err
 	}
@@ -818,6 +818,15 @@ func clean(s string) string {
 // Load разбирает запись. Отсутствие файла это пустая запись без ошибки: этап
 // открывают и по задаче, которой ещё не касались.
 func Load(path string) (Record, error) {
+	return loadRecord(path, false)
+}
+
+// LoadChecked rejects malformed rows before a history check or a rewrite.
+func LoadChecked(path string) (Record, error) {
+	return loadRecord(path, true)
+}
+
+func loadRecord(path string, checked bool) (Record, error) {
 	rec := Record{}
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -826,13 +835,16 @@ func Load(path string) (Record, error) {
 		}
 		return rec, err
 	}
-	for _, ln := range strings.Split(string(data), "\n") {
+	for i, ln := range strings.Split(string(data), "\n") {
 		ln = strings.TrimSpace(ln)
 		if ln == "" || strings.HasPrefix(ln, "#") {
 			continue
 		}
 		key, val, ok := strings.Cut(ln, "=")
 		if !ok {
+			if checked {
+				return rec, fmt.Errorf("%s:%d: нет разделителя записи", path, i+1)
+			}
 			continue
 		}
 		key, val = strings.TrimSpace(key), strings.TrimSpace(val)
@@ -842,7 +854,11 @@ func Load(path string) (Record, error) {
 		case "root":
 			rec.Root = val
 		case "этап":
-			if s, ok := parseStage(val); ok {
+			s, err := parseStage(val)
+			if checked && err != nil {
+				return rec, fmt.Errorf("%s:%d: %w", path, i+1, err)
+			}
+			if !s.Start.IsZero() {
 				rec.Stages = append(rec.Stages, s)
 			}
 		}
@@ -857,18 +873,18 @@ func Load(path string) (Record, error) {
 // них читаются по-прежнему: на диске лежат пакеты, открытые прежней сборкой,
 // и терять их из-за нового поля нельзя. Слово прежнего словаря приводится к
 // ожиданию тут же, читатели видят один словарь.
-func parseStage(val string) (Stage, bool) {
+func parseStage(val string) (Stage, error) {
 	parts := strings.Split(val, "|")
 	if len(parts) < 2 {
-		return Stage{}, false
+		return Stage{}, fmt.Errorf("не хватает полей этапа")
 	}
 	kind := strings.TrimSpace(parts[0])
 	if !Known(kind) {
-		return Stage{}, false
+		return Stage{}, fmt.Errorf("неизвестный вид этапа %q", kind)
 	}
 	start, err := time.ParseInLocation(Stamp, strings.TrimSpace(parts[1]), time.Local)
 	if err != nil {
-		return Stage{}, false
+		return Stage{}, fmt.Errorf("начало этапа: %w", err)
 	}
 	field := func(i int) string {
 		if i < len(parts) {
@@ -879,17 +895,25 @@ func parseStage(val string) (Stage, bool) {
 	s := Stage{Kind: kind, Start: start, Note: field(2), Session: field(3), Work: field(5)}
 	s.Kind = Canon(kind, s.Note)
 	if e := field(4); e != "" {
-		if end, err := time.ParseInLocation(Stamp, e, time.Local); err == nil {
-			s.End = end
+		end, err := time.ParseInLocation(Stamp, e, time.Local)
+		if err != nil {
+			return s, fmt.Errorf("конец этапа: %w", err)
 		}
+		s.End = end
 	}
-	return s, true
+	return s, nil
 }
 
 // Flush забирает накопленные этапы и убирает запись: пакет уезжает в файл
 // задачи, и оставленная запись выдавала бы уже закрытый этап за живой. Пустой
 // возврат значит, что записывать нечего.
 func Flush(home, root, id string) ([]Stage, error) {
+	return FlushTo(home, root, id, nil)
+}
+
+// FlushTo removes the journal after the destination has accepted the stages.
+// The callback runs with both writer locks held.
+func FlushTo(home, root, id string, persist func([]Stage) error) ([]Stage, error) {
 	release, err := tasklink.Writer(root, id)
 	if err != nil {
 		return nil, err
@@ -905,13 +929,14 @@ func Flush(home, root, id string) ([]Stage, error) {
 		return nil, err
 	}
 	defer lock.Close()
-	rec, err := Load(path)
+	rec, err := LoadChecked(path)
 	if err != nil {
 		return nil, err
 	}
-	if len(rec.Stages) == 0 {
-		os.Remove(path)
-		return nil, nil
+	if len(rec.Stages) != 0 && persist != nil {
+		if err := persist(rec.Stages); err != nil {
+			return nil, err
+		}
 	}
 	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
 		return nil, err

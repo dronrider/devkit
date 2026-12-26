@@ -572,12 +572,19 @@ func taskFilePath(root, id string) string {
 // работы» и незакрытый пакет из ~/.devkit/runs. Отсутствие файла или раздела
 // это пустой список, спрашивающие по нему молчат.
 func StageSources(root, id string) ([]string, []stage.Stage) {
-	lines, stages, _ := ReadStageSources(root, id)
+	lines, stages, _ := readStageSources(root, id, stage.Load)
 	return lines, stages
 }
 
 // ReadStageSources returns reading errors for gates that require the complete history.
 func ReadStageSources(root, id string) ([]string, []stage.Stage, error) {
+	return readStageSources(root, id, stage.LoadChecked)
+}
+
+func readStageSources(root, id string, load func(string) (stage.Record, error)) ([]string, []stage.Stage, error) {
+	// FlushTo saves the card before removing the journal. Reading the journal
+	// first keeps transferred stages visible even during the handoff.
+	rec, err := load(stage.Path(stage.Home(), stage.MainRoot(root), id))
 	var lines []string
 	data, docErr := os.ReadFile(taskFilePath(root, id))
 	if docErr == nil {
@@ -585,7 +592,6 @@ func ReadStageSources(root, id string) ([]string, []stage.Stage, error) {
 			lines = strings.Split(text, "\n")
 		}
 	}
-	rec, err := stage.Load(stage.Path(stage.Home(), stage.MainRoot(root), id))
 	return lines, rec.Stages, errors.Join(docErr, err)
 }
 

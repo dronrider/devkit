@@ -276,16 +276,20 @@ func (s *task) latestStage(kind string) (stage.Stage, bool) {
 }
 
 func (s *task) stageSources() ([]string, []stage.Stage) {
-	lines, pending, _ := s.readStageSources()
-	return lines, pending
+	lines, pending := trace.StageSources(s.root, s.id)
+	return s.withWorkStageLines(lines), pending
 }
 
 func (s *task) readStageSources() ([]string, []stage.Stage, error) {
 	lines, pending, err := trace.ReadStageSources(s.root, s.id)
+	return s.withWorkStageLines(lines), pending, err
+}
+
+func (s *task) withWorkStageLines(lines []string) []string {
 	if s.ctx.Doc != s.boardDoc {
 		lines = append(lines, taskform.SectionLines(s.ctx.Doc, taskform.Stages)...)
 	}
-	return lines, pending, err
+	return lines
 }
 
 func (s *task) docFor(heading string) string {

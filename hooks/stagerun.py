@@ -92,18 +92,26 @@ def clean(text):
     return (text or "").replace("|", "/").replace("\n", " ").strip()
 
 
-def load(file):
+def load(file, *, checked=False):
     """Запись целиком: id, root и список этапов словарями. Нет файла, значит
     пустая запись."""
     rec = {"id": "", "root": "", "stages": []}
     try:
         with open(file, encoding="utf-8") as f:
             lines = f.read().split("\n")
-    except OSError:
+    except FileNotFoundError:
         return rec
-    for ln in lines:
+    except OSError:
+        if checked:
+            raise
+        return rec
+    for number, ln in enumerate(lines, 1):
         ln = ln.strip()
-        if not ln or ln.startswith("#") or "=" not in ln:
+        if not ln or ln.startswith("#"):
+            continue
+        if "=" not in ln:
+            if checked:
+                raise ValueError(f"{file}:{number}: нет разделителя записи")
             continue
         key, val = ln.split("=", 1)
         key, val = key.strip(), val.strip()
@@ -113,12 +121,25 @@ def load(file):
             rec["root"] = val
         elif key == "этап":
             parts = [p.strip() for p in val.split("|")]
+            if checked:
+                check_stage(parts, file, number)
             if len(parts) < 2:
                 continue
             parts += [""] * (6 - len(parts))
             rec["stages"].append({"kind": parts[0], "start": parts[1], "note": parts[2],
                                   "session": parts[3], "end": parts[4], "work": parts[5]})
     return rec
+
+
+def check_stage(parts, file, number):
+    if len(parts) < 2 or parts[0] not in KINDS + ("снаружи", "уточнение"):
+        raise ValueError(f"{file}:{number}: неверный вид или поля этапа")
+    try:
+        time.strptime(parts[1], STAMP)
+        if len(parts) > 4 and parts[4]:
+            time.strptime(parts[4], STAMP)
+    except ValueError as err:
+        raise ValueError(f"{file}:{number}: неверное время этапа") from err
 
 
 def dump(task, root, stages):
@@ -136,7 +157,7 @@ def stamp(seconds):
 
 
 @contextmanager
-def locked_record(home, root, task):
+def locked_record_path(home, root, task):
     os.makedirs(runs_dir(home), exist_ok=True)
     file = path(home, root, task)
     with open(file + ".lock", "a", encoding="utf-8") as lock:
@@ -164,8 +185,8 @@ def put(home, root, task, kind, note, session, start, end=None, work=""):
     по его концу) кладётся сразу с концом. Возвращает путь записи."""
     if kind not in KINDS:
         raise ValueError("неизвестный вид деятельности %r" % kind)
-    with locked_record(home, root, task) as file:
-        rec = load(file)
+    with locked_record_path(home, root, task) as file:
+        rec = load(file, checked=True)
         rec["stages"].append({"kind": kind, "start": stamp(start), "note": note,
                               "session": session, "end": stamp(end) if end else "",
                               "work": work})
@@ -216,8 +237,8 @@ def close(home, root, task, kind, end, extra="", work="", model=""):
     названа, вписывается в текст записи без исполнителя: спавн без параметра
     model её не знал, а транскрипт субагента по его концу знает. Возвращает
     True, когда этап закрыт."""
-    with locked_record(home, root, task) as file:
-        rec = load(file)
+    with locked_record_path(home, root, task) as file:
+        rec = load(file, checked=True)
         own = next((stage for stage in reversed(rec["stages"])
                     if not stage["end"] and stage["kind"] == kind), None)
         if own is None or (work and own["work"] and own["work"] != work):

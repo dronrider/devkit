@@ -5,9 +5,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"time"
 
+	"github.com/dronrider/devkit/internal/drafttx"
 	"github.com/dronrider/devkit/internal/stage"
+	"github.com/dronrider/devkit/internal/taskform"
 )
 
 // stageSection это раздел файла задачи, куда уезжает пакет этапов.
@@ -26,22 +30,35 @@ func flushStages(root, id string, now time.Time) (string, string) {
 }
 
 func flushStagesWithUI(root, id string, now time.Time, capture *uiCaptureCommit) (string, string) {
-	stages, err := stage.Flush(stage.Home(), taskMainRoot(root), id)
-	if err != nil || len(stages) == 0 {
-		return "", ""
-	}
 	path := taskFilePath(root, id)
-	data, err := os.ReadFile(path)
+	var data, next []byte
+	var written int
+	_, err := stage.FlushTo(stage.Home(), taskMainRoot(root), id, func(stages []stage.Stage) error {
+		before, err := drafttx.Read(path)
+		if err != nil {
+			return err
+		}
+		if !before.Exists {
+			return fmt.Errorf("файл задачи %s отсутствует", path)
+		}
+		data = before.Data
+		lines := unstoredStageLines(string(data), stages, now)
+		if len(lines) == 0 {
+			return nil
+		}
+		next = []byte(stage.InsertIntoSection(string(data), stageSection, lines...))
+		if err := drafttx.ReplaceLocal(path, next, os.FileMode(before.Mode)); err != nil {
+			return err
+		}
+		written = len(lines)
+		return nil
+	})
+	tail := ""
 	if err != nil {
-		// Файла задачи нет (или он уже уехал в архив): этапы пропали, и сказать
-		// об этом надо вслух. Ронять из-за этого перевод статуса нельзя, доска
-		// уже переписана.
-		return "", fmt.Sprintf(", этапы (%d) записывать некуда: %v", len(stages), err)
+		tail = fmt.Sprintf(", перенос этапов не завершён: %v", err)
 	}
-	lines := stage.Lines(stages, now)
-	next := []byte(stage.InsertIntoSection(string(data), stageSection, lines...))
-	if err := os.WriteFile(path, next, 0o644); err != nil {
-		return "", fmt.Sprintf(", этапы (%d) не записаны: %v", len(stages), err)
+	if written == 0 {
+		return "", tail
 	}
 	rel := filepath.Join("docs", "tasks", id+".md")
 	if capture != nil {
@@ -53,7 +70,22 @@ func flushStagesWithUI(root, id string, now time.Time, capture *uiCaptureCommit)
 			}
 		}
 	}
-	return rel, fmt.Sprintf(", этапов в ход работы: %d", len(lines))
+	return rel, fmt.Sprintf(", этапов в ход работы: %d", written) + tail
+}
+
+func unstoredStageLines(doc string, stages []stage.Stage, now time.Time) []string {
+	history := taskform.SectionLines(doc, taskform.Stages)
+	lines := stage.Lines(stages, now)
+	var appendLines []string
+	for i, line := range lines {
+		item := stages[i]
+		if item.Ended() && (item.Work != "" || strings.HasPrefix(item.Note, "поручение ")) &&
+			slices.Contains(history, line) {
+			continue
+		}
+		appendLines = append(appendLines, line)
+	}
+	return appendLines
 }
 
 // openWait отмечает ожидание. Статусы Check и Blocked значат ровно это: работа

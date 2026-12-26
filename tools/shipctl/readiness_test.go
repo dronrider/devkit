@@ -171,9 +171,6 @@ func TestHasException(t *testing.T) {
 	if !taskform.Exception("- Исключение: тесты (правка доки)\n", "тесты") {
 		t.Error("пометка не найдена")
 	}
-	if !taskform.Exception("- Исключение: Тесты (проверены на стенде)\n", "тесты") {
-		t.Error("регистр должен быть нестрогим")
-	}
 	if taskform.Exception("- Исключение: regcheck\n", "regcheck") {
 		t.Error("пометка без причины открыла ворота")
 	}

@@ -103,6 +103,17 @@ class Writer(unittest.TestCase):
         with self.assertRaises(ValueError):
             stagerun.put(self.home, "/p", "T-1", "снаружи", "", "", AT)
 
+    def test_writer_keeps_malformed_journal(self):
+        os.makedirs(stagerun.runs_dir(self.home))
+        file = stagerun.path(self.home, "/p", "T-1")
+        broken = "этап = разработка | неверная дата\n"
+        with open(file, "w", encoding="utf-8") as journal:
+            journal.write(broken)
+        with self.assertRaisesRegex(ValueError, "неверное время этапа"):
+            stagerun.put(self.home, "/p", "T-1", stagerun.REVIEW, "", "", AT)
+        with open(file, encoding="utf-8") as journal:
+            self.assertEqual(journal.read(), broken)
+
     def test_separator_stays_out_of_the_note(self):
         stagerun.put(self.home, "/p", "T-1", stagerun.DEV, "a | b\nc", "", AT)
         self.assertEqual(stagerun.load(stagerun.path(self.home, "/p", "T-1"))["stages"][0]["note"], "a / b c")

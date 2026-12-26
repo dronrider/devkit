@@ -29,9 +29,23 @@ func TestGoAndHookShareStageLog(t *testing.T) {
 	}
 	const writes = 32
 	const writer = `
-import sys, time
+import fcntl, sys, time
 sys.path.insert(0, sys.argv[1])
 import stagerun
+lock_path = stagerun.path(sys.argv[2], sys.argv[3], "XR-005") + ".lock"
+save = stagerun.save
+
+def save_with_lock_check(*args):
+    with open(lock_path, "a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            pass
+        else:
+            raise RuntimeError("Python записывает этап без общего замка")
+    save(*args)
+
+stagerun.save = save_with_lock_check
 for i in range(int(sys.argv[5])):
     now = time.time()
     stagerun.put(sys.argv[2], sys.argv[3], "XR-005", stagerun.PROOF,

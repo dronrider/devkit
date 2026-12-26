@@ -1,15 +1,20 @@
 package plannext
 
 import (
+	"context"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/dronrider/devkit/internal/gitrun"
 	"github.com/dronrider/devkit/internal/plans"
 	"github.com/dronrider/devkit/internal/publication"
+	"github.com/dronrider/devkit/internal/rehearsal"
 	"github.com/dronrider/devkit/internal/reviewaudit"
 	"github.com/dronrider/devkit/internal/stage"
 	"github.com/dronrider/devkit/internal/taskform"
@@ -143,6 +148,8 @@ func (s *task) evidence(step plans.Stage) outcome {
 		return ready("result_required", "Нужен явный результат этапа «"+step.Title+"».")
 	}
 	switch step.Trace {
+	case trace.WordRehearsal:
+		return s.rehearsalEvidence()
 	case trace.WordTests, trace.WordRegcheck:
 		return s.testEvidence(step)
 	case trace.WordReview:
@@ -203,6 +210,105 @@ func (s *task) publication() outcome {
 		q.subject, q.request = subject, &Request{Kind: "publication", Ref: r.ID}
 		return q
 	}
+}
+
+func (s *task) rehearsalEvidence() outcome {
+	if s.head == "" {
+		return transition(Stopped, "rehearsal_version_missing", "Нет рабочего дерева задачи и подтверждённого коммита слияния для сверки обкатки.", "Сверить рабочее дерево и запись слияния в карточке.")
+	}
+	if s.hasTaskTree && !taskform.Exception(s.ctx.Doc, taskform.GateRehearsal) {
+		// При возврате из Check ветка наследует карточку прошлого круга.
+		if s.section != "check" && len(taskform.LatestMergedShas(s.workBaseDoc)) > 0 {
+			old, _, _ := taskform.RehearsalStamp(s.workBaseDoc)
+			mark, _, ok := taskform.RehearsalStamp(s.ctx.Doc)
+			if ok && mark == old {
+				return transition(Ready, "rehearsal_previous_round", "Отметка обкатки осталась от предыдущего слияния.", "Обкатать текущий круг задачи.")
+			}
+		}
+		committed, err := trace.CommittedSubject(s.ctx.LogRoot, s.head)
+		if err != nil {
+			return transition(Stopped, "tree_unavailable", err.Error(), "Сверить коммит рабочего дерева задачи.")
+		}
+		if committed != s.subject {
+			return transition(Ready, "rehearsal_uncommitted", "В рабочем дереве есть изменения кода после коммита.", "Сохранить правки коммитом и повторить обкатку.")
+		}
+	}
+	head, err := s.rehearsalCommit()
+	if err != nil {
+		return transition(Stopped, "rehearsal_merge_unverified", err.Error(), "Сверить состав и результат слияния в карточке.")
+	}
+	if err := rehearsal.FreshAt(s.ctx.LogRoot, s.id, s.ctx.Doc, s.ctx.Again, head); err != nil {
+		return transition(Ready, "trace_required", err.Error(), "Повторить обкатку в дереве задачи.")
+	}
+	return pass("confirmed", "Результат этапа подтверждён.")
+}
+
+// Для чистого слияния в отметке стоит коммит ветки задачи. Код первого
+// родителя мог приехать из параллельной задачи до самого слияния.
+func (s *task) rehearsalCommit() (string, error) {
+	if s.hasTaskTree {
+		return s.head, nil
+	}
+	info, err := git(s.root, "show", "-s", "--format=%T %P", s.head)
+	if err != nil {
+		return "", err
+	}
+	fields := strings.Fields(info)
+	if len(fields) <= 2 {
+		return s.head, nil
+	}
+	shas := taskform.LatestMergedShas(s.boardDoc)
+	if len(fields) != 3 || len(shas) < 2 || !strings.HasPrefix(fields[2], shas[1]) {
+		return "", fmt.Errorf("запись слияния не подтверждает второго родителя коммита %.12s", s.head)
+	}
+	if err := checkMergeTree(s.root, fields[0], fields[1], fields[2]); err != nil {
+		return "", err
+	}
+	return fields[2], nil
+}
+
+// Повторяем слияние в голом репозитории. Из рабочего репозитория читаются
+// только объекты, поэтому его конфигурация и шаблоны не запускают обработчики.
+func checkMergeTree(root, tree, main, branch string) error {
+	objects, err := git(root, "rev-parse", "--path-format=absolute", "--git-path", "objects")
+	if err != nil {
+		return fmt.Errorf("не удалось найти каталог объектов для сверки слияния: %w", err)
+	}
+	format, err := git(root, "rev-parse", "--show-object-format")
+	if err != nil {
+		return fmt.Errorf("не удалось определить формат объектов для сверки слияния: %w", err)
+	}
+	dir, err := os.MkdirTemp("", "rehearsal-merge-*")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(dir)
+	ctx, cancel := context.WithTimeout(context.Background(), gitrun.DefaultTimeout)
+	defer cancel()
+	// Список окружения задан явно. В частности, GIT_CONFIG_PARAMETERS,
+	// GIT_DIR и GIT_TEMPLATE_DIR из вызывающего процесса сюда не попадают.
+	env := []string{
+		"PATH=" + os.Getenv("PATH"), "HOME=" + dir, "XDG_CONFIG_HOME=" + dir,
+		"GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=" + os.DevNull,
+		"GIT_ATTR_NOSYSTEM=1", "GIT_ALLOW_PROTOCOL=file", "GIT_NO_LAZY_FETCH=1",
+		"GIT_ALTERNATE_OBJECT_DIRECTORIES=" + strconv.Quote(objects),
+	}
+	run := func(args ...string) ([]byte, error) {
+		cmd := exec.CommandContext(ctx, "git", args...)
+		cmd.Dir, cmd.Env = dir, env
+		return cmd.Output()
+	}
+	if _, err := run("init", "--bare", "--template=", "--object-format="+format); err != nil {
+		return fmt.Errorf("не удалось создать временный репозиторий для сверки слияния: %w", err)
+	}
+	result, err := run("merge-tree", "--write-tree", main, branch)
+	if err != nil {
+		return fmt.Errorf("не удалось подтвердить чистое слияние %.12s и %.12s: %w", main, branch, err)
+	}
+	if strings.TrimSpace(string(result)) != tree {
+		return fmt.Errorf("дерево слияния отличается от результата автоматического слияния %.12s и %.12s", main, branch)
+	}
+	return nil
 }
 
 func (s *task) testEvidence(step plans.Stage) outcome {
@@ -333,8 +439,15 @@ func (s *task) merged() bool {
 	if len(shas) == 0 {
 		return false
 	}
-	_, err := git(s.root, "merge-base", "--is-ancestor", shas[0], s.ctx.Main)
-	return err == nil
+	// В строке слияния коммиты перечислены от нового к старому.
+	newer := s.ctx.Main
+	for _, sha := range shas {
+		if _, err := git(s.root, "merge-base", "--is-ancestor", sha, newer); err != nil {
+			return false
+		}
+		newer = sha
+	}
+	return true
 }
 
 func (s *task) verify() error {

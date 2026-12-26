@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/dronrider/devkit/internal/gitrun"
 	"github.com/dronrider/devkit/internal/plans"
 	"github.com/dronrider/devkit/internal/publication"
 	"github.com/dronrider/devkit/internal/rehearsal"
@@ -229,10 +230,61 @@ func (s *task) rehearsalEvidence() outcome {
 			return transition(Ready, "rehearsal_uncommitted", "В рабочем дереве есть изменения кода после коммита.", "Сохранить правки коммитом и повторить обкатку.")
 		}
 	}
-	if err := rehearsal.FreshAt(s.ctx.LogRoot, s.id, s.ctx.Doc, s.ctx.Again, s.head); err != nil {
+	head, err := s.rehearsalCommit()
+	if err != nil {
+		return transition(Stopped, "rehearsal_merge_unverified", err.Error(), "Сверить состав и результат слияния в карточке.")
+	}
+	if err := rehearsal.FreshAt(s.ctx.LogRoot, s.id, s.ctx.Doc, s.ctx.Again, head); err != nil {
 		return transition(Ready, "trace_required", err.Error(), "Повторить обкатку в дереве задачи.")
 	}
 	return pass("confirmed", "Результат этапа подтверждён.")
+}
+
+// Для чистого слияния в отметке стоит коммит ветки задачи. Код первого
+// родителя мог приехать из параллельной задачи до самого слияния.
+func (s *task) rehearsalCommit() (string, error) {
+	if s.hasTaskTree {
+		return s.head, nil
+	}
+	info, err := git(s.root, "show", "-s", "--format=%T %P", s.head)
+	if err != nil {
+		return "", err
+	}
+	fields := strings.Fields(info)
+	if len(fields) <= 2 {
+		return s.head, nil
+	}
+	shas := taskform.LatestMergedShas(s.boardDoc)
+	if len(fields) != 3 || len(shas) < 2 || !strings.HasPrefix(fields[2], shas[1]) {
+		return "", fmt.Errorf("запись слияния не подтверждает второго родителя коммита %.12s", s.head)
+	}
+	if err := checkMergeTree(s.root, fields[0], fields[1], fields[2]); err != nil {
+		return "", err
+	}
+	return fields[2], nil
+}
+
+// merge-tree пишет промежуточные объекты даже при конфликте. Оставляем их
+// во временном каталоге, чтобы чтение плана не меняло репозиторий.
+func checkMergeTree(root, tree, main, branch string) error {
+	objects, err := git(root, "rev-parse", "--path-format=absolute", "--git-path", "objects")
+	if err != nil {
+		return err
+	}
+	dir, err := os.MkdirTemp("", "rehearsal-merge-*")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(dir)
+	env := []string{"GIT_OBJECT_DIRECTORY=" + dir, "GIT_ALTERNATE_OBJECT_DIRECTORIES=" + objects}
+	result, err := gitrun.RunRawEnv(root, []string{"merge-tree", "--write-tree", main, branch}, env, gitrun.DefaultTimeout)
+	if err != nil {
+		return fmt.Errorf("не удалось подтвердить чистое слияние %.12s и %.12s: %w", main, branch, err)
+	}
+	if strings.TrimSpace(result) != tree {
+		return fmt.Errorf("дерево слияния отличается от результата автоматического слияния %.12s и %.12s", main, branch)
+	}
+	return nil
 }
 
 func (s *task) testEvidence(step plans.Stage) outcome {

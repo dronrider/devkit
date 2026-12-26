@@ -94,6 +94,44 @@ func TestRehearsalMerged(t *testing.T) {
 	want(t, root, Ready, "rehearsal")
 }
 
+func TestRehearsalParallelMerge(t *testing.T) {
+	for _, modified := range []bool{false, true} {
+		name := "чистое слияние"
+		if modified {
+			name = "код подменили при слиянии"
+		}
+		t.Run(name, func(t *testing.T) {
+			root, tree := fixture(t, step("rehearsal", trace.WordRehearsal, plans.ConfirmAuto), true)
+			head, doc := rehearseCode(t, tree)
+			put(t, root, "parallel.txt", "other work\n")
+			g(t, root, "add", ".")
+			g(t, root, "commit", "-qm", "parallel task")
+			g(t, root, "merge", "--no-ff", "--no-commit", "xr-005-fixture")
+			if modified {
+				put(t, root, "src.txt", "manual edit\n")
+			}
+			g(t, root, "commit", "-qam", "merge")
+			merge, err := git(root, "rev-parse", "HEAD")
+			if err != nil {
+				t.Fatal(err)
+			}
+			g(t, root, "worktree", "remove", tree)
+			put(t, root, card, doc+"\n## Выкат\n\n- Слито: "+merge[:10]+"\n")
+			want(t, root, Stopped, "rehearsal")
+			put(t, root, card, doc+"\n## Выкат\n\n- Слито: "+merge[:10]+", "+head[:10]+"\n")
+			g(t, root, "commit", "-qam", "receipt")
+			if modified {
+				want(t, root, Stopped, "rehearsal")
+				return
+			}
+			want(t, root, Done, "")
+			put(t, root, "parallel.txt", "other change\n")
+			g(t, root, "commit", "-qam", "unrelated code")
+			want(t, root, Done, "")
+		})
+	}
+}
+
 func TestRehearsalTestRun(t *testing.T) {
 	root, tree := fixture(t, step("tests", trace.WordTests, plans.ConfirmAuto), true)
 	put(t, tree, "src.txt", "checked\n")

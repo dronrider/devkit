@@ -38045,6 +38045,257 @@
               }
             }
           }
+        },
+        {
+          "object": "tools/taskctl/reviewresume.go:33#reviewResumeForOwner",
+          "check": "writes",
+          "location": "internal/taskstate/state.go:267",
+          "observation": "После проверки замка владельца функция возобновляет аудит и сохраняет обновлённые попытки в JSON текущей задачи. Save заменяет файл по пути того же объекта, полученного через taskstate.Acquire.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "review",
+              "Resume",
+              "For",
+              "Owner"
+            ],
+            "actual": "g.path",
+            "actual_at": "internal/taskstate/state.go:267",
+            "proof": {
+              "expression": "os.Rename(name, g.path)",
+              "words": [
+                {
+                  "word": "review",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/taskstate/state.go:267",
+                    "quote": "os.Rename(name, g.path)",
+                    "value": "g.path",
+                    "text": "После проверки замка владельца функция возобновляет аудит и сохраняет обновлённые попытки в JSON текущей задачи. Save заменяет файл по пути того же объекта, полученного через taskstate.Acquire."
+                  }
+                },
+                {
+                  "word": "Resume",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/taskstate/state.go:267",
+                    "quote": "os.Rename(name, g.path)",
+                    "value": "g.path",
+                    "text": "После проверки замка владельца функция возобновляет аудит и сохраняет обновлённые попытки в JSON текущей задачи. Save заменяет файл по пути того же объекта, полученного через taskstate.Acquire."
+                  }
+                },
+                {
+                  "word": "For",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/taskstate/state.go:267",
+                    "quote": "os.Rename(name, g.path)",
+                    "value": "g.path",
+                    "text": "После проверки замка владельца функция возобновляет аудит и сохраняет обновлённые попытки в JSON текущей задачи. Save заменяет файл по пути того же объекта, полученного через taskstate.Acquire."
+                  }
+                },
+                {
+                  "word": "Owner",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/taskstate/state.go:267",
+                    "quote": "os.Rename(name, g.path)",
+                    "value": "g.path",
+                    "text": "После проверки замка владельца функция возобновляет аудит и сохраняет обновлённые попытки в JSON текущей задачи. Save заменяет файл по пути того же объекта, полученного через taskstate.Acquire."
+                  }
+                }
+              ]
+            }
+          },
+          "write_evidence": {
+            "word": "Owner",
+            "target": "g.path",
+            "value": "os.Rename(name, g.path)",
+            "write_at": "internal/taskstate/state.go:267",
+            "file": {
+              "path": "g.path",
+              "role": "destination"
+            },
+            "calls": [
+              {
+                "at": "tools/taskctl/reviewresume.go:110",
+                "declaration": "internal/taskstate/state.go:242",
+                "bindings": [],
+                "receiver_at": "tools/taskctl/reviewresume.go:38"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/taskctl/reviewresume.go:286#reserveReviewObservations",
+          "check": "writes",
+          "location": "tools/taskctl/reviewresume.go:307",
+          "observation": "Для пары правило и причина сохраняется отметка о цели. Повторная проверка этой пары читает тот же срез и пропускает повторное назначение.",
+          "result": "checked",
+          "object_comparison": {
+            "expected": [
+              "reserve",
+              "Review",
+              "Observations"
+            ],
+            "actual": "Causes",
+            "actual_at": "tools/taskctl/reviewresume.go:307",
+            "proof": {
+              "expression": "recovery.Causes[key]",
+              "words": [
+                {
+                  "word": "reserve",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/taskctl/reviewresume.go:307",
+                    "quote": "recovery.Causes[key] = append(recovery.Causes[key], ref)",
+                    "value": "recovery.Causes[key]",
+                    "text": "Для пары правило и причина сохраняется отметка о цели. Повторная проверка этой пары читает тот же срез и пропускает повторное назначение."
+                  }
+                },
+                {
+                  "word": "Review",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/taskctl/reviewresume.go:307",
+                    "quote": "recovery.Causes[key] = append(recovery.Causes[key], ref)",
+                    "value": "recovery.Causes[key]",
+                    "text": "Для пары правило и причина сохраняется отметка о цели. Повторная проверка этой пары читает тот же срез и пропускает повторное назначение."
+                  }
+                },
+                {
+                  "word": "Observations",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/taskctl/reviewresume.go:307",
+                    "quote": "recovery.Causes[key] = append(recovery.Causes[key], ref)",
+                    "value": "recovery.Causes[key]",
+                    "text": "Для пары правило и причина сохраняется отметка о цели. Повторная проверка этой пары читает тот же срез и пропускает повторное назначение."
+                  }
+                }
+              ],
+              "assignment": {
+                "writes": [
+                  {
+                    "at": "tools/taskctl/reviewresume.go:307",
+                    "target": "recovery.Causes[key]",
+                    "value": "append(recovery.Causes[key], ref)"
+                  }
+                ],
+                "use": {
+                  "declaration": "tools/taskctl/reviewresume.go:286",
+                  "at": "tools/taskctl/reviewresume.go:306",
+                  "expression": "recovery.Causes[key]"
+                }
+              }
+            }
+          },
+          "write_evidence": {
+            "word": "Observations",
+            "target": "recovery.Causes[key]",
+            "value": "append(recovery.Causes[key], ref)",
+            "write_at": "tools/taskctl/reviewresume.go:307"
+          }
+        },
+        {
+          "object": "tools/taskctl/reviewresume.go:158#resumeAudit",
+          "location": "internal/reviewaudit/inventory_repair.go:140",
+          "check": "writes",
+          "result": "checked",
+          "observation": "Продолжение ревью передаёт путь отчёта в ResumeCheck. При расхождении перечня целей RepairTargets заменяет этим путём восстановленный JSON, который затем сверяет ResumeCheck.",
+          "write_evidence": {
+            "word": "Audit",
+            "target": "path",
+            "value": "os.Rename(file.Name(), path)",
+            "write_at": "internal/reviewaudit/inventory_repair.go:140",
+            "file": {
+              "path": "path",
+              "role": "destination"
+            },
+            "calls": [
+              {
+                "at": "tools/taskctl/reviewresume.go:167",
+                "declaration": "internal/reviewaudit/resume.go:36",
+                "bindings": [
+                  {
+                    "parameter": "root",
+                    "argument": "code"
+                  },
+                  {
+                    "parameter": "path",
+                    "argument": "path"
+                  },
+                  {
+                    "parameter": "id",
+                    "argument": "id"
+                  },
+                  {
+                    "parameter": "levelSHA",
+                    "argument": "levelSHA"
+                  }
+                ]
+              },
+              {
+                "at": "internal/reviewaudit/resume.go:52",
+                "declaration": "internal/reviewaudit/inventory_repair.go:65",
+                "bindings": [
+                  {
+                    "parameter": "root",
+                    "argument": "root"
+                  },
+                  {
+                    "parameter": "path",
+                    "argument": "path"
+                  },
+                  {
+                    "parameter": "id",
+                    "argument": "id"
+                  },
+                  {
+                    "parameter": "request",
+                    "argument": "\"\""
+                  },
+                  {
+                    "parameter": "summary",
+                    "argument": "\"\""
+                  }
+                ]
+              }
+            ]
+          },
+          "object_comparison": {
+            "expected": [
+              "resume",
+              "Audit"
+            ],
+            "actual": "path",
+            "actual_at": "internal/reviewaudit/inventory_repair.go:140",
+            "proof": {
+              "expression": "path",
+              "words": [
+                {
+                  "word": "resume",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/inventory_repair.go:140",
+                    "quote": "if err := os.Rename(file.Name(), path); err != nil {",
+                    "value": "path",
+                    "text": "Продолжение ревью передаёт путь отчёта в ResumeCheck. При расхождении перечня целей RepairTargets заменяет этим путём восстановленный JSON, который затем сверяет ResumeCheck."
+                  }
+                },
+                {
+                  "word": "Audit",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/reviewaudit/inventory_repair.go:140",
+                    "quote": "if err := os.Rename(file.Name(), path); err != nil {",
+                    "value": "path",
+                    "text": "Продолжение ревью передаёт путь отчёта в ResumeCheck. При расхождении перечня целей RepairTargets заменяет этим путём восстановленный JSON, который затем сверяет ResumeCheck."
+                  }
+                }
+              ]
+            }
+          }
         }
       ],
       "files": [

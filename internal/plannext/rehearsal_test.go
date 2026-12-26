@@ -16,7 +16,7 @@ import (
 const scenario = "# Карточка\n\n## Сценарий проверки\n\n1. Запустить.\n"
 const card = "docs/tasks/" + sampleID + ".md"
 
-func rehearseCode(t *testing.T, tree string) (string, string) {
+func commitCodeAndBuildRehearsalCard(t *testing.T, tree string) (string, string) {
 	t.Helper()
 	put(t, tree, "src.txt", "checked\n")
 	g(t, tree, "commit", "-qam", "code")
@@ -32,7 +32,7 @@ func rehearseCode(t *testing.T, tree string) (string, string) {
 
 func TestRehearsalWorktree(t *testing.T) {
 	root, tree := fixture(t, step("rehearsal", trace.WordRehearsal, plans.ConfirmAuto), true)
-	_, doc := rehearseCode(t, tree)
+	_, doc := commitCodeAndBuildRehearsalCard(t, tree)
 	put(t, tree, card, doc)
 	g(t, tree, "commit", "-qam", "receipt")
 	want(t, root, Done, "")
@@ -58,7 +58,7 @@ func TestRehearsalMerged(t *testing.T) {
 	stages := step("rehearsal", trace.WordRehearsal, plans.ConfirmAuto) +
 		step("verify", trace.WordVerify, plans.ConfirmAuto) + "after = [\"rehearsal\"]\n"
 	root, tree := fixture(t, stages, true)
-	head, doc := rehearseCode(t, tree)
+	head, doc := commitCodeAndBuildRehearsalCard(t, tree)
 	previous, err := git(tree, "rev-parse", "HEAD^")
 	if err != nil {
 		t.Fatal(err)
@@ -104,7 +104,7 @@ func TestRehearsalParallelMerge(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			root, tree := fixture(t, step("rehearsal", trace.WordRehearsal, plans.ConfirmAuto), true)
-			head, doc := rehearseCode(t, tree)
+			head, doc := commitCodeAndBuildRehearsalCard(t, tree)
 			put(t, root, "parallel.txt", "other work\n")
 			g(t, root, "add", ".")
 			g(t, root, "commit", "-qm", "parallel task")
@@ -136,7 +136,7 @@ func TestRehearsalParallelMerge(t *testing.T) {
 
 func TestRehearsalGlobalFilter(t *testing.T) {
 	root, tree := fixture(t, step("rehearsal", trace.WordRehearsal, plans.ConfirmAuto), true)
-	head, doc := rehearseCode(t, tree)
+	head, doc := commitCodeAndBuildRehearsalCard(t, tree)
 	put(t, root, "other.txt", "parallel task\n")
 	g(t, root, "add", ".")
 	g(t, root, "commit", "-qm", "parallel task")
@@ -161,7 +161,7 @@ func TestRehearsalMergeDriver(t *testing.T) {
 	g(t, root, "add", ".")
 	g(t, root, "commit", "-qm", "attributes")
 	g(t, tree, "merge", "--ff-only", "main")
-	head, doc := rehearseCode(t, tree)
+	head, doc := commitCodeAndBuildRehearsalCard(t, tree)
 	put(t, root, "src.txt", "from main\n")
 	g(t, root, "commit", "-qam", "first parent")
 	g(t, root, "config", "merge.localfixture.driver", "touch \""+marker+"\"")
@@ -184,7 +184,7 @@ func TestRehearsalMergeDriver(t *testing.T) {
 	}
 }
 
-func TestRehearsalTestRun(t *testing.T) {
+func TestPlanTestRunTracksCodeChanges(t *testing.T) {
 	root, tree := fixture(t, step("tests", trace.WordTests, plans.ConfirmAuto), true)
 	put(t, tree, "src.txt", "checked\n")
 	put(t, tree, "inventory_test.py", "from pathlib import Path\nassert Path('src.txt').read_text().strip() == 'checked'\n")

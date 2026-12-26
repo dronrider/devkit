@@ -121,7 +121,7 @@ func update(root, id string, apply func(*task) error) error {
 	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
 		return err
 	}
-	s, err := load(root, id)
+	s, err := loadWithBoardLock(root, id, drafttx.TryAcquireSnapshot)
 	if err != nil {
 		return err
 	}

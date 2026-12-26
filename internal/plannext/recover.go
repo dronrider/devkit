@@ -13,7 +13,7 @@ import (
 // StageRecovery copies only the current run's facts and the test records
 // verified against the current tree. The link token isolates incomplete writes.
 func StageRecovery(l tasklink.Link) error {
-	s, err := load(l.Clone.Root, l.ID)
+	s, err := loadWithBoardLock(l.Clone.Root, l.ID, drafttx.TryAcquireSnapshot)
 	if err != nil {
 		return err
 	}

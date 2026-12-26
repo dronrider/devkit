@@ -61,6 +61,10 @@ func Advice(root, id string) (string, bool) {
 func ProjectID(root string) string { return digest(root) }
 
 func load(root, id string) (*task, error) {
+	return loadWithBoardLock(root, id, drafttx.AcquireSnapshot)
+}
+
+func loadWithBoardLock(root, id string, lockBoard func(string) (*drafttx.Lock, error)) (*task, error) {
 	id = strings.ToUpper(strings.TrimSpace(id))
 	if _, err := plans.TaskPath(id); err != nil {
 		return nil, err
@@ -84,7 +88,7 @@ func load(root, id string) (*task, error) {
 		s.project = ProjectID(s.authority)
 		s.scope = link.Token
 	}
-	if err := s.readBoard(); err != nil {
+	if err := s.readBoard(lockBoard); err != nil {
 		return nil, err
 	}
 	if s.section == "archive" || s.fatal.state != "" {
@@ -114,8 +118,8 @@ func (s *task) stop(code string, err error) {
 	s.fatal = transition(Stopped, code, err.Error(), "Устранить указанную причину и повторить agentctl plan next "+s.id+".")
 }
 
-func (s *task) readBoard() error {
-	lock, err := drafttx.AcquireSnapshot(s.root)
+func (s *task) readBoard(lockBoard func(string) (*drafttx.Lock, error)) error {
+	lock, err := lockBoard(s.root)
 	if err != nil {
 		s.stop("board_unavailable", err)
 		return nil

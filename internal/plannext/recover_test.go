@@ -3,7 +3,11 @@ package plannext
 import (
 	"io"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
+
+	"github.com/dronrider/devkit/internal/drafttx"
 
 	"github.com/dronrider/devkit/internal/plans"
 	"github.com/dronrider/devkit/internal/tasklink"
@@ -49,4 +53,33 @@ func TestRecoverCustomPlanAndTestProof(t *testing.T) {
 	want(t, a, Ready, "publish_notes")
 	put(t, tree, "src.txt", "changed\n")
 	want(t, a, Ready, "exercise")
+}
+
+func TestRecordDuringBoardTransaction(t *testing.T) {
+	root, _ := fixture(t, step("inventory", trace.WordWord, plans.ConfirmAuto), false)
+	d := want(t, root, Ready, "inventory")
+	result := Result{StepKey: "inventory", Progress: d.Progress, Outcome: "passed", Note: "Проверен состав"}
+	board, err := drafttx.Acquire(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer board.Close()
+	saved := make(chan error, 1)
+	go func() { saved <- Record(root, sampleID, result) }()
+	select {
+	case err := <-saved:
+		if err == nil || !strings.Contains(err.Error(), "Повторите после завершения записи") {
+			t.Fatalf("ожидался отказ при занятой доске, получен %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		board.Close()
+		<-saved
+		t.Fatal("запись результата ждёт блокировку доски под блокировкой задачи")
+	}
+	if err := board.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := Record(root, sampleID, result); err != nil {
+		t.Fatalf("повтор после записи доски: %v", err)
+	}
 }

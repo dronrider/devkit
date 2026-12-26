@@ -89,6 +89,12 @@ func AcquireSnapshot(root string) (*Lock, error) {
 	return lockPrepared(root, syscall.LOCK_SH, true)
 }
 
+// TryAcquireSnapshot reads the board while the caller owns another lock.
+// Board writers can take that lock while sealing the stage journal.
+func TryAcquireSnapshot(root string) (*Lock, error) {
+	return lockPrepared(root, syscall.LOCK_SH|syscall.LOCK_NB, true)
+}
+
 func lockPrepared(root string, mode int, readonly bool) (*Lock, error) {
 	canonical, err := filepath.EvalSymlinks(root)
 	if err != nil {
@@ -113,6 +119,9 @@ func lockPrepared(root string, mode int, readonly bool) (*Lock, error) {
 	}
 	if err := syscall.Flock(int(f.Fd()), mode); err != nil {
 		f.Close()
+		if errors.Is(err, syscall.EWOULDBLOCK) || errors.Is(err, syscall.EAGAIN) {
+			return nil, fmt.Errorf("доска %s меняется. Повторите после завершения записи: %w", canonical, err)
+		}
 		return nil, serviceAccessError(common, err)
 	}
 	l := &Lock{file: f, dir: dir, common: common, root: canonical}

@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/dronrider/devkit/internal/drafttx"
 	"github.com/dronrider/devkit/internal/plans"
 	"github.com/dronrider/devkit/internal/tasklink"
 	"github.com/dronrider/devkit/internal/trace"
@@ -72,7 +73,7 @@ func RunTests(root, id, key string, argv []string, out, stderr io.Writer) error 
 			return fmt.Errorf("владелец изменился во время прогона. Повторите проверку в рабочей копии %s", id)
 		}
 	} else {
-		current, err := load(root, id)
+		current, err := loadWithBoardLock(root, id, drafttx.TryAcquireSnapshot)
 		if err != nil {
 			return err
 		}

@@ -164,11 +164,13 @@ func reserveClone(a, b, id, session string) (tasklink.Link, error) {
 		defer guard.Close()
 	}
 	for _, root := range []string{first, second} {
-		board, err := drafttx.Acquire(root)
+		board, err := drafttx.TryAcquireSnapshot(root)
 		if err != nil {
 			return tasklink.Link{}, err
 		}
-		defer board.Close()
+		if board != nil {
+			defer board.Close()
+		}
 	}
 	exists, err := tasklink.Exists(a, id)
 	if err != nil {

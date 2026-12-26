@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -22,7 +23,9 @@ const usageText = `agentctl: выбор исполнителя под задач
                           --role review отдаёт вердикт для агента-ревьювера
                           (уровень ниже исполнителя, пол base), --goal режет
                           вердикт потолком уровня из раздела «Бюджет» файла цели
-  attest <ID>             запустить доверенного наблюдателя и проверить подписи STYLE-001
+  attest <ID> [--required] запустить доверенного наблюдателя и проверить подписи STYLE-001
+                          --required берёт только цели с ограничением анализатора
+                          --object ограничивает такой запуск выбранной целью
   check <ID>              кем прогонять сценарий проверки: те же машинные
                           строки model, effort, tier и via, что у pick, и
                           причина хвостом. Уровень идёт вердиктом роли ревью,
@@ -310,6 +313,18 @@ func main() {
 	case "check", "attest":
 		fs := flag.NewFlagSet(args[0], flag.ExitOnError)
 		dir := fs.String("C", gdir, "стартовая директория")
+		var required bool
+		var objects []string
+		if args[0] == "attest" {
+			fs.BoolVar(&required, "required", false, "взять только цели с ограничением анализатора")
+			fs.Func("object", "точный ключ цели, можно повторять с --required", func(object string) error {
+				if strings.TrimSpace(object) == "" {
+					return errors.New("нужен ключ цели")
+				}
+				objects = append(objects, object)
+				return nil
+			})
+		}
 		pos := frame.ParseArgs(fs, args[1:])
 		needArgs(pos, 1, 1, args[0]+" <ID>")
 		root, rerr := findRoot(*dir)
@@ -317,7 +332,10 @@ func main() {
 			fail(rerr)
 		}
 		if args[0] == "attest" {
-			msg, err = cmdAttest(root, pos[0], signingSocket)
+			if len(objects) != 0 && !required {
+				fail(errors.New("--object требует --required"))
+			}
+			msg, err = cmdAttest(root, pos[0], signingSocket, required, objects)
 		} else {
 			msg, err = cmdCheck(root, pos[0])
 		}

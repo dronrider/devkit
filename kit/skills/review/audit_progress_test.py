@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 
 SCRIPT = Path(__file__).with_name("audit_progress.py")
@@ -66,6 +67,15 @@ if phase == "file":
                         result_evidence=dict(word="Invoice", returned="archives", return_at="alpha.go:5", consumer="caller", consumer_at=loc))
                 else:
                     entry.update(result="not_applicable", observation="Изменений внешних данных нет.")
+            elif symbol == "writePath" and check == "writes":
+                entry.update(result="checked", location="alpha.go:4",
+                    object_comparison=dict(expected=["Path"], actual="path", actual_at="alpha.go:4"),
+                    write_evidence=dict(word="Path", target="path", value="os.Link(temp, path)", write_at="alpha.go:4",
+                        file=dict(path="path", role="destination")))
+            elif check == "meaning" and symbol == "writePath":
+                entry.update(result="checked", symbol=symbol, word_checks=[
+                    dict(word=w, meaning="назначение пути", fact="публикуется файл по пути", location=loc, result="checked")
+                    for w in ("write", "Path")])
             elif check == "meaning":
                 entry.update(result="checked", symbol=symbol, word_checks=[
                     dict(word=symbol, meaning="имя операции", fact="объявление операции", location=loc, result="checked")])
@@ -119,6 +129,41 @@ class RepairQueueTest(unittest.TestCase):
     def goal(self, obj="createInvoice", stage="evidence", check="result"):
         return {"object": obj, "rejected_checks": [check], "blockers": [
             {"check": check, "stage": stage, "code": "result_object", "message": "diagnostic"}]}
+
+    def test_partial_summary_includes_current_observation_failure(self):
+        diagnosis = "Отрицательный контроль наблюдения отклонён."
+        action = "Исправьте прогон и повторите agentctl attest XR-1 --required."
+        with tempfile.TemporaryDirectory() as temp:
+            project = Path(temp)
+            output = project / "review.md"
+            audit = project / "audit.json"
+            audit.write_text('{"rules": []}', encoding="utf-8")
+            progress = {"audit_path": str(audit), "closed": 5, "targets_total": 6,
+                        "analyzer_limited_checks": 1, "observation_failed_checks": 1,
+                        "observation_failures": [{"rule": "common-style:STYLE-001",
+                            "code": "negative_control_rejected", "message": diagnosis, "next": action,
+                            "targets": [{"object": "code.go:3#writePath", "check": "writes"}]}]}
+            with mock.patch.object(LOOP.subprocess, "run", return_value=mock.Mock(stdout=json.dumps(progress))):
+                partial = LOOP.save_partial("taskctl", project, "XR-1", None, output, {}, RuntimeError("ожидание"))
+            contents = partial.read_text(encoding="utf-8")
+            self.assertIn("цели: 5/6", contents)
+            self.assertIn("Подпроверки с отказом наблюдения: 1", contents)
+            self.assertIn(f"STYLE-001 / code.go:3#writePath / writes. {diagnosis} {action}", contents)
+            with mock.patch.object(LOOP.subprocess, "run", side_effect=subprocess.CalledProcessError(1, "taskctl")):
+                stale = LOOP.save_partial("taskctl", project, "XR-1", None, output, progress, RuntimeError("смена снимка"))
+            self.assertNotIn(diagnosis, stale.read_text(encoding="utf-8"))
+
+    def test_analyzer_limit_does_not_take_a_repair_turn(self):
+        limited = self.goal("writePath", stage="analyzer", check="writes")
+        other = self.goal("createInvoice")
+        files = [{"path": "a.go", "goals": [limited]}, {"path": "z.go", "goals": [other]}]
+        attempts = {}
+        self.assertEqual(LOOP.next_repair(files, attempts)["goals"], [other])
+        self.assertIsNone(LOOP.next_repair(files, attempts))
+        self.assertIsNone(LOOP.next_repair([files[0]], {}))
+
+        limited["blockers"].append({"check": "writes", "stage": "evidence"})
+        self.assertEqual(LOOP.next_repair(files, attempts)["goals"], [limited])
 
     def test_new_contradiction_gets_a_turn_after_other_goals(self):
         first = self.goal()
@@ -244,6 +289,28 @@ class AuditProgressTest(unittest.TestCase):
         self.assertIn("пропущены слова alpha", jobs[3]["file"]["goals"][0]["issues"][0])
         self.assertEqual(jobs[4]["phase"], "summary")
         self.assertIn("ссылки на итог сверены", result.stdout)
+
+    def test_analyzer_limit_is_saved_without_repeating_the_job(self):
+        (self.project / "alpha.go").write_text(
+            'package review\nimport "os"\nfunc writePath(temp, path string) {\n'
+            ' if err := os.Link(temp, path); err != nil { panic(err) }\n}\n', encoding="utf-8")
+        self.run_cmd(self.taskctl, "review", "audit", "XR-1", "--base", "HEAD", "--refresh",
+                     "--request", self.request)
+        result, jobs = self.run_loop("success")
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertEqual([job["file"]["path"] for job in jobs], ["alpha.go", "beta.go", "gamma.go"])
+        self.assertFalse(any(job["repair"] for job in jobs))
+        self.assertIn("hard_link_publication", (self.project / "review.md").read_text())
+
+        result, repeated = self.run_loop("success")
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertEqual(repeated, jobs)
+        partial_path = self.project / "review.partial.md"
+        self.assertIn(f"Частичный итог сохранён: {partial_path.resolve()}", result.stderr.splitlines())
+        partial = partial_path.read_text()
+        self.assertIn("hard_link_publication", partial)
+        self.assertIn('"observation_needs"', partial)
+        self.assertIn("Подпроверки с ограничением анализатора: 1", partial)
 
     def test_targets_damage_defers_inventory_until_other_files(self):
         result, jobs = self.run_loop("damage_then_repair")

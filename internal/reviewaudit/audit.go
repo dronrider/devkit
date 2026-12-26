@@ -85,17 +85,19 @@ type Architecture struct {
 	Heading       string   `json:"heading,omitempty"`
 }
 type Report struct {
-	Version      int               `json:"version"`
-	ID           string            `json:"id"`
-	BaseSHA      string            `json:"base_sha"`
-	HeadSHA      string            `json:"head_sha"`
-	CodeHash     string            `json:"code_hash"`
-	TaskHash     string            `json:"task_hash"`
-	RequestPath  string            `json:"request_path,omitempty"`
-	Sources      []Source          `json:"sources"`
-	Architecture Architecture      `json:"architecture"`
-	Rules        []Rule            `json:"rules"`
-	Delegation   *DelegationRecord `json:"delegation,omitempty"`
+	Version      int                   `json:"version"`
+	ID           string                `json:"id"`
+	BaseSHA      string                `json:"base_sha"`
+	HeadSHA      string                `json:"head_sha"`
+	CodeHash     string                `json:"code_hash"`
+	TaskHash     string                `json:"task_hash"`
+	RequestPath  string                `json:"request_path,omitempty"`
+	Sources      []Source              `json:"sources"`
+	Architecture Architecture          `json:"architecture"`
+	Rules        []Rule                `json:"rules"`
+	StaticReview *staticReviewSnapshot `json:"static_review,omitempty"`
+	Refresh      *AuditRefresh         `json:"refresh,omitempty"`
+	Delegation   *DelegationRecord     `json:"delegation,omitempty"`
 	taskText     string
 }
 
@@ -154,7 +156,8 @@ func decodeReport(input io.Reader) (Report, error) {
 	return r, nil
 }
 
-// Create never silently replaces evidence. Refresh archives it and resets conclusions.
+// Create never silently replaces evidence. Refresh archives it and checks
+// whether any static evidence still applies to the new snapshot.
 func Create(root, path, id, base string, refresh bool) (string, error) {
 	return CreateWithRequest(root, path, id, base, "", refresh)
 }
@@ -197,6 +200,14 @@ func CreateWithRequest(root, path, id, base, request string, refresh bool) (stri
 	}
 	resetConclusions(&r)
 	r.Delegation = pendingDelegation(old)
+	r.StaticReview = captureStaticReview(root, path, r)
+	var refreshMessages []string
+	if exists {
+		refreshMessages = append(refreshMessages, reuseStaticReview(root, path, old, &r))
+		if reopened := reopenPublicationChecks(root, path, old, &r); len(reopened) > 0 {
+			refreshMessages = append(refreshMessages, "Нужно свежее независимое наблюдение для "+strings.Join(reopened, ", ")+".")
+		}
+	}
 	data, e := json.MarshalIndent(r, "", "  ")
 	if e != nil {
 		return "", e
@@ -208,7 +219,7 @@ func CreateWithRequest(root, path, id, base, request string, refresh bool) (stri
 		if err != nil {
 			return "", err
 		}
-		backup, e = archiveAudit(path, previous)
+		backup, e = archiveAuditReport(root, path, id, previous)
 		if e != nil {
 			return "", e
 		}
@@ -219,6 +230,11 @@ func CreateWithRequest(root, path, id, base, request string, refresh bool) (stri
 	msg := path
 	if backup != "" {
 		msg += "; прежний отчёт: " + backup
+	}
+	for _, message := range refreshMessages {
+		if message != "" {
+			msg += "\n" + message
+		}
 	}
 	return msg, nil
 }
@@ -244,6 +260,40 @@ func archiveAudit(path string, previous []byte) (string, error) {
 	}
 	_, writeErr := file.Write(previous)
 	if err := errors.Join(writeErr, file.Close()); err != nil {
+		os.Remove(file.Name())
+		return "", err
+	}
+	return file.Name(), nil
+}
+
+func archiveAuditReport(root, path, id string, body []byte) (string, error) {
+	dir := filepath.Dir(path)
+	top, err := git(root, "rev-parse", "--show-toplevel")
+	if err != nil {
+		return "", err
+	}
+	root = strings.TrimSpace(top)
+	boardPath, err := Path(root, id, true)
+	if err == nil && filepath.Base(path) == filepath.Base(boardPath) &&
+		canonicalPath(dir) == canonicalPath(filepath.Dir(boardPath)) {
+		// Archived evidence must not join the working tree observed and
+		// signed for the next revision.
+		resolved, err := git(root, "rev-parse", "--path-format=absolute", "--git-path", "devkit/review-audit-archives")
+		if err != nil {
+			return "", err
+		}
+		dir = strings.TrimSpace(resolved)
+		if err := os.MkdirAll(dir, 0700); err != nil {
+			return "", err
+		}
+	}
+	file, err := os.CreateTemp(dir, filepath.Base(path)+".previous-")
+	if err != nil {
+		return "", err
+	}
+	_, writeErr := file.Write(body)
+	closeErr := file.Close()
+	if err := errors.Join(writeErr, closeErr); err != nil {
 		os.Remove(file.Name())
 		return "", err
 	}
@@ -816,7 +866,7 @@ func validateSnapshot(root, path, auditPath string, r, now Report, id string) er
 
 func checkRuleVerdict(rr Rule) error {
 	if rr.Result != "checked" {
-		return fmt.Errorf("правило %s не завершено или нарушено (%s)", rr.ID, rr.Result)
+		return &ruleVerdictIssue{rule: rr.ID, result: rr.Result}
 	}
 	if strings.TrimSpace(rr.Reason) == "" {
 		return fmt.Errorf("у правила %s нет основания вывода", rr.ID)
@@ -845,6 +895,15 @@ func checkRuleVerdict(rr Rule) error {
 		return fmt.Errorf("применимость правила %s не разобрана", rr.ID)
 	}
 	return nil
+}
+
+type ruleVerdictIssue struct {
+	rule   string
+	result string
+}
+
+func (e *ruleVerdictIssue) Error() string {
+	return fmt.Sprintf("правило %s не завершено или нарушено (%s)", e.rule, e.result)
 }
 
 func checkArchitecture(a Architecture) error {

@@ -34,22 +34,75 @@ type Run struct {
 }
 
 type State struct {
-	Version int             `json:"version"`
-	Root    string          `json:"root"`
-	Task    string          `json:"task"`
-	Stopped bool            `json:"stopped"`
-	Run     *Run            `json:"run,omitempty"`
-	Handoff *Handoff        `json:"handoff,omitempty"`
-	Review  *ReviewRecovery `json:"reviewRecovery,omitempty"`
+	Version             int                        `json:"version"`
+	Root                string                     `json:"root"`
+	Task                string                     `json:"task"`
+	Stopped             bool                       `json:"stopped"`
+	Run                 *Run                       `json:"run,omitempty"`
+	Handoff             *Handoff                   `json:"handoff,omitempty"`
+	Review              *ReviewRecovery            `json:"reviewRecovery,omitempty"`
+	ObservationFailures *ReviewObservationFailures `json:"observationFailures,omitempty"`
 }
 
 // ReviewRecovery keeps the retry budget across review workers and restarts.
 type ReviewRecovery struct {
-	Attempts     int    `json:"attempts"`
-	Stalled      int    `json:"stalled"`
-	Best         int    `json:"best"`
-	OpenFindings int    `json:"openFindings"`
-	Scope        string `json:"scope,omitempty"`
+	Attempts     int                        `json:"attempts"`
+	Stalled      int                        `json:"stalled"`
+	Best         int                        `json:"best"`
+	OpenFindings int                        `json:"openFindings"`
+	Scope        string                     `json:"scope,omitempty"`
+	Observations *ReviewObservationRecovery `json:"observations,omitempty"`
+	AuditWait    *AuditWait                 `json:"auditWait,omitempty"`
+}
+
+// ReviewObservationFailures contains the last unsuccessful attempts in one audit scope.
+type ReviewObservationFailures struct {
+	Tree         string                     `json:"tree"`
+	Head         string                     `json:"head"`
+	ReportDigest string                     `json:"report"`
+	PolicyStamp  string                     `json:"policy"`
+	Scope        string                     `json:"scope"`
+	Items        []ReviewObservationFailure `json:"items"`
+	Status       AuditWaitStatus            `json:"status"`
+}
+
+type ReviewObservationFailure struct {
+	Target      ReviewObservationTarget `json:"target"`
+	Observation string                  `json:"observation"`
+	Code        string                  `json:"code"`
+}
+
+// AuditWait ties the display to the snapshot that reached observer wait.
+type AuditWait struct {
+	Tree         string          `json:"tree"`
+	Head         string          `json:"head"`
+	ReportDigest string          `json:"report"`
+	Status       AuditWaitStatus `json:"status"`
+}
+
+// AuditWaitStatus is the part of the wait state shown on the task screen.
+type AuditWaitStatus struct {
+	Rule                    string `json:"rule"`
+	Object                  string `json:"object"`
+	Check                   string `json:"check"`
+	Reason                  string `json:"reason"`
+	Code                    string `json:"code,omitempty"`
+	Next                    string `json:"next"`
+	Closed                  int    `json:"closed"`
+	TargetsTotal            int    `json:"targets_total"`
+	AnalyzerLimitedChecks   int    `json:"analyzer_limited_checks"`
+	ObservationFailedChecks int    `json:"observation_failed_checks,omitempty"`
+}
+
+type ReviewObservationRecovery struct {
+	Scope  string                               `json:"scope"`
+	Causes map[string][]ReviewObservationTarget `json:"causes"`
+}
+
+type ReviewObservationTarget struct {
+	Object   string `json:"object"`
+	Check    string `json:"check"`
+	Location string `json:"location"`
 }
 
 type Guard struct {
@@ -80,6 +133,23 @@ func Path(home, root, task string) (string, string, error) {
 // Acquire держит общий для остановки и нового запуска замок вне task-*.lock.
 func Acquire(home, root, task string) (*Guard, error) {
 	return acquire(home, root, task, 30*time.Second)
+}
+
+// ReadSnapshot reads the atomically published state without creating a lock
+// or task record. It is intended for read-only status displays.
+func ReadSnapshot(home, root, task string) (State, error) {
+	path, canonical, err := Path(home, root, task)
+	if err != nil {
+		return State{}, err
+	}
+	state, err := read(path)
+	if err != nil {
+		return State{}, err
+	}
+	if state.Root != canonical || state.Task != strings.ToUpper(strings.TrimSpace(task)) {
+		return State{}, fmt.Errorf("чужое состояние задачи")
+	}
+	return state, nil
 }
 
 func acquire(home, root, task string, wait time.Duration) (*Guard, error) {

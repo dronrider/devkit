@@ -4,12 +4,35 @@ import (
 	"fmt"
 	"go/ast"
 	"go/token"
+	"go/types"
 	"os"
 	"path"
 	"path/filepath"
 	"slices"
 	"strings"
 )
+
+func checkNameObjectNoResult(e Evidence, declaration string, source *evidenceSource) error {
+	g := newQueryGoSource(source)
+	symbol := nameObjectSymbol(e.Object)
+	fn, err := g.nameProofFunction(declaration, symbol)
+	if err != nil || symbol != "" && fn.node.Name.Name != symbol || fn.node.Type.Results == nil {
+		return nil
+	}
+	typed, err := g.nameStateSource(fn)
+	if err != nil {
+		return err
+	}
+	errorContract := types.Universe.Lookup("error").Type().Underlying().(*types.Interface)
+	for _, field := range fn.node.Type.Results.List {
+		result := typed.TypeOf(field.Type)
+		if result == nil || !types.Implements(result, errorContract) {
+			return fmt.Errorf("not_applicable запрещён: %s объявляет возвращаемое значение на %s; сопоставьте его с использованием",
+				fn.node.Name.Name, declaration)
+		}
+	}
+	return nil
+}
 
 func checkNameObjectNoWrites(e Evidence, declaration string, words []string, source *evidenceSource) error {
 	g := newQueryGoSource(source)
@@ -21,7 +44,7 @@ func checkNameObjectNoWrites(e Evidence, declaration string, words []string, sou
 		return err
 	}
 	fn, err := g.nameProofFunction(declaration, symbol)
-	if err != nil {
+	if err != nil || symbol != "" && fn.node.Name.Name != symbol {
 		return nil
 	}
 	if _, err := g.declaration(declaration); err != nil && namesResultOrWrite("writes", identifierWords(symbol)) {
@@ -85,6 +108,7 @@ func checkNameObjectNoWrites(e Evidence, declaration string, words []string, sou
 			sel, selected := call.Fun.(*ast.SelectorExpr)
 			if selected && (g.importPath(current, nameIdentifier(sel.X)) == "os" &&
 				slices.Contains([]string{"WriteFile", "Create", "CreateTemp", "Mkdir", "MkdirAll", "Remove", "RemoveAll", "Rename"}, sel.Sel.Name) ||
+				g.namePackageSelector(current, call.Fun, "os", "Link") ||
 				g.namePossibleFileWrite(current, call, sel)) {
 				operation := "достижимая запись"
 				if sel.Sel.Name == "WriteString" {
@@ -131,6 +155,11 @@ func checkNameObjectNoWrites(e Evidence, declaration string, words []string, sou
 		return issue
 	}
 	typed, _ := g.nameStateSource(fn)
+	if typed != nil {
+		if err := checkNameExternalWrites(fn, typed); err != nil {
+			return err
+		}
+	}
 	return visit(nameGitPath{g: g, fn: fn, typed: typed}, token.NoPos)
 }
 

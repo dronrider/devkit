@@ -4,15 +4,168 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
+	"github.com/dronrider/devkit/internal/reviewaudit"
 	"github.com/dronrider/devkit/internal/stage"
+	"github.com/dronrider/devkit/internal/taskstate"
 )
+
+func TestAttestRequiredTargetsExcludeLegacyAndUnrequestedObjects(t *testing.T) {
+	first := reviewaudit.RuntimeTarget{Object: "code.go:3#publish", Check: "writes", Observation: "hard_link_publication", Location: "code.go:5"}
+	second := reviewaudit.RuntimeTarget{Object: "code.go:7#publishAgain", Check: "writes", Observation: "hard_link_publication", Location: "code.go:9"}
+	legacy := reviewaudit.RuntimeTarget{Object: first.Object, Check: "result"}
+	targets := []reviewaudit.RuntimeTarget{legacy, first, second}
+	all := requiredRuntimeTargets(targets, nil)
+	if !slices.Equal(targets, []reviewaudit.RuntimeTarget{legacy, first, second}) {
+		t.Fatalf("отбор изменил входные цели: %v", targets)
+	}
+	selected := requiredRuntimeTargets(targets, []string{first.Object})
+	missing := requiredRuntimeTargets(targets, []string{"unknown"})
+	if !slices.Equal(all, []reviewaudit.RuntimeTarget{first, second}) ||
+		!slices.Equal(selected, []reviewaudit.RuntimeTarget{first}) || len(missing) != 0 {
+		t.Fatalf("неверная выборка целей: все %v, выбранные %v, неизвестные %v", all, selected, missing)
+	}
+}
+
+func TestObserverFailureKeepsCausesOutOfDiagnostic(t *testing.T) {
+	home, root := t.TempDir(), t.TempDir()
+	const id = "XR-1"
+	path, _, err := taskstate.Path(home, root, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(path+".lock", 0700); err != nil {
+		t.Fatal(err)
+	}
+	cause := errors.New("private synthetic observer response")
+	batch := runtimeRequest{Task: id, Targets: []reviewaudit.RuntimeTarget{{Observation: "hard_link_publication"}}}
+	err = recordObserverFailure(home, root, "", batch, reviewaudit.ObserverResponseRejected, cause)
+	if !errors.Is(err, cause) || !errors.Is(err, syscall.EISDIR) {
+		t.Fatalf("не сохранены причины наблюдения и записи диагноза: %v", err)
+	}
+	message := err.Error()
+	if !strings.Contains(message, "Не удалось сохранить исход наблюдения.") ||
+		strings.Contains(message, cause.Error()) || strings.Contains(message, syscall.EISDIR.Error()) {
+		t.Fatalf("неверная диагностика: %s", message)
+	}
+}
+
+func TestObserverSigningFailureRespectsOverallDeadline(t *testing.T) {
+	signing := fmt.Errorf("вызов подписанта: %w", reviewaudit.ErrRuntimeSigning)
+	active := context.Background()
+	if code := observationReceiptFailureCode(active, signing); code != reviewaudit.ObservationSigningFailed {
+		t.Fatalf("отказ подписанта до общего срока: %s", code)
+	}
+	expired, cancel := context.WithDeadline(active, time.Now().Add(-time.Second))
+	defer cancel()
+	if code := observationReceiptFailureCode(expired, signing); code != reviewaudit.ObserverTimeout {
+		t.Fatalf("подпись после общего срока: %s", code)
+	}
+	if code := observationReceiptFailureCode(expired, reviewaudit.ErrRuntimeReceiptSave); code != reviewaudit.ObservationSaveFailed {
+		t.Fatalf("файловый отказ после подписания: %s", code)
+	}
+}
+
+func TestAttestBatchesContinueAfterFailure(t *testing.T) {
+	request := runtimeRequest{
+		Role: roleReview, Task: "XR-1", Commit: strings.Repeat("a", 40),
+		Model: "reviewer", Harness: "fixture", Effort: "high",
+		Targets: []reviewaudit.RuntimeTarget{
+			{Object: "code.go:3#openRecord", Check: "writes"},
+			{Object: "code.go:9#readRecord", Check: "result"},
+			{Object: "link.go:5#publishProfile", Check: "writes", Observation: "hard_link_publication", Location: "link.go:7"},
+			{Object: "link.go:10#publishOther", Check: "writes", Observation: "hard_link_publication", Location: "link.go:12"},
+			{Object: "link.go:15#publishIndex", Check: "writes", Observation: "hard_link_publication", Location: "link.go:17"},
+		},
+	}
+	want := reviewaudit.RuntimeBatches(request.Targets)
+	if len(want) != 4 {
+		t.Fatalf("ожидалась одна общая и три отдельные партии: %v", want)
+	}
+	offline := errors.New("наблюдатель недоступен")
+	assignments := make(map[string]bool)
+	var prior context.Context
+	var sharedDeadline time.Time
+	calls, confirmed := 0, 0
+	started := time.Now()
+	msg, err := runAttestBatches(request, "runner", func(ctx context.Context, req runtimeRequest) (reviewaudit.NameEvidenceBatchResult, error) {
+		index := calls
+		calls++
+		if index >= len(want) || !slices.Equal(req.Targets, want[index]) {
+			t.Fatalf("состав партии %d: %v", calls, req.Targets)
+		}
+		if req.Task != request.Task || req.Commit != request.Commit || req.Role != request.Role ||
+			req.Model != request.Model || req.Harness != request.Harness || req.Effort != request.Effort {
+			t.Fatalf("изменилась основа назначения: %+v", req)
+		}
+		if req.Assignment == "" || assignments[req.Assignment] {
+			t.Fatalf("партии нужно отдельное назначение: %+v", req)
+		}
+		assignments[req.Assignment] = true
+		deadline, ok := ctx.Deadline()
+		if !ok || prior != nil && !errors.Is(prior.Err(), context.Canceled) {
+			t.Fatalf("неверный срок партии %d", calls)
+		}
+		if prior == nil {
+			if deadline.Before(started.Add(30*time.Minute)) || deadline.After(time.Now().Add(30*time.Minute)) {
+				t.Fatalf("первой партии назначен неверный общий срок: %v", deadline.Sub(started))
+			}
+			sharedDeadline = deadline
+		} else if !deadline.Equal(sharedDeadline) {
+			t.Fatalf("партия %d продлила общий срок наблюдения", calls)
+		}
+		prior = ctx
+		switch index {
+		case 0:
+			return reviewaudit.NameEvidenceBatchResult{}, offline
+		case 1:
+			return reviewaudit.NameEvidenceBatchResult{Submitted: len(req.Targets), Issues: []reviewaudit.NameEvidenceBatchIssue{{Message: "контроль не различает"}}}, nil
+		}
+		confirmed += len(req.Targets)
+		return reviewaudit.NameEvidenceBatchResult{Saved: true, Submitted: len(req.Targets)}, nil
+	})
+	if calls != len(want) || !errors.Is(prior.Err(), context.Canceled) {
+		t.Fatalf("завершено партий: %d из %d", calls, len(want))
+	}
+	if msg != "" || !errors.Is(err, offline) {
+		t.Fatalf("частичный итог должен идти через ошибку CLI: %q, %v", msg, err)
+	}
+	for _, part := range []string{"подтверждено " + strconv.Itoa(confirmed) + " из 5", "наблюдатель недоступен", "контроль не различает"} {
+		if !strings.Contains(err.Error(), part) {
+			t.Errorf("в частичном итоге нет %q: %v", part, err)
+		}
+	}
+}
+
+func TestAttestBatchesPreserveLegacySuccessOutput(t *testing.T) {
+	request := runtimeRequest{Task: "XR-1", Commit: strings.Repeat("a", 40), Targets: []reviewaudit.RuntimeTarget{
+		{Object: "code.go:3#openRecord", Check: "writes"},
+		{Object: "code.go:9#readRecord", Check: "result"},
+	}}
+	calls := 0
+	msg, err := runAttestBatches(request, "runner", func(_ context.Context, batch runtimeRequest) (reviewaudit.NameEvidenceBatchResult, error) {
+		calls++
+		if !slices.Equal(batch.Targets, request.Targets) {
+			t.Fatalf("прежний пакет разделён: %v", batch.Targets)
+		}
+		return reviewaudit.NameEvidenceBatchResult{Saved: true, Submitted: len(batch.Targets)}, nil
+	})
+	want := "XR-1: проверяющий runner подтвердил 2 наблюдений для " + request.Commit + ". Дальше taskctl review audit-check XR-1"
+	if err != nil || msg != want || calls != 1 {
+		t.Fatalf("прежний итог изменился: %q, %v, партий %d", msg, err, calls)
+	}
+}
 
 func TestReviewAttestationIsBoundToAssignment(t *testing.T) {
 	dir := t.TempDir()

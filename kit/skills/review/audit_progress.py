@@ -17,11 +17,15 @@ def review(taskctl, executor, cwd, audit_id, request, summary):
         return run_queue(taskctl, executor, cwd, audit_id, request, summary, latest)
     except (OSError, RuntimeError, subprocess.CalledProcessError, ValueError, KeyError, KeyboardInterrupt) as err:
         try:
-            saved = save_partial(taskctl, cwd, audit_id, request, summary, latest, err)
-            print(f"Частичный итог сохранён: {saved}", file=sys.stderr)
+            publish_partial_summary(taskctl, cwd, audit_id, request, summary, latest, err)
         except (OSError, ValueError, KeyError) as save_error:
             print(f"Не удалось сохранить частичный итог: {save_error}", file=sys.stderr)
         raise
+
+
+def publish_partial_summary(taskctl, cwd, audit_id, request, summary, latest, error):
+    saved = save_partial(taskctl, cwd, audit_id, request, summary, latest, error)
+    print(f"Частичный итог сохранён: {saved}", file=sys.stderr)
 
 
 def save_partial(taskctl, cwd, audit_id, request, summary, latest, error):
@@ -32,7 +36,8 @@ def save_partial(taskctl, cwd, audit_id, request, summary, latest, error):
         result = subprocess.run(command, cwd=cwd, check=True, text=True, capture_output=True, timeout=30)
         latest = json.loads(result.stdout)
     except (OSError, subprocess.SubprocessError, ValueError):
-        pass
+        latest = {key: value for key, value in latest.items()
+                  if key not in ("observation_failures", "observation_failed_checks")}
     text = ["# Частичный итог ревью", "", "Ревью остановлено. Coverage не подтверждён.", "",
             f"Причина: {error or 'прерывание выполнения'}", ""]
     if latest:
@@ -40,6 +45,14 @@ def save_partial(taskctl, cwd, audit_id, request, summary, latest, error):
                  f"цели: {latest.get('closed', '?')}/{latest.get('targets_total', '?')}; "
                  f"не заполнены: {latest.get('missing', '?')}; "
                  f"отклонены: {latest.get('rejected', '?')}; pending: {latest.get('pending', '?')}.", ""]
+        if latest.get("analyzer_limited_checks"):
+            text += [f"Подпроверки с ограничением анализатора: {latest['analyzer_limited_checks']}.", ""]
+        if latest.get("observation_failed_checks"):
+            text += [f"Подпроверки с отказом наблюдения: {latest['observation_failed_checks']}.", ""]
+            for failure in latest.get("observation_failures", ()):
+                for target in failure["targets"]:
+                    text += [f"{failure['rule']} / {target['object']} / {target['check']}. "
+                             f"{failure['message']} {failure['next']}", ""]
     audit = {}
     try:
         audit = json.loads(Path(latest['audit_path']).read_text(encoding="utf-8"))
@@ -57,9 +70,15 @@ def save_partial(taskctl, cwd, audit_id, request, summary, latest, error):
             for fact in entry.get('facts', {}).get('question', []):
                 text += [fact.get('text', ''), ""]
     text += ["## Незакрытые проверки", "", "```json",
-             json.dumps({k: latest.get(k, []) for k in ('open_files', 'issues', 'unassigned', 'inventory_issues')},
+             json.dumps({k: latest.get(k, []) for k in ('open_files', 'issues', 'unassigned', 'inventory_issues',
+                                                       'observation_needs', 'observation_failures')},
                         ensure_ascii=False, indent=2), "```", ""]
     destination = summary if not summary.exists() else summary.with_name(summary.stem + '.partial' + summary.suffix)
+    write_text_file(destination, text)
+    return destination
+
+
+def write_text_file(destination, text):
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary = None
     try:
@@ -70,7 +89,6 @@ def save_partial(taskctl, cwd, audit_id, request, summary, latest, error):
     finally:
         if temporary and temporary.exists():
             temporary.unlink()
-    return destination
 
 
 def run_queue(taskctl, executor, cwd, audit_id, request, summary, latest):
@@ -92,7 +110,14 @@ def run_queue(taskctl, executor, cwd, audit_id, request, summary, latest):
         latest.clear()
         latest.update(progress)
         files = progress.pop("open_files")
-        next_file = next((file for file in files if file["path"] not in visited), None)
+        next_file = None
+        for file in files:
+            if file["path"] in visited:
+                continue
+            goals = [goal for goal in file.get("goals", ()) if repair_state(goal)]
+            if goals or file.get("issues"):
+                next_file = {**file, "goals": goals} if "goals" in file else file
+                break
         repair = False
         accepted = []
         inventory_issues = progress.get("inventory_issues", [])
@@ -119,7 +144,7 @@ def run_queue(taskctl, executor, cwd, audit_id, request, summary, latest):
             item = "перечень targets"
             work = {"inventory_issues": inventory_issues}
         elif files:
-            raise stalled_files(progress, files)
+            raise stalled_files_error(progress, files)
         else:
             phase = "inventory"
             item = "перечень целей и файлов"
@@ -171,9 +196,13 @@ def repair_state(goal):
     state = {check: 1 for check in goal.get("rejected_checks", ())}
     for check in goal.get("missing_checks", ()):
         state[check] = 0
-    for check in state:
-        blockers = [b for b in goal.get("blockers", ()) if b.get("check") == check]
-        if state[check] == 1 and any(b.get("stage") == "conclusion" for b in blockers):
+    for check in goal.get("rejected_checks", ()):
+        if state[check] == 0:
+            continue
+        stages = {b.get("stage") for b in goal.get("blockers", ()) if b.get("check") == check}
+        if stages == {"analyzer"}:
+            del state[check]
+        elif "conclusion" in stages:
             state[check] = 2
     return state
 
@@ -198,11 +227,13 @@ def accepted_evidence(audit_path, file):
             e.get("object") == goal["object"] and e.get("check") not in open_checks(goal)]
 
 
-def stalled_files(progress, files):
+def stalled_files_error(progress, files):
     diagnostic = {"open_files": files, "issues": progress.get("issues", []),
                   "unassigned": progress.get("unassigned", [])}
-    return RuntimeError("нет прогресса по незакрытым файлам\n" +
-                        json.dumps(diagnostic, ensure_ascii=False, indent=2))
+    reason = "нет прогресса по незакрытым файлам"
+    if progress.get("analyzer_limited_checks"):
+        reason += ". Для части подпроверок требуется независимое наблюдение"
+    return RuntimeError(reason + "\n" + json.dumps(diagnostic, ensure_ascii=False, indent=2))
 
 
 def main(argv=None):

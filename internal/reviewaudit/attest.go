@@ -14,12 +14,30 @@ import (
 	"unicode/utf8"
 )
 
-type RuntimeTarget struct {
-	Object string `json:"object"`
-	Check  string `json:"check"`
+var (
+	ErrRuntimeSigning     = errors.New("не удалось подписать результат независимого наблюдения")
+	ErrRuntimeReceiptSave = errors.New("не удалось сохранить квитанцию независимого наблюдения")
+)
+
+type runtimeAttestationError struct {
+	stage error
+	cause error
 }
 
-// RuntimeTargets selects pending runtime checks for assignment at the current HEAD.
+func (err runtimeAttestationError) Error() string { return err.cause.Error() }
+func (err runtimeAttestationError) Unwrap() error { return err.cause }
+func (err runtimeAttestationError) Is(target error) bool {
+	return err.stage == target
+}
+
+type RuntimeTarget struct {
+	Object      string `json:"object"`
+	Check       string `json:"check"`
+	Observation string `json:"observation,omitempty"`
+	Location    string `json:"location,omitempty"`
+}
+
+// RuntimeTargets selects open runtime checks for assignment at the current HEAD.
 func RuntimeTargets(root, id string) (commit string, targets []RuntimeTarget, err error) {
 	scope, err := readRuntimeScope(root, id)
 	if err != nil {
@@ -28,8 +46,27 @@ func RuntimeTargets(root, id string) (commit string, targets []RuntimeTarget, er
 	return scope.head, scope.targets, nil
 }
 
+// RuntimeBatches keeps legacy checks together and places each publication
+// in its own batch.
+func RuntimeBatches(targets []RuntimeTarget) [][]RuntimeTarget {
+	var legacy []RuntimeTarget
+	var publications [][]RuntimeTarget
+	for _, target := range targets {
+		if target.Observation == "" {
+			legacy = append(legacy, target)
+		} else {
+			publications = append(publications, []RuntimeTarget{target})
+		}
+	}
+	if len(legacy) != 0 {
+		return append([][]RuntimeTarget{legacy}, publications...)
+	}
+	return publications
+}
+
 type runtimeScope struct {
 	root, path, head string
+	report, snapshot Report
 	targets          []RuntimeTarget
 	declarations     map[string]string
 }
@@ -75,10 +112,9 @@ func runtimeScopeForReport(root, path, id string, report, snapshot Report) (runt
 		return runtimeScope{}, fmt.Errorf("в отчёте нет правила STYLE-001")
 	}
 	rule := report.Rules[index]
-	scope := runtimeScope{root: root, path: path, head: snapshot.HeadSHA, targets: []RuntimeTarget{},
-		declarations: make(map[string]string)}
+	declarations := make(map[string]string, len(rule.Targets))
 	for _, target := range rule.Targets {
-		scope.declarations[target.Object] = target.Location
+		declarations[target.Object] = target.Location
 	}
 	objects := make(map[string]bool, len(rule.Objects))
 	for _, object := range rule.Objects {
@@ -88,32 +124,69 @@ func runtimeScopeForReport(root, path, id string, report, snapshot Report) (runt
 		objects[object] = true
 	}
 
-	seen := make(map[RuntimeTarget]bool, len(rule.Evidence))
+	seen := make(map[evidenceKey]bool, len(rule.Evidence))
+	symbols := make(map[string]string, len(rule.Targets))
+	for _, target := range rule.Targets {
+		symbols[target.Object] = target.Symbol
+	}
 	for _, entry := range rule.Evidence {
-		target := RuntimeTarget{Object: entry.Object, Check: entry.Check}
-		if !objects[entry.Object] || seen[target] {
+		key := evidenceKey{entry.Object, entry.Check}
+		if !objects[entry.Object] || seen[key] {
 			return runtimeScope{}, fmt.Errorf("STYLE-001: лишняя или повторная запись %q / %q", entry.Object, entry.Check)
 		}
-		seen[target] = true
-		if entry.Check == "meaning" && scope.declarations[entry.Object] == "" {
-			scope.declarations[entry.Object] = entry.Location
-		}
-		if entry.Result == "pending" && (entry.Check == "writes" || entry.Check == "result") {
-			scope.targets = append(scope.targets, target)
+		seen[key] = true
+		if entry.Check == "meaning" && declarations[entry.Object] == "" {
+			declarations[entry.Object] = entry.Location
+			symbols[entry.Object] = entry.Symbol
 		}
 	}
-	for _, target := range scope.targets {
-		if scope.declarations[target.Object] == "" {
+	files, err := os.OpenRoot(root)
+	if err != nil {
+		return runtimeScope{}, err
+	}
+	defer files.Close()
+	source := evidenceSource{root: root, reportPath: path, taskID: id, base: snapshot.BaseSHA, files: files, cache: make(map[string][]string)}
+	targets := []RuntimeTarget{}
+	for _, entry := range rule.Evidence {
+		target := RuntimeTarget{Object: entry.Object, Check: entry.Check}
+		if issue := runtimeAnalyzerIssue(entry, declarations[entry.Object], symbols[entry.Object], &source); issue != nil {
+			target.Observation, target.Location = issue.code, issue.at
+			targets = append(targets, target)
+		} else if entry.Result == "pending" && (entry.Check == "writes" || entry.Check == "result") {
+			targets = append(targets, target)
+		}
+	}
+	for _, target := range targets {
+		if declarations[target.Object] == "" {
 			return runtimeScope{}, fmt.Errorf("STYLE-001: для %q укажите объявление в meaning", target.Object)
 		}
 	}
-	slices.SortFunc(scope.targets, func(a, b RuntimeTarget) int {
+	slices.SortFunc(targets, func(a, b RuntimeTarget) int {
 		if a.Object != b.Object {
 			return strings.Compare(a.Object, b.Object)
 		}
 		return strings.Compare(a.Check, b.Check)
 	})
-	return scope, nil
+	return runtimeScope{root: root, path: path, head: snapshot.HeadSHA, report: report, snapshot: snapshot,
+		targets: targets, declarations: declarations}, nil
+}
+
+func runtimeAnalyzerIssue(entry Evidence, declaration, symbol string, source *evidenceSource) *nameAnalyzerIssue {
+	if entry.Check != "writes" || !isGoRef(declaration) {
+		return nil
+	}
+	if entry.Result != "pending" && (entry.Result != "checked" || entry.WriteEvidence == nil || entry.WriteEvidence.File == nil) {
+		return nil
+	}
+	if pair := entry.ObjectComparison; pair != nil && pair.Proof != nil && pair.Proof.Runtime != nil {
+		return nil
+	}
+	err := checkNameEntryFromSource(entry, declaration, identifierWords(symbol), source)
+	var issue *nameAnalyzerIssue
+	if errors.As(err, &issue) && issue.at != "" && onlyNameAnalyzerBlockers(entry.Check, err) {
+		return issue
+	}
+	return nil
 }
 
 func checkRuntimeReportPath(path string) error {
@@ -189,6 +262,7 @@ func AttestRuntime(root, id, commit, runner string, targets []RuntimeTarget, uns
 	if err := matchRuntimeAssignment(scope, commit, targets); err != nil {
 		return result, err
 	}
+	scope.targets = slices.Clone(targets)
 	entries, err := prepareRuntimePacket(scope, id, unsigned)
 	if err != nil {
 		return result, err
@@ -200,10 +274,12 @@ func AttestRuntime(root, id, commit, runner string, targets []RuntimeTarget, uns
 		proof := entry.ObjectComparison.Proof.Runtime
 		signature, err := sign([]byte(proof.Payload))
 		if err != nil {
-			return result, fmt.Errorf("%s / %s: подпись прогона: %w", entry.Object, entry.Check, err)
+			return result, runtimeAttestationError{stage: ErrRuntimeSigning,
+				cause: fmt.Errorf("%s / %s: подпись прогона: %w", entry.Object, entry.Check, err)}
 		}
 		if strings.TrimSpace(signature) == "" {
-			return result, fmt.Errorf("%s / %s: получена пустая подпись прогона", entry.Object, entry.Check)
+			return result, runtimeAttestationError{stage: ErrRuntimeSigning,
+				cause: fmt.Errorf("%s / %s: получена пустая подпись прогона", entry.Object, entry.Check)}
 		}
 		proof.Runner, proof.Signature = runner, signature
 	}
@@ -235,20 +311,22 @@ func matchRuntimeAssignment(scope runtimeScope, commit string, assigned []Runtim
 	if commit != scope.head {
 		return fmt.Errorf("ревизия прогона %s отличается от HEAD %s", commit, scope.head)
 	}
-	if len(assigned) == 0 || len(assigned) != len(scope.targets) {
-		return fmt.Errorf("назначение должно покрывать все открытые writes/result STYLE-001")
-	}
-	expected := make(map[RuntimeTarget]bool, len(scope.targets))
-	for _, target := range scope.targets {
-		expected[target] = true
-	}
-	for _, target := range assigned {
-		if !expected[target] {
-			return fmt.Errorf("чужая или повторная цель прогона %q / %q", target.Object, target.Check)
+	for _, batch := range RuntimeBatches(scope.targets) {
+		if len(batch) != len(assigned) {
+			continue
 		}
-		delete(expected, target)
+		expected := make(map[RuntimeTarget]bool, len(batch))
+		for _, target := range batch {
+			expected[target] = true
+		}
+		for _, target := range assigned {
+			delete(expected, target)
+		}
+		if len(expected) == 0 {
+			return nil
+		}
 	}
-	return nil
+	return fmt.Errorf("назначение должно совпадать с полной открытой партией writes/result STYLE-001")
 }
 
 func prepareRuntimePacket(scope runtimeScope, id string, body []byte) ([]Evidence, error) {
@@ -270,21 +348,62 @@ func prepareRuntimePacket(scope runtimeScope, id string, body []byte) ([]Evidenc
 	if len(issues) != 0 {
 		return nil, fmt.Errorf("строка %d: %s", issues[0].Row, issues[0].Message)
 	}
-	submitted := make([]RuntimeTarget, 0, len(rows))
+	targets := make(map[evidenceKey]RuntimeTarget, len(scope.targets))
+	for _, target := range scope.targets {
+		targets[evidenceKey{target.Object, target.Check}] = target
+	}
 	entries := make([]Evidence, 0, len(rows))
 	for _, row := range rowsWithEvidence {
-		submitted = append(submitted, RuntimeTarget{Object: row.entry.Object, Check: row.entry.Check})
-		entries = append(entries, row.entry)
-	}
-	if err := matchRuntimeAssignment(scope, scope.head, submitted); err != nil {
-		return nil, err
-	}
-	for _, entry := range entries {
-		if err := checkUnsignedRuntimeEntry(entry, id, scope.head, scope.declarations[entry.Object]); err != nil {
+		entry := row.entry
+		target, found := targets[evidenceKey{entry.Object, entry.Check}]
+		if !found {
+			return nil, fmt.Errorf("чужая цель пакета %q / %q", entry.Object, entry.Check)
+		}
+		declaration := scope.declarations[entry.Object]
+		if err := checkUnsignedRuntimeEntry(entry, id, scope.head, declaration); err != nil {
 			return nil, fmt.Errorf("%s / %s: %w", entry.Object, entry.Check, err)
 		}
+		if err := checkRuntimePacketObservation(scope, id, target, entry); err != nil {
+			return nil, fmt.Errorf("%s / %s: %w", entry.Object, entry.Check, err)
+		}
+		entries = append(entries, entry)
 	}
 	return entries, nil
+}
+
+func checkRuntimePacketObservation(scope runtimeScope, id string, target RuntimeTarget, entry Evidence) error {
+	payload := entry.ObjectComparison.Proof.Runtime.Payload
+	version, err := runtimePayloadVersion(payload)
+	if err != nil {
+		return err
+	}
+	switch target.Observation {
+	case "":
+		if version == runtimePublicationVersion {
+			return fmt.Errorf("квитанция публикации требует отдельное назначение os.Link")
+		}
+		return nil
+	case runtimeHardLinkObservation:
+		if err := checkNameRuntimeWriteWire(entry, identifierWords(nameObjectSymbol(entry.Object))); err != nil {
+			return err
+		}
+		run, err := readNameRuntimePublication(payload)
+		if err != nil {
+			return err
+		}
+		if run.At != target.Location {
+			return fmt.Errorf("точка публикации не совпадает с назначением")
+		}
+		files, err := os.OpenRoot(scope.root)
+		if err != nil {
+			return err
+		}
+		defer files.Close()
+		source := evidenceSource{root: scope.root, reportPath: scope.path, taskID: id, files: files, cache: make(map[string][]string)}
+		return run.checkSource(entry, &source)
+	default:
+		return fmt.Errorf("неподдерживаемое назначение независимого наблюдения")
+	}
 }
 
 func checkUnsignedRuntimeEntry(entry Evidence, id, commit, declaration string) error {
@@ -302,6 +421,20 @@ func checkUnsignedRuntimeEntry(entry Evidence, id, commit, declaration string) e
 	var task, revision, object, site, actual string
 	switch entry.Check {
 	case "writes":
+		version, err := runtimePayloadVersion(proof.Payload)
+		if err != nil {
+			return err
+		}
+		if version == runtimePublicationVersion {
+			run, err := readNameRuntimePublication(proof.Payload)
+			if err != nil {
+				return err
+			}
+			if run.Commit != commit {
+				return fmt.Errorf("квитанция публикации относится к другой ревизии")
+			}
+			return run.checkEvidence(entry, id, declaration)
+		}
 		run, err := readNameRuntimeRecord(proof.Payload)
 		if err != nil {
 			return err

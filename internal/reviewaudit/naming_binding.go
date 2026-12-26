@@ -118,22 +118,7 @@ func (g *queryGoSource) checkNameParameter(ref, symbol string) (bool, error) {
 		return true, fmt.Errorf("не удалось разрешить объявление параметра %s на %s", symbol, ref)
 	}
 	for node := range ast.Preorder(tree) {
-		var targets []ast.Expr
-		switch n := node.(type) {
-		case *ast.AssignStmt:
-			targets = n.Lhs
-		case *ast.IncDecStmt:
-			targets = []ast.Expr{n.X}
-		case *ast.RangeStmt:
-			if n.Tok == token.ASSIGN {
-				targets = []ast.Expr{n.Key, n.Value}
-			}
-		case *ast.CallExpr:
-			if fn, ok := n.Fun.(*ast.Ident); ok && fn.Obj == nil && (fn.Name == "delete" || fn.Name == "clear" || fn.Name == "copy") && len(n.Args) > 0 {
-				targets = n.Args[:1]
-			}
-		}
-		for _, target := range targets {
+		for _, target := range nameWriteTargets(node) {
 			if id := nameWriteRoot(target); id != nil && id.Obj == param.Obj {
 				return true, fmt.Errorf("not_applicable запрещён: параметр %s изменяется на %s:%d", symbol, file, fset.Position(target.Pos()).Line)
 			}
@@ -154,6 +139,24 @@ func nameParameterAt(fset *token.FileSet, tree *ast.File, line int, symbol strin
 					return id
 				}
 			}
+		}
+	}
+	return nil
+}
+
+func nameWriteTargets(node ast.Node) []ast.Expr {
+	switch n := node.(type) {
+	case *ast.AssignStmt:
+		return n.Lhs
+	case *ast.IncDecStmt:
+		return []ast.Expr{n.X}
+	case *ast.RangeStmt:
+		if n.Tok == token.ASSIGN {
+			return []ast.Expr{n.Key, n.Value}
+		}
+	case *ast.CallExpr:
+		if fn, ok := n.Fun.(*ast.Ident); ok && fn.Obj == nil && (fn.Name == "delete" || fn.Name == "clear" || fn.Name == "copy") && len(n.Args) > 0 {
+			return n.Args[:1]
 		}
 	}
 	return nil

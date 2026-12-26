@@ -36,6 +36,12 @@ func EvidenceTemplates(dir, id, check, object, result, kind string) ([]Evidence,
 	if !slices.Contains([]string{"checked", "violated", "pending", "not_applicable"}, result) {
 		return nil, fmt.Errorf("укажите checked, violated, pending или not_applicable")
 	}
+	if id == namingRule && result == "not_applicable" {
+		if check == "meaning" {
+			return nil, fmt.Errorf("для STYLE-001 требуется проверка смысла имени")
+		}
+		checks = slices.DeleteFunc(slices.Clone(checks), func(name string) bool { return name == "meaning" })
+	}
 	var templates []Evidence
 	for _, name := range checks {
 		entry := Evidence{Object: object, Check: name, Result: result}
@@ -73,6 +79,9 @@ func EvidenceTemplates(dir, id, check, object, result, kind string) ([]Evidence,
 		}
 		if id == namingRule && entry.ObjectComparison != nil {
 			fillNameExpectationTemplate(&entry)
+			if candidate, ok := nameTemplateFromSource(dir, entryKind, entry); ok {
+				entry = candidate
+			}
 		}
 		if id == commentRule && object != "" && result != "not_applicable" {
 			if err := fillCommentTemplate(dir, &entry); err != nil {
@@ -111,6 +120,9 @@ func fillNameExpectationTemplate(entry *Evidence) {
 	expected := expectedNameWords(identifierWords(symbol))
 	entry.ObjectComparison.Expected = append([]string{}, expected...)
 	if len(expected) == 0 {
+		if proof := entry.ObjectComparison.Proof; proof != nil && proof.Assignment != nil {
+			proof.Words = []NameProofWord{}
+		}
 		return
 	}
 	entry.ObjectComparison.NoExpectationReason = ""
@@ -237,6 +249,12 @@ func fillEvidenceTemplate(id string, entry *Evidence, kind string) {
 		}
 	}
 	if entry.Result == "not_applicable" {
+		if id == namingRule {
+			location, _, _ := strings.Cut(entry.Object, "#")
+			if _, _, _, err := evidenceLocation(location); err == nil {
+				entry.Location = location
+			}
+		}
 		return
 	}
 	if id == commentRule {
@@ -371,7 +389,7 @@ func fillEvidenceTemplate(id string, entry *Evidence, kind string) {
 		if entry.Check != "meaning" {
 			entry.ObjectComparison = &NameObjectComparison{Expected: []string{}, NoExpectationReason: "основание пустого expected, если применимо"}
 			if (entry.Check == "result" && slices.Contains([]string{"proof", "use", "guard", "implementation", "source", "boolean", "runtime"}, kind)) ||
-				(entry.Check == "writes" && (entry.WriteEvidence.Python != nil || slices.Contains([]string{"reference", "assignment", "api", "cli", "sql", "setting", "effect", "http_html", "http_redirect", "http_sse", "stdin_jsonl", "destination", "content", "directory_set", "atomic_json", "durable_json", "joined_removals", "field", "map_lookup", "map_payload", "map_delete", "map_cleanup", "field_test", "map_delete_test", "callback", "runtime"}, kind))) {
+				(entry.Check == "writes" && (entry.WriteEvidence.Python != nil || slices.Contains([]string{"reference", "assignment", "http_handler", "api", "cli", "sql", "setting", "effect", "http_html", "http_redirect", "http_sse", "stdin_jsonl", "destination", "content", "directory_set", "atomic_json", "durable_json", "joined_removals", "field", "map_lookup", "map_payload", "map_delete", "map_cleanup", "field_test", "map_delete_test", "callback", "runtime"}, kind))) {
 				entry.ObjectComparison.Proof = &NameObjectProof{Words: []NameProofWord{{Word: "слово из expected", Role: "object", Fact: ReviewFact{Value: "выражение из цитаты"}}}}
 				p := entry.ObjectComparison.Proof
 				switch kind {
@@ -449,8 +467,14 @@ func fillEvidenceTemplate(id string, entry *Evidence, kind string) {
 					p.SQL = &NameSQLWrite{Arguments: []string{}}
 				case "reference":
 					p.Reference = &NameReferenceWrite{}
-				case "assignment":
+				case "assignment", "http_handler":
 					p.Assignment = &NameAssignmentWrite{Writes: []NameAssignmentSite{{}}}
+					if kind == "http_handler" {
+						p.Assignment.Handler = &NameAssignmentHandler{
+							RegisterAt: "файл:строка HandleFunc",
+							ServeHTTP:  "файл:строка объявления ServeHTTP",
+						}
+					}
 				case "field", "map_lookup", "map_payload", "map_delete", "map_cleanup", "field_test", "map_delete_test":
 					state := &NameStateWrite{Kind: kind, GuardAt: "файл:строка условия записи", Calls: []NameStateCall{{}}}
 					if kind == "map_delete_test" {

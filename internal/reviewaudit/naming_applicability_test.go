@@ -67,6 +67,15 @@ func inBranch(c *cache, local bool) { if local { c = &cache{}; c.hits++ } }
 func imported(c *os.File) { *c = os.File{} }
 func indirect(c *cache) { alias := c; alias.hits++ }
 func pass(c *cache) *cache { return c }
+type holder struct { item *cache }
+func passHolder(c holder) holder { return c }
+func passList(c []*cache) []*cache { return c }
+func throughReturnedField(c *cache) { alias := passHolder(holder{item:c}).item; alias.hits++ }
+func throughReturnedIndex(c *cache) { alias := passList([]*cache{c})[0]; alias.hits++ }
+type cachePointer *cache
+func throughConversion(c *cache) { alias := cachePointer(c); alias.hits++ }
+func throughNamedClosure(c *cache) { get := func() (out *cache) { out = c; return }; get().hits++ }
+func readOnlyLocalConversion() { alias := cachePointer(new(cache)); alias.hits++ }
 func returnedAlias(c *cache) { alias := pass(c); alias.hits++ }
 func directAlias(c *cache) { pass(c).hits++ }
 func localResult() { alias := pass(new(cache)); alias.hits++ }
@@ -254,6 +263,11 @@ func verifyFixture() error { return fixture() }
 		{"func imported", "imported", "writes", "Переданный объект не изменяется.", "изменение состояния"},
 		{"func indirect", "indirect", "writes", "Копия указателя меняет только локальные данные.", "изменение состояния"},
 		{"func returnedAlias", "returnedAlias", "writes", "Запись меняет локальный объект.", "изменение состояния"},
+		{"func throughReturnedField", "throughReturnedField", "writes", "Меняются только локальные данные.", "изменение состояния"},
+		{"func throughReturnedIndex", "throughReturnedIndex", "writes", "Меняются только локальные данные.", "изменение состояния"},
+		{"func throughConversion", "throughConversion", "writes", "Меняются только локальные данные.", "изменение состояния"},
+		{"func throughNamedClosure", "throughNamedClosure", "writes", "Меняются только локальные данные.", "изменение состояния"},
+		{"func readOnlyLocalConversion", "readOnlyLocalConversion", "writes", "Меняются только локальные данные.", ""},
 		{"func directAlias", "directAlias", "writes", "Запись меняет локальный объект.", "изменение состояния"},
 		{"func localResult", "localResult", "writes", "Запись меняет локальный объект.", ""},
 		{"func forwardingAlias", "forwardingAlias", "writes", "Запись меняет локальный объект.", "изменение состояния"},

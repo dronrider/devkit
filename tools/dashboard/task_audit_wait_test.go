@@ -40,19 +40,29 @@ func auditWaitFixture(t *testing.T, failed bool) (*testEnv, taskstate.AuditWait,
 	auditWaitGit(t, e.proj, "worktree", "add", "-qb", "xr-005", tree)
 	tree = auditWaitGit(t, tree, "rev-parse", "--show-toplevel")
 	head := auditWaitGit(t, tree, "rev-parse", "HEAD")
-	report := reviewaudit.Report{Version: 1, ID: id, HeadSHA: head,
-		TaskHash: fmt.Sprintf("%x", sha256.Sum256([]byte("# XR-005: Задача в работе"))),
-		CodeHash: fmt.Sprintf("%x", sha256.Sum256(nil)),
-	}
-	raw, err := json.Marshal(report)
-	if err != nil {
-		t.Fatal(err)
-	}
+	kit := t.TempDir()
+	t.Setenv("DEVKIT_HOME", kit)
+	putDoc(t, kit, "kit/skills/board-task/task-run.py", "# test")
+	putDoc(t, kit, "RULES.architecture.md", "- **ARCH-001.** Проверяется инвариант.\n")
+	putDoc(t, kit, "RULES.style.md", "- **STYLE-001.** Имя соответствует смыслу.\n")
+	putDoc(t, kit, "RULES.md", "## Тесты обязательны\n\n- **TEST-001.** Тест различает поведения.\n")
 	path, err := reviewaudit.Path(tree, id, true)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = os.WriteFile(path, raw, 0600); err != nil {
+	if _, err := reviewaudit.Create(tree, path, id, head, false); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var report reviewaudit.Report
+	if err := json.Unmarshal(data, &report); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(report)
+	if err != nil {
 		t.Fatal(err)
 	}
 	wait := taskstate.AuditWait{

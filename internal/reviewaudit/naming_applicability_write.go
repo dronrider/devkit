@@ -30,6 +30,7 @@ type nameWriteBindings struct {
 	callables           map[types.Object]nameWriteCallables
 	localVariadicSlices map[types.Object]bool
 	// Each invocation accumulates possible external references by result slot.
+	results  *ast.FieldList
 	returned map[int]bool
 	calls    map[*ast.CallExpr]map[int]bool
 }
@@ -70,6 +71,7 @@ func (b nameWriteBindings) clone() nameWriteBindings {
 		fresh:               maps.Clone(b.fresh),
 		callables:           maps.Clone(b.callables),
 		localVariadicSlices: maps.Clone(b.localVariadicSlices),
+		results:             b.results,
 		returned:            b.returned,
 		calls:               b.calls,
 	}
@@ -158,6 +160,7 @@ func checkNameExternalWrites(fn queryFunc, source *nameStateSource) error {
 	for _, fields := range []*ast.FieldList{fn.node.Recv, fn.node.Type.Params} {
 		scope.bindArguments(bindings, fields, nil, false)
 	}
+	bindings.results = fn.node.Type.Results
 	return scope.check(fn, fn.node.Body, bindings, nil)
 }
 
@@ -278,9 +281,9 @@ func (s *nameWriteScope) check(fn queryFunc, body *ast.BlockStmt, bindings nameW
 			}
 			switch assignment := last.(type) {
 			case *ast.ReturnStmt:
-				if len(assignment.Results) == 0 && fn.node.Type.Results != nil {
+				if len(assignment.Results) == 0 && bindings.results != nil {
 					slot := 0
-					for _, field := range fn.node.Type.Results.List {
+					for _, field := range bindings.results.List {
 						for _, name := range field.Names {
 							if s.externalValue(bindings, name, parents) {
 								bindings.returned[slot] = true
@@ -371,6 +374,8 @@ func (s *nameWriteScope) check(fn queryFunc, body *ast.BlockStmt, bindings nameW
 		changed = false
 		for _, call := range slices.Backward(delayed) {
 			captured := bindings.clone()
+			captured.results = call.closure.Type.Results
+			captured.returned = make(map[int]bool)
 			s.bindArguments(captured, call.closure.Type.Params, call.arguments, call.spread)
 			if err := s.check(fn, call.closure.Body, captured, call.parents); err != nil {
 				return err
@@ -532,6 +537,12 @@ func (s *nameWriteScope) checkCall(fn queryFunc, call *ast.CallExpr, bindings na
 	callables := s.callables(bindings, call.Fun, argScope)
 	outputs := make(map[int]bool)
 	bindings.calls[call] = outputs
+	if len(args) == 1 && s.source.Types[call.Fun].IsType() {
+		if args[0] && !nameWriteValueWithoutReferences(s.source.TypeOf(call)) {
+			outputs[0] = true
+		}
+		return nil
+	}
 	var entry nameWriteBindings
 	if len(callables) > 1 && len(argScope) == len(parents) {
 		entry = bindings.clone()
@@ -562,6 +573,7 @@ func (s *nameWriteScope) checkCall(fn queryFunc, call *ast.CallExpr, bindings na
 			// change a binding used after the call.
 			captured = entry.clone()
 		}
+		captured.results = callable.closure.Type.Results
 		captured.returned = outputs
 		s.bindArguments(captured, callable.closure.Type.Params, args, spread)
 		if err := s.check(fn, callable.closure.Body, captured, parents); err != nil {
@@ -616,6 +628,7 @@ func (s *nameWriteScope) checkNamedCall(callable nameWriteCallable, args []bool,
 	}
 	s.checked[key] = true
 	inputs := newNameWriteBindings()
+	inputs.results = callee.node.Type.Results
 	s.bindArguments(inputs, callee.node.Recv, []bool{callable.receiver}, false)
 	s.bindArguments(inputs, callee.node.Type.Params, args, spread)
 	if err := s.check(callee, callee.node.Body, inputs, nil); err != nil {
@@ -627,6 +640,9 @@ func (s *nameWriteScope) checkNamedCall(callable nameWriteCallable, args []bool,
 }
 
 func nameWriteValueWithoutReferences(kind types.Type) bool {
+	if kind == nil {
+		return false
+	}
 	switch value := kind.Underlying().(type) {
 	case *types.Basic:
 		return value.Kind() != types.Invalid && value.Kind() != types.UnsafePointer
@@ -678,6 +694,14 @@ func (s *nameWriteScope) externalValue(bindings nameWriteBindings, expr ast.Expr
 		return bindings.calls[value][0]
 	case *ast.SliceExpr:
 		return s.externalValue(bindings, value.X, parents)
+	case *ast.SelectorExpr:
+		return !nameWriteValueWithoutReferences(s.source.TypeOf(expr)) && s.externalValue(bindings, value.X, parents)
+	case *ast.IndexExpr:
+		return !nameWriteValueWithoutReferences(s.source.TypeOf(expr)) && s.externalValue(bindings, value.X, parents)
+	case *ast.StarExpr:
+		return !nameWriteValueWithoutReferences(s.source.TypeOf(expr)) && s.externalValue(bindings, value.X, parents)
+	case *ast.TypeAssertExpr:
+		return !nameWriteValueWithoutReferences(s.source.TypeOf(expr)) && s.externalValue(bindings, value.X, parents)
 	case *ast.UnaryExpr:
 		if value.Op == token.AND {
 			target := ast.Unparen(value.X)

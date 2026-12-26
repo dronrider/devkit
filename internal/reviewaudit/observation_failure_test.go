@@ -51,6 +51,19 @@ func TestObservationFailureWaitKeepsCurrentFailureAfterReportUpdate(t *testing.T
 		}
 	}
 	checkCurrent()
+	standardsPath := filepath.Join(os.Getenv("DEVKIT_HOME"), "RULES.architecture.md")
+	standards := readRuntimeAudit(t, standardsPath)
+	write(t, standardsPath, string(standards)+"\n- **ARCH-999.** Проверка актуального правила.\n")
+	if _, err := NameProgress(root, path, id, "", ""); err == nil {
+		t.Fatal("изменение правил не сделало снимок устаревшим")
+	}
+	if ObservationWaitCurrent(root, id, saved.ReportDigest) {
+		t.Fatal("ожидание осталось после изменения правил")
+	}
+	if status, current := ObservationFailureWait(home, saved.Tree, id, commit, saved); current {
+		t.Fatalf("карточка выдаёт отказ по устаревшим правилам: %+v", status)
+	}
+	write(t, standardsPath, string(standards))
 	publicationPath := filepath.Join(root, "publication.go")
 	source := readRuntimeAudit(t, publicationPath)
 	write(t, publicationPath, string(source)+"\nfunc unrelated() {}\n")

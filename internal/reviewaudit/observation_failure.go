@@ -175,7 +175,7 @@ func loadObservationFailures(home, root, id, stamp string, needs []ObservationNe
 	return observationFailures(home, root, id, stamp, needs, state.ObservationFailures)
 }
 
-// ObservationFailureWait reuses a cached status only for the same report, task and code.
+// ObservationFailureWait reuses a cached status only for the same report and current audit inputs.
 // After a report update, it validates the evidence again before selecting current failures.
 // Checking signed evidence may create a temporary file and invoke ssh-keygen.
 func ObservationFailureWait(home, tree, id, head string, saved *taskstate.ReviewObservationFailures) (taskstate.AuditWaitStatus, bool) {
@@ -186,12 +186,15 @@ func ObservationFailureWait(home, tree, id, head string, saved *taskstate.Review
 	if err != nil || checkRuntimeReportPath(path) != nil {
 		return taskstate.AuditWaitStatus{}, false
 	}
-	if ObservationWaitCurrent(saved.Tree, id, saved.ReportDigest) {
-		return saved.Status, true
-	}
 	root, report, snapshot, err := currentSnapshot(saved.Tree, path, id, "")
 	if err != nil || snapshot.HeadSHA != head {
 		return taskstate.AuditWaitStatus{}, false
+	}
+	if auditReportDigest(report) == saved.ReportDigest {
+		if _, invalid := validateInventory(report, snapshot, id); invalid != nil {
+			return taskstate.AuditWaitStatus{}, false
+		}
+		return saved.Status, true
 	}
 	checked, err := nameProgressForSnapshot(root, path, id, "", report, snapshot)
 	if err != nil {

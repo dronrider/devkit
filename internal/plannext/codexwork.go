@@ -51,13 +51,14 @@ func codexRole(step plans.Stage) string {
 // Карточка исключена из TreeSubject. Учитываем её авторские разделы,
 // оставляя служебные отметки стенда и обкатки за пределами вычитки.
 func (s *task) edition(role string) string {
-	texts, err := trace.TaskTexts(s.ctx.LogRoot, s.id, s.paths)
+	review := role == stage.Review
+	texts, err := trace.ChangedTexts(s.ctx.LogRoot, s.id, s.paths, review)
 	if err != nil {
 		return ""
 	}
 	rows := strings.Split(s.ctx.Doc, "\n")
 	mask, _ := taskform.FenceMask(rows)
-	parts := []any{s.subject, texts}
+	parts := []any{texts}
 	skip := false
 	for i, row := range rows {
 		if !mask[i] && strings.HasPrefix(row, "## ") {
@@ -68,8 +69,8 @@ func (s *task) edition(role string) string {
 			parts = append(parts, row)
 		}
 	}
-	if role == stage.Review {
-		parts = append(parts, taskform.SectionLines(s.docFor(taskform.Review), taskform.Review))
+	if review {
+		parts = append(parts, s.subject, taskform.SectionLines(s.docFor(taskform.Review), taskform.Review))
 	}
 	return digest(parts...)
 }

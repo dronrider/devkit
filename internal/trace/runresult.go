@@ -54,14 +54,15 @@ func TreeSubject(root string) (string, error) {
 	return fmt.Sprintf("%x", part.Sum(nil)), nil
 }
 
-// TaskTexts covers neighbouring documents omitted from the test subject.
-// The task itself is checked by section, excluding workflow receipts.
-func TaskTexts(root, id string, changed []string) (string, error) {
+// ChangedTexts covers Markdown in the diff by contents, including edits
+// before commit. Review already accounts for paths outside docs/tasks.
+func ChangedTexts(root, id string, changed []string, taskFilesOnly bool) (string, error) {
 	paths := slices.Clone(changed)
 	slices.Sort(paths)
 	hash := sha256.New()
 	for _, name := range slices.Compact(paths) {
-		if !strings.HasPrefix(name, "docs/tasks/") || !strings.HasSuffix(name, ".md") || name == "docs/tasks/"+id+".md" {
+		if !strings.HasSuffix(name, ".md") || name == "docs/TASKS.md" || name == "docs/TASKS-archive.md" ||
+			name == "docs/tasks/"+id+".md" || taskFilesOnly && !strings.HasPrefix(name, "docs/tasks/") {
 			continue
 		}
 		hash.Write([]byte("\x00" + name + "\x00"))

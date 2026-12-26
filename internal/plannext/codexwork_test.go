@@ -86,6 +86,7 @@ func checkCodexWork(t *testing.T, linked bool) {
 	run(separateChat, "report", false)
 	log(parentChat, a.Work, "")
 	put(t, tree, "docs/tasks/"+sampleID+".md", "# Стенд\n\n## Чего хотим\n\nПравка редактора.\n")
+	put(t, tree, "GUIDE.md", "# Вычитанный текст\n")
 	answer := run(separateChat, "report", true)
 	run(separateChat, "collect", false)
 	run(parentChat, "collect", false)
@@ -107,6 +108,9 @@ func checkCodexWork(t *testing.T, linked bool) {
 	log(parentChat, a.Work, fmt.Sprintf(`{"type":"event_msg","payload":{"type":"task_complete","turn_id":"turn","last_agent_message":%q}}`, answer))
 	run(parentChat, "collect", true)
 	run(parentChat, "collect", true)
+	want(t, root, Done, "")
+	g(t, tree, "add", "GUIDE.md")
+	g(t, tree, "commit", "-qm", "Записать вычитанный текст")
 	want(t, root, Done, "")
 	rec, err := stage.Load(stage.Path(stage.Home(), s.root, sampleID))
 	if err != nil || len(rec.Stages) != 1 || rec.Stages[0].Session != separateChat {

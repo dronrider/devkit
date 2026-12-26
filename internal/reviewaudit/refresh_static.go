@@ -7,6 +7,7 @@ import (
 	"go/parser"
 	"go/token"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -25,6 +26,7 @@ type staticReviewSnapshot struct {
 
 type AuditRefresh struct {
 	PreviousSHA string              `json:"previous_sha"`
+	Reason      string              `json:"reason,omitempty"`
 	Checks      []AuditRefreshCheck `json:"checks"`
 }
 
@@ -63,15 +65,15 @@ func captureStaticReview(root, reportPath string, report Report) *staticReviewSn
 		return nil
 	}
 	defer files.Close()
-	config, err := files.ReadFile(".devkit/review.conf")
-	if err != nil && !os.IsNotExist(err) {
+	config, err := staticReviewConfig(files)
+	if err != nil {
 		return nil
 	}
 	checker, err := staticReviewChecker()
 	if err != nil {
 		return nil
 	}
-	captured := &staticReviewSnapshot{Checker: checker, Config: digest(string(config)), Head: report.HeadSHA, Code: report.CodeHash}
+	captured := &staticReviewSnapshot{Checker: checker, Config: config, Head: report.HeadSHA, Code: report.CodeHash}
 	rule := staticNamingRule(&report)
 	if rule == nil || len(rule.Targets) == 0 || validateReviewedWorktree(root, reportPath, report.HeadSHA) != nil {
 		return captured
@@ -88,6 +90,14 @@ func captureStaticReview(root, reportPath string, report Report) *staticReviewSn
 		}
 	}
 	return captured
+}
+
+func staticReviewConfig(files *os.Root) (string, error) {
+	config, err := files.ReadFile(".devkit/review.conf")
+	if err != nil && !os.IsNotExist(err) {
+		return "", err
+	}
+	return digest(string(config)), nil
 }
 
 // The whole directory covers declarations, direct consumers and indirect
@@ -174,7 +184,7 @@ func staticRefreshEvidenceReason(old, current *staticReviewSnapshot, previous, n
 	return ""
 }
 
-func staticReviewResetReason(root, reportPath string, old, current Report, previous, next *Rule) string {
+func staticReviewResetReason(old, current Report, previous, next *Rule, delta *reviewTreeDelta) string {
 	before, after := old.StaticReview, current.StaticReview
 	if before == nil || after == nil || before.Head != old.HeadSHA || before.Code != old.CodeHash {
 		return "В истории нет пригодного снимка исходников для переноса."
@@ -190,34 +200,23 @@ func staticReviewResetReason(root, reportPath string, old, current Report, previ
 	if !fullNameRuntimeCommit.MatchString(before.Head) {
 		return "Прежняя ревизия не определена."
 	}
-	top, err := git(root, "rev-parse", "--show-toplevel")
-	if err != nil {
-		return "Не удалось сверить историю файлов."
-	}
-	root = strings.TrimSpace(top)
+	root := delta.root
 	if _, err := gitRaw(root, "--no-replace-objects", "merge-base", "--is-ancestor", before.Head, after.Head); err != nil {
 		return "Прежняя ревизия не подтверждена в истории нового снимка."
 	}
-	changed, err := gitRaw(root, "--no-replace-objects", "diff-tree", "--no-commit-id", "--no-renames", "--name-only", "-r", "-z", before.Head, after.Head, "--")
-	if err != nil {
-		return "Не удалось сверить историю файлов."
-	}
 	dirs := map[string]bool{}
-	for _, name := range strings.Split(changed, "\x00") {
-		if name == "" || excluded(root, reportPath, name) {
-			continue
-		}
+	for _, name := range slices.Sorted(maps.Keys(delta.head)) {
 		if !goTargetPath(name) {
 			return "Изменились файлы вне Go-исходников."
 		}
 		// A deleted import or opaque declaration can affect the old proof
 		// even if the same directory is now independent.
-		oldFile, err := gitRaw(root, "--no-replace-objects", "ls-tree", "-z", "--full-tree", before.Head, "--", ":(literal)"+name)
-		if err != nil {
-			return "Не удалось сверить прежние Go-исходники."
-		}
-		if oldFile != "" {
-			_, data, err := nameRuntimeBlob(root, before.Head, name)
+		if entry := delta.trees[before.Head][name]; entry != "" {
+			if !regularTreeFile(entry) {
+				return "Прежний Go-исходник не является обычным файлом."
+			}
+			_, blob, _ := strings.Cut(entry, " blob ")
+			data, err := gitRaw(root, "--no-replace-objects", "cat-file", "blob", blob)
 			if err != nil || staticPackageName(name, []byte(data)) == "" {
 				return "У изменённого пакета были внешние или неразрешённые зависимости."
 			}

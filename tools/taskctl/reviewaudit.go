@@ -134,12 +134,18 @@ func guardReviewAssignment(assignment, command string) error {
 	}
 }
 
-func cmdReviewAuditRefreshJSON(root, start, id, base, request string) (string, error) {
+func cmdReviewAuditRefreshJSON(root, start, id, base, request string, from reviewaudit.AuditRevision) (string, error) {
 	path, err := reviewAuditPath(root, id)
 	if err != nil {
 		return "", err
 	}
-	result, err := reviewaudit.RefreshAudit(reviewCodeDir(root, start), path, id, base, request)
+	code := reviewCodeDir(root, start)
+	var result reviewaudit.AuditRefreshResult
+	if from == (reviewaudit.AuditRevision{}) {
+		result, err = reviewaudit.RefreshAudit(code, path, id, base, request)
+	} else {
+		result, err = reviewaudit.RefreshAuditFrom(code, path, id, base, request, from)
+	}
 	if err != nil {
 		return "", err
 	}

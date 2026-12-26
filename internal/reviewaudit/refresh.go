@@ -21,23 +21,42 @@ type AuditRefreshGoal struct {
 }
 
 type AuditRefreshResult struct {
-	AuditPath       string              `json:"audit_path"`
-	PreviousPath    string              `json:"previous_path"`
-	HeadSHA         string              `json:"head_sha"`
-	BaseSHA         string              `json:"base_sha"`
-	PreviousHeadSHA string              `json:"previous_head_sha"`
-	PreviousBaseSHA string              `json:"previous_base_sha"`
-	CodeHash        string              `json:"code_hash"`
-	TaskHash        string              `json:"task_hash"`
-	AuditSHA        string              `json:"audit_sha"`
-	Checks          []AuditRefreshCheck `json:"checks"`
-	Retained        []AuditRefreshGoal  `json:"retained"`
-	Open            []AuditRefreshGoal  `json:"open"`
+	AuditPath        string              `json:"audit_path"`
+	PreviousPath     string              `json:"previous_path"`
+	HeadSHA          string              `json:"head_sha"`
+	BaseSHA          string              `json:"base_sha"`
+	PreviousHeadSHA  string              `json:"previous_head_sha"`
+	PreviousBaseSHA  string              `json:"previous_base_sha"`
+	CodeHash         string              `json:"code_hash"`
+	TaskHash         string              `json:"task_hash"`
+	Sources          []Source            `json:"sources"`
+	PreviousCodeHash string              `json:"previous_code_hash"`
+	PreviousTaskHash string              `json:"previous_task_hash"`
+	PreviousSources  []Source            `json:"previous_sources"`
+	AuditSHA         string              `json:"audit_sha"`
+	Checks           []AuditRefreshCheck `json:"checks"`
+	Retained         []AuditRefreshGoal  `json:"retained"`
+	Open             []AuditRefreshGoal  `json:"open"`
 }
 
 // RefreshAudit archives the previous report and revalidates evidence for a new snapshot.
 func RefreshAudit(root, path, id, base, request string) (AuditRefreshResult, error) {
-	return writeAuditSnapshot(root, path, id, base, request, true)
+	return writeAuditSnapshot(root, path, id, base, request, true, nil)
+}
+
+type AuditRevision struct {
+	HeadSHA string
+	BaseSHA string
+}
+
+// RefreshAuditFrom reuses an existing receipt when it connects these revisions
+// to the requested snapshot. A current report is left intact when the receipt
+// is missing or belongs to a different transition.
+func RefreshAuditFrom(root, path, id, base, request string, previous AuditRevision) (AuditRefreshResult, error) {
+	if !fullNameRuntimeCommit.MatchString(previous.HeadSHA) || !fullNameRuntimeCommit.MatchString(previous.BaseSHA) {
+		return AuditRefreshResult{}, fmt.Errorf("для поиска готовой квитанции нужны полные SHA прежних HEAD и базы")
+	}
+	return writeAuditSnapshot(root, path, id, base, request, true, &previous)
 }
 
 func (r AuditRefreshResult) String() string {
@@ -124,7 +143,7 @@ func verifyRefreshHead(root, path string, fresh Report) error {
 
 func refreshAuditEvidence(root, path string, old, fresh Report, updated *Report, result *AuditRefreshResult) {
 	review := prepareRefreshReview(root, path, old, fresh, *updated)
-	decisions := &AuditRefresh{PreviousSHA: old.HeadSHA, Checks: []AuditRefreshCheck{}}
+	decisions := &AuditRefresh{PreviousSHA: old.HeadSHA, Reason: review.reason, Checks: []AuditRefreshCheck{}}
 	updated.Refresh = decisions
 	if review.reason == "" {
 		refreshVerifiedEvidence(root, path, old, fresh, updated, review, decisions)
@@ -134,7 +153,7 @@ func refreshAuditEvidence(root, path string, old, fresh Report, updated *Report,
 		for _, prior := range old.Rules {
 			rule := rules[prior.ID]
 			for _, ev := range prior.Evidence {
-				decisions.Checks = append(decisions.Checks, rejectedRefreshCheck(rule, prior, ev, review.reason))
+				decisions.Checks = append(decisions.Checks, rejectedRefreshCheck(rule, prior, ev, review.delta, review.reason))
 			}
 		}
 	}
@@ -145,7 +164,7 @@ func refreshAuditEvidence(root, path string, old, fresh Report, updated *Report,
 	}
 	reopenPublicationChecks(root, path, old, updated)
 	result.Checks = decisions.Checks
-	applyRefreshDecisions(*updated, review.reason, result)
+	applyRefreshDecisions(*updated, result)
 }
 
 func refreshVerifiedEvidence(root, path string, old, fresh Report, updated *Report, review refreshReview, decisions *AuditRefresh) {
@@ -195,7 +214,7 @@ func refreshVerifiedEvidence(root, path string, old, fresh Report, updated *Repo
 		}
 		staticReason := ""
 		if rule.ID == namingRule && !review.sameScope && review.reason == "" {
-			staticReason = staticReviewResetReason(root, path, old, *updated, prior, rule)
+			staticReason = staticReviewResetReason(old, *updated, prior, rule, review.delta)
 		}
 		retainRuleEntries(prior, rule, oldChecks[rule.ID], review, *updated, old, staticReason, decisions)
 	}
@@ -222,9 +241,9 @@ func refreshVerifiedEvidence(root, path string, old, fresh Report, updated *Repo
 	}
 }
 
-func applyRefreshDecisions(report Report, resetReason string, result *AuditRefreshResult) {
+func applyRefreshDecisions(report Report, result *AuditRefreshResult) {
 	result.Retained, result.Open = []AuditRefreshGoal{}, []AuditRefreshGoal{}
-	reasons := make(map[auditGoalKey]string)
+	reasons := make(map[auditGoalKey]AuditRefreshCheck)
 	for _, decision := range report.Refresh.Checks {
 		key := auditGoalKey{Rule: decision.Rule, Object: decision.Object, Check: decision.Check}
 		switch decision.Result {
@@ -234,7 +253,7 @@ func applyRefreshDecisions(report Report, resetReason string, result *AuditRefre
 				PreviousObject: decision.PreviousObject, Reason: decision.Reason,
 			})
 		case "recheck", "observe":
-			reasons[key] = decision.Reason
+			reasons[key] = decision
 		}
 	}
 	if report.Architecture.Result == "checked" {
@@ -246,9 +265,10 @@ func applyRefreshDecisions(report Report, resetReason string, result *AuditRefre
 		}
 	}
 	for _, key := range openAuditGoals(report) {
-		why := reasons[key]
+		decision := reasons[key]
+		why := decision.Reason
 		if why == "" {
-			why = resetReason
+			why = report.Refresh.Reason
 		}
 		if why == "" {
 			switch {
@@ -260,7 +280,9 @@ func applyRefreshDecisions(report Report, resetReason string, result *AuditRefre
 				why = "новая цель или ранее не сохранённое свидетельство"
 			}
 		}
-		result.Open = append(result.Open, AuditRefreshGoal{Rule: key.Rule, Object: key.Object, Check: key.Check, Reason: why})
+		result.Open = append(result.Open, AuditRefreshGoal{
+			Rule: key.Rule, Object: key.Object, Check: key.Check, PreviousObject: decision.PreviousObject, Reason: why,
+		})
 	}
 }
 
@@ -459,7 +481,7 @@ func retainRuleEntries(prior, rule *Rule, issues refreshIssues, review refreshRe
 			}
 		}
 		if reason != "" {
-			decisions.Checks = append(decisions.Checks, rejectedRefreshCheck(rule, *prior, entry, reason))
+			decisions.Checks = append(decisions.Checks, rejectedRefreshCheck(rule, *prior, entry, review.delta, reason))
 			continue
 		}
 		decision := AuditRefreshCheck{Rule: rule.ID, Object: evidence.Object, Check: evidence.Check,
@@ -478,14 +500,61 @@ func retainRuleEntries(prior, rule *Rule, issues refreshIssues, review refreshRe
 	}
 }
 
-func rejectedRefreshCheck(rule *Rule, prior Rule, ev Evidence, reason string) AuditRefreshCheck {
+func rejectedRefreshCheck(rule *Rule, prior Rule, ev Evidence, delta *reviewTreeDelta, reason string) AuditRefreshCheck {
 	decision := AuditRefreshCheck{Rule: prior.ID, Object: ev.Object, Check: ev.Check, Result: "recheck", Reason: reason}
-	if rule == nil || (slices.ContainsFunc(prior.Targets, func(t Target) bool { return t.Object == ev.Object }) &&
-		!slices.ContainsFunc(rule.Targets, func(t Target) bool { return t.Object == ev.Object })) {
-		decision.Result = "removed"
-		decision.Reason = "Цель отсутствует в новом перечне. " + reason
+	if rule != nil {
+		i := slices.IndexFunc(prior.Targets, func(t Target) bool { return t.Object == ev.Object })
+		if i < 0 {
+			return decision
+		}
+		if object := currentRefreshTarget(prior.Targets[i], *rule, delta); object != "" {
+			if object != decision.Object {
+				decision.PreviousObject, decision.Object = decision.Object, object
+			}
+			return decision
+		}
 	}
+	decision.Result = "removed"
+	decision.Reason = "Цель отсутствует в новом перечне. " + reason
 	return decision
+}
+
+// Matching the declaration identifies the open goal. Evidence still needs
+// the separate dependency and reference checks before it can be reused.
+func currentRefreshTarget(previous Target, rule Rule, delta *reviewTreeDelta) string {
+	if slices.ContainsFunc(rule.Targets, func(t Target) bool { return t.Object == previous.Object }) {
+		return previous.Object
+	}
+	name, _, base, err := evidenceLocation(previous.Location)
+	if err != nil {
+		return ""
+	}
+	if delta != nil {
+		location, locErr := delta.transferReference(previous.Location, []string{name}, true)
+		object, objErr := delta.transferReference(previous.Object, []string{name}, true)
+		if locErr == nil && objErr == nil && slices.ContainsFunc(rule.Targets, func(t Target) bool {
+			return t.Object == object && t.Location == location && t.Symbol == previous.Symbol
+		}) {
+			return object
+		}
+	}
+	_, declaration, hasDeclaration := strings.Cut(previous.Object, "#")
+	if !hasDeclaration {
+		return ""
+	}
+	var match string
+	for _, target := range rule.Targets {
+		path, _, targetBase, err := evidenceLocation(target.Location)
+		_, key, _ := strings.Cut(target.Object, "#")
+		if err != nil || path != name || base != targetBase || key != declaration || target.Symbol != previous.Symbol {
+			continue
+		}
+		if match != "" {
+			return ""
+		}
+		match = target.Object
+	}
+	return match
 }
 
 func preserveManualNameGoals(prior, rule *Rule, delta *reviewTreeDelta) {

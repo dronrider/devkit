@@ -170,11 +170,11 @@ func CreateWithRequest(root, path, id, base, request string, refresh bool) (stri
 		}
 		return result.String(), nil
 	}
-	result, err := writeAuditSnapshot(root, path, id, base, request, false)
+	result, err := writeAuditSnapshot(root, path, id, base, request, false, nil)
 	return result.AuditPath, err
 }
 
-func writeAuditSnapshot(root, path, id, base, request string, refresh bool) (AuditRefreshResult, error) {
+func writeAuditSnapshot(root, path, id, base, request string, refresh bool, from *AuditRevision) (AuditRefreshResult, error) {
 	var result AuditRefreshResult
 	top, err := git(root, "rev-parse", "--show-toplevel")
 	if err != nil {
@@ -217,18 +217,20 @@ func writeAuditSnapshot(root, path, id, base, request string, refresh bool) (Aud
 	if base == "" {
 		return result, fmt.Errorf("первый отчёт требует явный --base <база всей правки>")
 	}
-	fresh, err := snapshot(root, path, id, base, "", request)
+	tree, fresh, err := newAuditScope(root, path, id, base, "", request)
 	if err != nil {
+		return result, err
+	}
+	if from != nil && sameReceiptSnapshot(old, fresh) {
+		return resumeRefreshReceipt(tree, path, previous, old, fresh, *from)
+	}
+	if err := collectTargets(tree, path, fresh.BaseSHA, "", fresh.Rules); err != nil {
 		return result, err
 	}
 	r := fresh
 	resetConclusions(&r)
 	r.StaticReview = captureStaticReview(root, path, r)
-	result = AuditRefreshResult{
-		AuditPath: path, HeadSHA: r.HeadSHA, BaseSHA: r.BaseSHA,
-		PreviousHeadSHA: old.HeadSHA, PreviousBaseSHA: old.BaseSHA,
-		CodeHash: r.CodeHash, TaskHash: r.TaskHash,
-	}
+	result = refreshReceiptScope(path, r, old)
 	if refresh {
 		r.Delegation = pendingDelegation(old)
 		refreshAuditEvidence(root, path, old, fresh, &r, &result)
@@ -244,16 +246,19 @@ func writeAuditSnapshot(root, path, id, base, request string, refresh bool) (Aud
 		return result, err
 	}
 	data = append(data, '\n')
+	result.AuditSHA = digest(string(data))
 	if refresh {
 		result.PreviousPath, err = archiveAuditReport(root, path, id, previous)
 		if err != nil {
+			return result, err
+		}
+		if err := saveRefreshReceipt(root, path, r, result, previous); err != nil {
 			return result, err
 		}
 	}
 	if err := replaceAuditFile(path, data, 0600); err != nil {
 		return result, err
 	}
-	result.AuditSHA = digest(string(data))
 	return result, nil
 }
 

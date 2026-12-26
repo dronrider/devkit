@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -316,18 +317,33 @@ func TestReviewResumeUsesCurrentAuditAndStopsAtBudget(t *testing.T) {
 }
 
 func TestReviewResumeRoutesRequiredObservationOnce(t *testing.T) {
+	testReviewResumePublication(t, false)
+}
+
+func TestReviewResumeKeepsIndependentLocalGoalDuringObservation(t *testing.T) {
+	testReviewResumePublication(t, true)
+}
+
+func testReviewResumePublication(t *testing.T, withLocal bool) {
+	t.Helper()
 	root := setup(t)
 	const id = "XR-005"
 	gitSetup(t, root)
 	path := completeReviewAudit(t, root, id)
-	gitCommitFiles(t, root, "публикация", map[string]string{"publication.go": `package sample
+	source := `package sample
 import "os"
 func writePath(temp, path string) {
 	if os.Link(temp, path) != nil {
 		panic("publication failed")
 	}
 }
-`})
+`
+	if withLocal {
+		source = strings.Replace(source, `if os.Link(temp, path) != nil {
+		panic("publication failed")`, `if err := os.Link(temp, path); err != nil {
+		panic(err)`, 1)
+	}
+	gitCommitFiles(t, root, "публикация", map[string]string{"publication.go": source})
 	if _, err := reviewaudit.Create(root, path, id, "HEAD^", true); err != nil {
 		t.Fatal(err)
 	}
@@ -448,6 +464,27 @@ func writePath(temp, path string) {
 	if first.Wait || first.Stop || !strings.Contains(first.Order, "agentctl attest XR-005 --required") ||
 		!strings.Contains(first.Order, object) {
 		t.Fatalf("нужно одно назначение наблюдателю: %+v", first)
+	}
+	if withLocal {
+		progress := auditProgress()
+		if len(progress.OpenFiles) != 1 || !slices.ContainsFunc(progress.OpenFiles[0].Goals, func(goal reviewaudit.NameProgressGoal) bool {
+			return goal.Object == "publication.go:4#err" && slices.Contains(goal.MissingChecks, "meaning")
+		}) {
+			t.Fatalf("локальное объявление выпало из открытых целей: %+v", progress)
+		}
+		_, stamp, targets, err := reviewaudit.RuntimeObservationTargets(home, root, id)
+		if err != nil || len(targets) != 1 {
+			t.Fatalf("назначение наблюдателю: %v, %v", targets, err)
+		}
+		if err := reviewaudit.RecordObservationFailure(home, root, id, stamp, targets[0], reviewaudit.ObserverUnavailable); err != nil {
+			t.Fatal(err)
+		}
+		again := resume()
+		if again.Wait || again.Stop || !strings.Contains(again.Order, "Наблюдатель недоступен") ||
+			strings.Contains(again.Order, "agentctl attest XR-005 --required") {
+			t.Fatalf("отказ наблюдения остановил проверку локального объявления или повторил поручение: %+v", again)
+		}
+		return
 	}
 	assertReserved(false)
 	_, stamp, targets, err := reviewaudit.RuntimeObservationTargets(home, root, id)
@@ -933,6 +970,10 @@ func TestReviewAuditRefreshJSONMatchesTextRefresh(t *testing.T) {
 	archive, err := os.ReadFile(receipt.PreviousPath)
 	if err != nil || !bytes.Equal(archive, previous) {
 		t.Fatalf("прежний отчёт не сохранён: %v", err)
+	}
+	retried, err := runCLI(t, append(args, "--json", "--previous-head", report.HeadSHA, "--previous-base", report.BaseSHA)...)
+	if err != nil || retried != out {
+		t.Fatalf("повтор сменил квитанцию: %s, %v", retried, err)
 	}
 }
 

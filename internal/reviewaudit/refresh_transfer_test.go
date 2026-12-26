@@ -106,6 +106,31 @@ func TestRefreshTransferPreservesCheckedEvidenceAndRelocatesReferences(t *testin
 	}
 }
 
+func TestRefreshReopenedMovedTargetCarriesReason(t *testing.T) {
+	root, path, _, _ := incrementalFixture(t)
+	write(t, filepath.Join(root, "code.go"), "\n\npackage sample\n\nfunc inspect() int {\n\treturn value\n}\n")
+	write(t, filepath.Join(root, "dep.go"), "package sample\n\nconst value = 5\n")
+	gitT(t, root, "add", "code.go", "dep.go")
+	gitT(t, root, "commit", "-qm", "shift target and change dependency")
+	out, err := RefreshAudit(root, path, "XR-1", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const oldObject, object = "code.go:3#inspect", "code.go:5#inspect"
+	if !slices.ContainsFunc(out.Checks, func(check AuditRefreshCheck) bool {
+		return check.Object == object && check.PreviousObject == oldObject && check.Check == "meaning" &&
+			check.Result == "recheck" && strings.Contains(check.Reason, "изменилась зависимость dep.go")
+	}) {
+		t.Fatalf("нет решения по сместившейся цели: %+v", out.Checks)
+	}
+	if !slices.ContainsFunc(out.Open, func(goal AuditRefreshGoal) bool {
+		return goal.Object == object && goal.PreviousObject == oldObject && goal.Check == "meaning" &&
+			strings.Contains(goal.Reason, "изменилась зависимость dep.go")
+	}) {
+		t.Fatalf("в остатке потеряна причина перепроверки: %+v", out.Open)
+	}
+}
+
 func TestRefreshTransferReopensDependencyOnHeadOrRebasedBase(t *testing.T) {
 	for _, changeBase := range []bool{false, true} {
 		name := "head"

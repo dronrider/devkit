@@ -11,6 +11,7 @@ import (
 
 	"github.com/dronrider/devkit/internal/draftmeta"
 	"github.com/dronrider/devkit/internal/frame"
+	"github.com/dronrider/devkit/internal/reviewaudit"
 	"github.com/dronrider/devkit/internal/stage"
 	"github.com/dronrider/devkit/internal/taskhead"
 )
@@ -296,11 +297,10 @@ const usageText = `taskctl: механика канбан-доски docs/TASKS.
                                               деревьев
 
 Ревью задачи (раздел «Ревью» в docs/tasks/<ID>.md):
-  review audit <ID> --base REF [--refresh] [--request FILE]  создать отчёт покрытия правил;
-  review audit <ID> --refresh [--base REF] [--json]  обновить снимок и сверить свидетельства
+  review audit <ID> --base REF [--request FILE]  создать отчёт покрытия правил
+  review audit <ID> --refresh [--base REF] [--json]  сохранить прежний отчёт и сверить свидетельства
+  review audit <ID> --refresh --json --previous-head SHA --previous-base SHA  повторить запрос квитанции
   review audit-template <RULE> [--check NAME] [--object NAME] [--result STATUS] [--kind NAME]  вывести заготовки evidence
-                                              refresh сохраняет прежний JSON
-                                              и сбрасывает выводы
   review audit-check <ID>                    проверить полноту и актуальность;
                                               обязателен перед clean и approve-mr
   review audit-check <ID> --coverage FILE [--request FILE]  сверить объекты и ссылки на итог
@@ -1287,19 +1287,25 @@ func main() {
 			base := fs.String("base", "", "база всей проверяемой правки")
 			refresh := fs.Bool("refresh", false, "сохранить старый отчёт и обновить свидетельства для нового снимка")
 			asJSON := fs.Bool("json", false, "выдать результат переноса в JSON")
+			previousHead := fs.String("previous-head", "", "HEAD прежнего аудита для повтора обновления")
+			previousBase := fs.String("previous-base", "", "база прежнего аудита для повтора обновления")
 			coverage := fs.String("coverage", "", "сверить покрытие и ссылки на файл итогового отчёта при любом вердикте")
 			request := fs.String("request", "", "файл постановки для ревью вне доски")
 			pos := frame.ParseArgs(fs, args[2:])
-			needArgs(pos, 1, 1, "review audit <ID> --base <REF> [--request FILE] | review audit <ID> --refresh [--base REF] [--json] | review audit-check <ID> [--request FILE]")
+			needArgs(pos, 1, 1, "review audit <ID> --base <REF> [--request FILE] | review audit <ID> --refresh [--base REF] [--json [--previous-head SHA --previous-base SHA]] | review audit-check <ID> [--request FILE]")
 			r := noteRoot(*dir)
 			if r == "" {
 				r = root(*dir)
+			}
+			from := reviewaudit.AuditRevision{HeadSHA: *previousHead, BaseSHA: *previousBase}
+			if (*previousHead != "" || *previousBase != "") && (!*asJSON || *previousHead == "" || *previousBase == "") {
+				fail(fmt.Errorf("--previous-head и --previous-base применяются вместе с review audit --refresh --json"))
 			}
 			if *asJSON {
 				if !*refresh || args[1] != "audit" || *coverage != "" {
 					fail(fmt.Errorf("--json применяется с review audit --refresh"))
 				}
-				msg, err = cmdReviewAuditRefreshJSON(r, *dir, pos[0], *base, *request)
+				msg, err = cmdReviewAuditRefreshJSON(r, *dir, pos[0], *base, *request, from)
 				break
 			}
 			msg, err = cmdReviewAudit(r, *dir, pos[0], *base, *coverage, *request, *refresh, args[1] == "audit-check")

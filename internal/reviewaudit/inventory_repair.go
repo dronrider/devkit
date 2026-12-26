@@ -140,5 +140,5 @@ func RepairTargets(root, path, id, request, summary string) (string, error) {
 	if err := os.Rename(file.Name(), path); err != nil {
 		return "", err
 	}
-	return "targets восстановлены; доказательства и выводы сохранены; прежний отчёт: " + backup, nil
+	return fmt.Sprintf("targets восстановлены; доказательства и выводы сохранены; прежний отчёт: %s", backup), nil
 }

@@ -74,11 +74,11 @@ def save_partial(taskctl, cwd, audit_id, request, summary, latest, error):
                                                        'observation_needs', 'observation_failures')},
                         ensure_ascii=False, indent=2), "```", ""]
     destination = summary if not summary.exists() else summary.with_name(summary.stem + '.partial' + summary.suffix)
-    write_partial_summary(destination, text)
+    write_text_file(destination, text)
     return destination
 
 
-def write_partial_summary(destination, text):
+def write_text_file(destination, text):
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary = None
     try:

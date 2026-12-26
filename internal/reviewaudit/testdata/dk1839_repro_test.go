@@ -2,6 +2,7 @@ package reviewaudit
 
 import (
 	"fmt"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -11,8 +12,12 @@ import (
 func runDK1839Fixture(t *testing.T, source, scenario string) {
 	t.Helper()
 	root := t.TempDir()
-	write(t, filepath.Join(root, "sample.go"), source)
-	write(t, filepath.Join(root, "sample_test.go"), scenario)
+	if err := os.WriteFile(filepath.Join(root, "sample.go"), []byte(source), 0644); err != nil {
+		t.Fatalf("записать sample.go: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "sample_test.go"), []byte(scenario), 0644); err != nil {
+		t.Fatalf("записать sample_test.go: %v", err)
+	}
 	goTool, err := exec.LookPath("go")
 	if err != nil {
 		t.Fatal(err)

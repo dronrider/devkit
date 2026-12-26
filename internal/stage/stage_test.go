@@ -1043,15 +1043,30 @@ func TestOpenClosesLiveWait(t *testing.T) {
 // собой не закрывает.
 func TestOpenLeavesLiveWorkAlone(t *testing.T) {
 	home, root := t.TempDir(), t.TempDir()
-	if err := Open(home, root, "XR-2", Dev, "разработка", at(9, 0)); err != nil {
+	path := Path(home, root, "XR-2")
+	if err := os.MkdirAll(Dir(home), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// Хук мог дописать разработку поверх ожидания без его закрытия.
+	initial := Record{ID: "XR-2", Root: root, Stages: []Stage{
+		{Kind: WaitEvent, Start: at(8, 0)},
+		{Kind: Dev, Start: at(9, 0)},
+	}}
+	if err := os.WriteFile(path, []byte(body(initial)), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := Open(home, root, "XR-2", Review, "ревью", at(10, 0)); err != nil {
 		t.Fatal(err)
 	}
-	rec, _ := Load(Path(home, root, "XR-2"))
-	if rec.Stages[0].Kind != Dev || rec.Stages[0].Ended() {
-		t.Fatalf("живая разработка закрылась открытием ревью: %+v", rec.Stages[0])
+	rec, err := LoadChecked(path)
+	if err != nil || len(rec.Stages) != 3 {
+		t.Fatalf("этапы после открытия: %+v, ошибка %v", rec.Stages, err)
+	}
+	if rec.Stages[0].Kind != WaitEvent || rec.Stages[0].Ended() {
+		t.Fatalf("ожидание под живой разработкой закрылось: %+v", rec.Stages[0])
+	}
+	if rec.Stages[1].Kind != Dev || rec.Stages[1].Ended() {
+		t.Fatalf("живая разработка закрылась открытием ревью: %+v", rec.Stages[1])
 	}
 	if live, ok := rec.Live(); !ok || live.Kind != Review {
 		t.Fatalf("живым должно стоять ревью: %+v, %v", live, ok)

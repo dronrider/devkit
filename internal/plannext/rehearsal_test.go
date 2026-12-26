@@ -134,6 +134,26 @@ func TestRehearsalParallelMerge(t *testing.T) {
 	}
 }
 
+func TestRehearsalGlobalFilter(t *testing.T) {
+	root, tree := fixture(t, step("rehearsal", trace.WordRehearsal, plans.ConfirmAuto), true)
+	head, doc := rehearseCode(t, tree)
+	put(t, root, "other.txt", "parallel task\n")
+	g(t, root, "add", ".")
+	g(t, root, "commit", "-qm", "parallel task")
+	g(t, root, "merge", "--no-ff", "-m", "clean merge", "xr-005-fixture")
+	merge, err := git(root, "rev-parse", "HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	g(t, root, "worktree", "remove", tree)
+	put(t, root, card, doc+"\n## Выкат\n\n- Слито: "+merge[:10]+", "+head[:10]+"\n")
+	global := filepath.Join(t.TempDir(), "gitconfig")
+	t.Setenv("GIT_CONFIG_GLOBAL", global)
+	g(t, root, "config", "--global", "filter.lfs.process", "git-lfs filter-process")
+	// Записанная настройка LFS сама по себе не мешает проверить чистое слияние.
+	want(t, root, Done, "")
+}
+
 func TestRehearsalMergeDriver(t *testing.T) {
 	root, tree := fixture(t, step("rehearsal", trace.WordRehearsal, plans.ConfirmAuto), true)
 	marker := filepath.Join(t.TempDir(), "driver-called")

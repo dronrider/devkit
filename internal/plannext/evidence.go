@@ -1,10 +1,13 @@
 package plannext
 
 import (
+	"context"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -264,38 +267,45 @@ func (s *task) rehearsalCommit() (string, error) {
 	return fields[2], nil
 }
 
-// merge-tree пишет промежуточные объекты даже при конфликте. Оставляем их
-// во временном каталоге, чтобы чтение плана не меняло репозиторий.
+// Повторяем слияние в голом репозитории. Из рабочего репозитория читаются
+// только объекты, поэтому его конфигурация и шаблоны не запускают обработчики.
 func checkMergeTree(root, tree, main, branch string) error {
-	// Изоляция объектов не изолирует программы, вызываемые Git из конфига.
-	keys, err := git(root, "config", "--null", "--name-only", "--list")
-	if err != nil {
-		return err
-	}
-	for key := range strings.SplitSeq(keys, "\x00") {
-		mergeDriver := strings.HasPrefix(key, "merge.") && strings.HasSuffix(key, ".driver")
-		filter := strings.HasPrefix(key, "filter.") && (strings.HasSuffix(key, ".clean") ||
-			strings.HasSuffix(key, ".smudge") || strings.HasSuffix(key, ".process"))
-		if mergeDriver || filter {
-			return fmt.Errorf("проверка слияния требует внешней команды из конфигурации Git (%s)", key)
-		}
-	}
-
 	objects, err := git(root, "rev-parse", "--path-format=absolute", "--git-path", "objects")
 	if err != nil {
-		return err
+		return fmt.Errorf("не удалось найти каталог объектов для сверки слияния: %w", err)
+	}
+	format, err := git(root, "rev-parse", "--show-object-format")
+	if err != nil {
+		return fmt.Errorf("не удалось определить формат объектов для сверки слияния: %w", err)
 	}
 	dir, err := os.MkdirTemp("", "rehearsal-merge-*")
 	if err != nil {
 		return err
 	}
 	defer os.RemoveAll(dir)
-	env := []string{"GIT_OBJECT_DIRECTORY=" + dir, "GIT_ALTERNATE_OBJECT_DIRECTORIES=" + objects}
-	result, err := gitrun.RunRawEnv(root, []string{"-c", "core.fsmonitor=false", "merge-tree", "--write-tree", main, branch}, env, gitrun.DefaultTimeout)
+	ctx, cancel := context.WithTimeout(context.Background(), gitrun.DefaultTimeout)
+	defer cancel()
+	// Список окружения задан явно. В частности, GIT_CONFIG_PARAMETERS,
+	// GIT_DIR и GIT_TEMPLATE_DIR из вызывающего процесса сюда не попадают.
+	env := []string{
+		"PATH=" + os.Getenv("PATH"), "HOME=" + dir, "XDG_CONFIG_HOME=" + dir,
+		"GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=" + os.DevNull,
+		"GIT_ATTR_NOSYSTEM=1", "GIT_ALLOW_PROTOCOL=file", "GIT_NO_LAZY_FETCH=1",
+		"GIT_ALTERNATE_OBJECT_DIRECTORIES=" + strconv.Quote(objects),
+	}
+	run := func(args ...string) ([]byte, error) {
+		cmd := exec.CommandContext(ctx, "git", args...)
+		cmd.Dir, cmd.Env = dir, env
+		return cmd.Output()
+	}
+	if _, err := run("init", "--bare", "--template=", "--object-format="+format); err != nil {
+		return fmt.Errorf("не удалось создать временный репозиторий для сверки слияния: %w", err)
+	}
+	result, err := run("merge-tree", "--write-tree", main, branch)
 	if err != nil {
 		return fmt.Errorf("не удалось подтвердить чистое слияние %.12s и %.12s: %w", main, branch, err)
 	}
-	if strings.TrimSpace(result) != tree {
+	if strings.TrimSpace(string(result)) != tree {
 		return fmt.Errorf("дерево слияния отличается от результата автоматического слияния %.12s и %.12s", main, branch)
 	}
 	return nil

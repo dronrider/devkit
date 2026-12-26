@@ -73,6 +73,15 @@ func TestReviewRelayRejectsInvalidStream(t *testing.T) {
 	}
 }
 
+func TestReviewRelayColonSignal(t *testing.T) {
+	input := strings.Replace(relayStream("current"), "срочный сигнал", "BLOCKER: авария", 1)
+	var urgent bytes.Buffer
+	packet, err := awaitReviewReply(strings.NewReader(input), &urgent, "current")
+	if err != nil || urgent.String() != "BLOCKER: авария\n" || !strings.Contains(packet, "BLOCKER: авария") {
+		t.Fatalf("%v %s %s", err, urgent.String(), packet)
+	}
+}
+
 func TestReviewRelaySignalSurvivesIncompleteSummary(t *testing.T) {
 	input := strings.Replace(relayStream("current"), "срочный сигнал", "BLOCKER условие", 1)
 	var urgent bytes.Buffer

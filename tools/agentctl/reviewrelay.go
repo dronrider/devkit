@@ -96,7 +96,7 @@ func awaitReviewReply(events io.Reader, alerts io.Writer, attempt string) (strin
 			}
 			switch e.Item.Phase {
 			case "commentary":
-				if strings.HasPrefix(strings.TrimSpace(e.Item.Text), "BLOCKER ") {
+				if tag, _, _ := strings.Cut(strings.TrimSpace(e.Item.Text), " "); tag == "BLOCKER" || tag == "BLOCKER:" {
 					signals = append(signals, e.Item.Text)
 				}
 				if _, err := fmt.Fprintln(alerts, e.Item.Text); err != nil {

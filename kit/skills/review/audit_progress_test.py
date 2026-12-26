@@ -305,7 +305,9 @@ class AuditProgressTest(unittest.TestCase):
         result, repeated = self.run_loop("success")
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertEqual(repeated, jobs)
-        partial = (self.project / "review.partial.md").read_text()
+        partial_path = self.project / "review.partial.md"
+        self.assertIn(f"Частичный итог сохранён: {partial_path.resolve()}", result.stderr.splitlines())
+        partial = partial_path.read_text()
         self.assertIn("hard_link_publication", partial)
         self.assertIn('"observation_needs"', partial)
         self.assertIn("Подпроверки с ограничением анализатора: 1", partial)

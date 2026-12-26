@@ -89,8 +89,9 @@ func AcquireSnapshot(root string) (*Lock, error) {
 	return lockPrepared(root, syscall.LOCK_SH, true)
 }
 
-// TryAcquireSnapshot reads the board while the caller owns another lock.
-// Board writers can take that lock while sealing the stage journal.
+// TryAcquireSnapshot protects board reads while the caller owns another lock.
+// Create the shared lock file for a fresh checkout so the first board writer
+// must use it too. Leave any pending transaction for the board writer.
 func TryAcquireSnapshot(root string) (*Lock, error) {
 	return lockPrepared(root, syscall.LOCK_SH|syscall.LOCK_NB, true)
 }
@@ -107,7 +108,14 @@ func lockPrepared(root string, mode int, readonly bool) (*Lock, error) {
 	common := serviceDir(canonical)
 	digest := sha256.Sum256([]byte(canonical))
 	dir := filepath.Join(common, fmt.Sprintf("%x", digest))
-	f, err := os.Open(filepath.Join(common, "lock"))
+	flags := os.O_RDONLY
+	if mode&syscall.LOCK_NB != 0 {
+		if err := os.MkdirAll(common, 0700); err != nil {
+			return nil, serviceAccessError(common, err)
+		}
+		flags |= os.O_CREATE
+	}
+	f, err := os.OpenFile(filepath.Join(common, "lock"), flags, 0600)
 	if os.IsNotExist(err) {
 		if readonly {
 			return nil, nil

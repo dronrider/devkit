@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/dronrider/devkit/internal/continuation"
+	"github.com/dronrider/devkit/internal/drafttx"
 	"github.com/dronrider/devkit/internal/plannext"
 	"github.com/dronrider/devkit/internal/plans"
 	"github.com/dronrider/devkit/internal/tasklink"
@@ -293,5 +294,25 @@ func TestCodexRecoveryDuringTaskStateWrite(t *testing.T) {
 	}
 	if _, err := codexRecover(a, b, id, engine); err != nil {
 		t.Fatalf("повтор после записи состояния: %v", err)
+	}
+}
+
+func TestCodexRecoveryDuringPlanRestore(t *testing.T) {
+	a, b, _, engine := oldCodexRun(t)
+	const id = "XR-001"
+	// A plan restore uses the board transaction lock even without a BoardFence.
+	board, err := drafttx.Acquire(a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer board.Close()
+	if _, err := codexRecover(a, b, id, engine); err == nil || !strings.Contains(err.Error(), "доска") {
+		t.Fatalf("ожидался отказ при записи плана A, получен %v", err)
+	}
+	if err := board.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := codexRecover(a, b, id, engine); err != nil {
+		t.Fatalf("повтор после записи доски: %v", err)
 	}
 }

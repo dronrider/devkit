@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/dronrider/devkit/internal/chat"
+	"github.com/dronrider/devkit/internal/drafttx"
 	"github.com/dronrider/devkit/internal/plannext"
 	"github.com/dronrider/devkit/internal/plans"
 	"github.com/dronrider/devkit/internal/publication"
@@ -47,6 +48,13 @@ func (e Engine) Recover(a, b, id string, source Source, proof Binding) error {
 		}
 		defer g.Close()
 		guards[root] = g
+	}
+	for _, root := range roots {
+		board, err := drafttx.TryAcquireSnapshot(root)
+		if err != nil {
+			return err
+		}
+		defer board.Close()
 	}
 	l, staged, active, err := tasklink.PrepareRecovery(a, b, id, source.SessionID, proof.RunID)
 	if err != nil {

@@ -168,9 +168,7 @@ func reserveClone(a, b, id, session string) (tasklink.Link, error) {
 		if err != nil {
 			return tasklink.Link{}, err
 		}
-		if board != nil {
-			defer board.Close()
-		}
+		defer board.Close()
 	}
 	exists, err := tasklink.Exists(a, id)
 	if err != nil {

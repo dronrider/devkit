@@ -1,6 +1,7 @@
 package reviewaudit
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -99,6 +100,37 @@ func TestNameAssignmentHandlerReadsTheConstructedInstance(t *testing.T) {
 			}
 			assertTargetCheck(t, checkNameEntry(rows[0], at("func New"), []string{"New"}, source), "")
 		})
+	}
+}
+
+func TestNameAssignmentHandlerSkipsFilesOutsideItsPackage(t *testing.T) {
+	source, at := nameCurrentProofFixture(t, nameHandlerFixture)
+	const foreign = "outside/handler.go"
+	write(t, filepath.Join(source.root, foreign), "package outside\nfunc ServeHTTP() {}\n")
+	source.names[foreign] = true
+	g := newQueryGoSource(source)
+	constructor, err := g.declaration(at("func New"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	scope, err := g.nameStateSource(constructor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ref := at("func (s *server) ServeHTTP")
+	server, err := g.declaration(ref)
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner := scope.TypeOf(server.node.Recv.List[0].Names[0])
+	if !scope.assignmentHandlerServe(constructor, owner, "mux", ref) {
+		t.Fatal("отклонён обработчик проверяемого пакета")
+	}
+	if scope.assignmentHandlerServe(constructor, owner, "mux", foreign+":2") {
+		t.Fatal("принято объявление чужого пакета")
+	}
+	if g.files[foreign] != nil {
+		t.Fatal("проверка обработчика разобрала исходник чужого пакета")
 	}
 }
 

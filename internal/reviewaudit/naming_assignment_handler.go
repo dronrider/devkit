@@ -75,6 +75,24 @@ func assignmentHandlerError(message string) error {
 	return fmt.Errorf("proof.assignment.handler: %s", message)
 }
 
+func (s *nameStateSource) typedHandlerDeclaration(ref string) (queryFunc, bool) {
+	file, line, base, err := evidenceLocation(ref)
+	if err != nil {
+		return queryFunc{}, false
+	}
+	tree := s.files[queryFunc{file: file, base: base}]
+	if tree == nil {
+		return queryFunc{}, false
+	}
+	for _, item := range tree.Decls {
+		decl, ok := item.(*ast.FuncDecl)
+		if ok && decl.Body != nil && s.Defs[decl.Name] != nil && s.fset.Position(decl.Pos()).Line == line {
+			return queryFunc{file: file, base: base, node: decl}, true
+		}
+	}
+	return queryFunc{}, false
+}
+
 func (s *nameStateSource) handlerReceiver(fn queryFunc, owner types.Type) *ast.Ident {
 	if owner == nil || fn.node.Recv == nil || len(fn.node.Recv.List) != 1 || len(fn.node.Recv.List[0].Names) != 1 {
 		return nil
@@ -133,9 +151,9 @@ func (s *nameStateSource) assignmentHandlerCallback(fn, reader queryFunc, source
 			s.assignmentHTTPParameter(reader, nameHTTPParameter(reader, 0), 0) &&
 			s.assignmentHTTPParameter(reader, nameHTTPParameter(reader, 1), 1)
 	}
-	wrapper, err := s.declaration(middleware)
+	wrapper, declared := s.typedHandlerDeclaration(middleware)
 	call, ok := ast.Unparen(value).(*ast.CallExpr)
-	if !ok || err != nil || wrapper.base != fn.base || s.handlerReceiver(wrapper, s.TypeOf(source)) == nil ||
+	if !ok || !declared || wrapper.base != fn.base || s.handlerReceiver(wrapper, s.TypeOf(source)) == nil ||
 		len(call.Args) != 1 || !directMethod(call.Fun, wrapper) || !directMethod(call.Args[0], reader) ||
 		len(wrapper.node.Body.List) != 1 {
 		return false
@@ -166,8 +184,8 @@ func (s *nameStateSource) assignmentHandlerCallback(fn, reader queryFunc, source
 }
 
 func (s *nameStateSource) assignmentHandlerServe(fn queryFunc, owner types.Type, mux, declaration string) bool {
-	server, err := s.declaration(declaration)
-	if err != nil || server.base != fn.base || server.node.Name.Name != "ServeHTTP" || len(server.node.Body.List) != 1 {
+	server, declared := s.typedHandlerDeclaration(declaration)
+	if !declared || server.base != fn.base || server.node.Name.Name != "ServeHTTP" || len(server.node.Body.List) != 1 {
 		return false
 	}
 	receiver := s.handlerReceiver(server, owner)

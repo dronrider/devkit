@@ -113,10 +113,10 @@ func lockPrepared(root string, mode int, readonly bool) (*Lock, error) {
 		if err := os.MkdirAll(common, 0700); err != nil {
 			return nil, serviceAccessError(common, err)
 		}
-		flags |= os.O_CREATE
+		flags |= os.O_CREATE | syscall.O_NOFOLLOW
 	}
 	f, err := os.OpenFile(filepath.Join(common, "lock"), flags, 0600)
-	if os.IsNotExist(err) {
+	if os.IsNotExist(err) && mode&syscall.LOCK_NB == 0 {
 		if readonly {
 			return nil, nil
 		}

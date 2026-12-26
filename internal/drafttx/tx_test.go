@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -360,5 +361,49 @@ func TestNumberAdoptionLedger(t *testing.T) {
 	}
 	if _, err := NumberAdoptions(root, "XR-001"); err == nil {
 		t.Fatal("повреждение переходов не замечено")
+	}
+}
+
+func TestTryAcquireSnapshotFencesFirstBoardWrite(t *testing.T) {
+	root := t.TempDir()
+	snapshot, err := TryAcquireSnapshot(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if snapshot == nil {
+		t.Fatal("у первой копии нет замка снимка")
+	}
+	defer snapshot.Close()
+	f, err := os.Open(filepath.Join(snapshot.ServiceDir(), "lock"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); !errors.Is(err, syscall.EWOULDBLOCK) {
+		t.Fatalf("первый писатель не встретил замок снимка: %v", err)
+	}
+}
+
+func TestTryAcquireSnapshotRejectsReplacedLock(t *testing.T) {
+	root := t.TempDir()
+	dir, err := ServiceDir(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	other := filepath.Join(t.TempDir(), "other")
+	if err := os.WriteFile(other, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(other, filepath.Join(dir, "lock")); err != nil {
+		t.Fatal(err)
+	}
+	if lock, err := TryAcquireSnapshot(root); !errors.Is(err, syscall.ELOOP) {
+		if lock != nil {
+			lock.Close()
+		}
+		t.Fatalf("подменённый замок доски принялся: %v", err)
 	}
 }

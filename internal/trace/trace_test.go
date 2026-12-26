@@ -14,13 +14,17 @@ import (
 )
 
 func TestStageSourcesAfterInterruptedTransfer(t *testing.T) {
+	if testing.Short() {
+		t.Skip("интеграция с определением корня Git")
+	}
 	home, root := t.TempDir(), t.TempDir()
 	t.Setenv("HOME", home)
 	const id = "XR-005"
 	now := time.Now().Truncate(time.Minute)
 	authored := stage.Stage{Kind: stage.Dev, Session: "author", Start: now, End: now.Add(time.Minute)}
 	deployed := stage.Stage{Kind: stage.Deploy, Start: now.Add(time.Minute), End: now.Add(2 * time.Minute)}
-	for _, item := range []stage.Stage{authored, deployed} {
+	oldWait := stage.Stage{Kind: stage.WaitQueue, Start: now.Add(2 * time.Minute)}
+	for _, item := range []stage.Stage{authored, deployed, oldWait} {
 		if err := stage.Put(home, root, id, item); err != nil {
 			t.Fatal(err)
 		}
@@ -35,7 +39,7 @@ func TestStageSourcesAfterInterruptedTransfer(t *testing.T) {
 	}
 	persist := func(batch stage.Record) error {
 		pending := batch.UntransferredStages(card)
-		lines := append(stage.Lines(pending, now), batch.BatchMarker())
+		lines := append(stage.Lines(pending, now.Add(4*time.Minute)), batch.BatchMarker())
 		card = stage.InsertIntoSection(card, "## Ход работы", lines...)
 		return os.WriteFile(path, []byte(card), 0o644)
 	}
@@ -61,14 +65,22 @@ func TestStageSourcesAfterInterruptedTransfer(t *testing.T) {
 	if err != nil || len(pending) != 0 || len(authors) != 1 || authors[0].Session != "author" {
 		t.Fatalf("после прерывания: журнал %+v, авторы %+v, ошибка %v", pending, authors, err)
 	}
+	if closed, err := stage.Close(home, root, id, stage.WaitQueue, now.Add(3*time.Minute), "поздний конец"); err != nil || closed {
+		t.Fatalf("позднее закрытие уже перенесённого этапа: closed=%v, ошибка %v", closed, err)
+	}
 
 	if err := stage.Open(home, root, id, stage.WaitHuman, "ждёт проверки", now.Add(3*time.Minute)); err != nil {
 		t.Fatal(err)
 	}
+	rec, err := stage.LoadChecked(stage.Path(home, root, id))
+	if err != nil || len(rec.Stages) != 4 || rec.Stages[2].Ended() {
+		t.Fatalf("запись после нового ожидания: %+v, ошибка %v", rec.Stages, err)
+	}
 	if _, err := stage.FlushTo(home, root, id, persist); err != nil {
 		t.Fatal(err)
 	}
-	if strings.Count(card, "- Выкат:") != 1 || strings.Count(card, "- Ждёт человека:") != 1 {
+	if strings.Count(card, "- Выкат:") != 1 || strings.Count(card, "- Ждёт очереди:") != 1 ||
+		strings.Count(card, "- Ждёт человека:") != 1 || strings.Contains(card, "поздний конец") {
 		t.Fatalf("при повторе история записана неверно:\n%s", card)
 	}
 }

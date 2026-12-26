@@ -515,10 +515,11 @@ func (s Stage) Ended() bool { return !s.End.IsZero() }
 // открытия. Живой этап это последний незакрытый: закрытый этап поверх него
 // (синхронная вычитка или ревью внутри идущей разработки) его не гасит.
 type Record struct {
-	ID     string
-	Root   string
-	Batch  string
-	Stages []Stage
+	ID          string
+	Root        string
+	Batch       string
+	SealedCount int
+	Stages      []Stage
 }
 
 const transferMarker = "<!-- devkit:stage-batch "
@@ -583,9 +584,9 @@ func (r Record) LastEndedWork() (Stage, bool) {
 	return last, last.Ended()
 }
 
-// lastOpen это индекс последнего незакрытого этапа, -1 без такого.
+// lastOpen ищет последний незакрытый этап после границы переноса.
 func (r Record) lastOpen() int {
-	for i := len(r.Stages) - 1; i >= 0; i-- {
+	for i := len(r.Stages) - 1; i >= r.SealedCount; i-- {
 		if !r.Stages[i].Ended() {
 			return i
 		}
@@ -772,7 +773,8 @@ func PutUnderTaskLock(home, root, id string, s Stage, allowAppend func() (bool, 
 // идущей разработки успевают лечь и закрыться вычитка или ревью, и конец
 // разработки обязан найти свой этап под ними. Этап другого вида не трогается:
 // пока слияние шло, смена статуса могла увезти пакет и открыть ожидание, и
-// закрывать его за слияние нельзя. Первое значение сообщает, был ли выбран
+// закрывать его за слияние нельзя. Этап из пакета переноса уже отдан карточке.
+// Первое значение сообщает, был ли выбран
 // этап для закрытия. Второе передаёт ошибку чтения или записи.
 func Close(home, root, id, kind string, now time.Time, extra string) (bool, error) {
 	return CloseWork(home, root, id, kind, "", now, extra)
@@ -799,7 +801,7 @@ func CloseWork(home, root, id, kind, work string, now time.Time, extra string) (
 		return false, err
 	}
 	at := -1
-	for i := len(rec.Stages) - 1; i >= 0 && at < 0; i-- {
+	for i := len(rec.Stages) - 1; i >= rec.SealedCount && at < 0; i-- {
 		s := rec.Stages[i]
 		if !s.Ended() && s.Kind == kind && (work == "" || s.Work == work) {
 			at = i
@@ -829,6 +831,7 @@ func body(rec Record) string {
 	fmt.Fprintf(&b, "root = %s\n", rec.Root)
 	if rec.Batch != "" {
 		fmt.Fprintf(&b, "пакет = %s\n", rec.Batch)
+		fmt.Fprintf(&b, "этапов в пакете = %d\n", rec.SealedCount)
 	}
 	for _, s := range rec.Stages {
 		end := ""
@@ -891,6 +894,15 @@ func loadRecord(path string, checked bool) (Record, error) {
 			rec.Root = val
 		case "пакет":
 			rec.Batch = val
+		case "этапов в пакете":
+			count, err := strconv.Atoi(val)
+			if err != nil || count < 0 {
+				if checked {
+					return rec, fmt.Errorf("%s:%d: неверная длина пакета %q", path, i+1, val)
+				}
+				continue
+			}
+			rec.SealedCount = count
 		case "этап":
 			s, err := parseStage(val)
 			if checked && err != nil {
@@ -900,6 +912,12 @@ func loadRecord(path string, checked bool) (Record, error) {
 				rec.Stages = append(rec.Stages, s)
 			}
 		}
+	}
+	if rec.SealedCount > len(rec.Stages) || rec.SealedCount != 0 && rec.Batch == "" {
+		if checked {
+			return rec, fmt.Errorf("%s: граница переноса не соответствует журналу", path)
+		}
+		rec.SealedCount = 0
 	}
 	return rec, nil
 }
@@ -951,6 +969,8 @@ func Flush(home, root, id string) ([]Stage, error) {
 
 // FlushTo removes the journal after the destination accepts the batch.
 // The journal lock covers the callback. A linked task also holds its writer lock.
+// Sealing freezes the prefix at the status change. New entries can still open
+// and close if saving the card or removing the sealed batch has to be retried.
 func FlushTo(home, root, id string, persist func(Record) error) ([]Stage, error) {
 	release, err := tasklink.Writer(root, id)
 	if err != nil {
@@ -974,6 +994,9 @@ func FlushTo(home, root, id string, persist func(Record) error) ([]Stage, error)
 	if len(rec.Stages) != 0 && persist != nil {
 		if rec.Batch == "" {
 			rec.Batch = rand.Text()
+		}
+		if rec.SealedCount != len(rec.Stages) {
+			rec.SealedCount = len(rec.Stages)
 			if err := drafttx.WriteLocal(path, []byte(body(rec))); err != nil {
 				return nil, err
 			}

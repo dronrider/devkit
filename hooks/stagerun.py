@@ -12,8 +12,9 @@
 и том же тексте записи.
 
 Поля этапа: вид, начало, текст записи, разговор, конец, номер работы. Конец
-пуст у живого этапа, номер работы пуст у этапов без субагента. Ключ пакета
-добавляет Go перед переносом в карточку. Писатели сохраняют его при дозаписи.
+пуст у живого этапа, номер работы пуст у этапов без субагента. Перед переносом
+в карточку Go сохраняет ключ и длину пакета. Писатели оставляют этот префикс
+без изменений.
 """
 from contextlib import contextmanager
 import fcntl
@@ -96,7 +97,7 @@ def clean(text):
 def load(file, *, checked=False):
     """Запись целиком: id, root и список этапов словарями. Нет файла, значит
     пустая запись."""
-    rec = {"id": "", "root": "", "batch": "", "stages": []}
+    rec = {"id": "", "root": "", "batch": "", "sealed_count": 0, "stages": []}
     try:
         with open(file, encoding="utf-8") as f:
             lines = f.read().split("\n")
@@ -122,6 +123,12 @@ def load(file, *, checked=False):
             rec["root"] = val
         elif key == "пакет":
             rec["batch"] = val
+        elif key == "этапов в пакете":
+            if not val.isascii() or not val.isdecimal() or len(val) > len(str(len(lines))):
+                if checked:
+                    raise ValueError(f"{file}:{number}: неверная длина пакета {val!r}")
+                continue
+            rec["sealed_count"] = int(val)
         elif key == "этап":
             parts = [p.strip() for p in val.split("|")]
             if checked:
@@ -131,6 +138,10 @@ def load(file, *, checked=False):
             parts += [""] * (6 - len(parts))
             rec["stages"].append({"kind": parts[0], "start": parts[1], "note": parts[2],
                                   "session": parts[3], "end": parts[4], "work": parts[5]})
+    if rec["sealed_count"] > len(rec["stages"]) or (rec["sealed_count"] and not rec["batch"]):
+        if checked:
+            raise ValueError(f"{file}: граница переноса не соответствует журналу")
+        rec["sealed_count"] = 0
     return rec
 
 
@@ -145,12 +156,13 @@ def check_stage(parts, file, number):
         raise ValueError(f"{file}:{number}: неверное время этапа") from err
 
 
-def dump(task, root, stages, batch=""):
+def dump(task, root, rec):
     out = ["# этапы задачи %s: пишет конвейер devkit, читает дашборд" % task,
            "id = %s" % task, "root = %s" % root]
-    if batch:
-        out.append("пакет = " + batch)
-    for s in stages:
+    if rec["batch"]:
+        out.append("пакет = " + rec["batch"])
+        out.append("этапов в пакете = %d" % rec["sealed_count"])
+    for s in rec["stages"]:
         out.append("этап = %s | %s | %s | %s | %s | %s" % (
             s["kind"], s["start"], clean(s.get("note")), clean(s.get("session")),
             s.get("end") or "", clean(s.get("work"))))
@@ -174,7 +186,7 @@ def save(file, root, task, rec):
     fd, temp = tempfile.mkstemp(dir=os.path.dirname(file))
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
-            f.write(dump(task, root, rec["stages"], rec["batch"]))
+            f.write(dump(task, root, rec))
             f.flush()
             os.fsync(f.fileno())
         os.replace(temp, file)
@@ -202,7 +214,8 @@ def put(home, root, task, kind, note, session, start, end=None, work=""):
 def live(home, root, task):
     """Живой этап записи либо None: последний незакрытый. Синхронный субагент
     ложится сразу закрытым и поверх живого, живой остаётся под ним."""
-    for s in reversed(load(path(home, root, task))["stages"]):
+    rec = load(path(home, root, task))
+    for s in reversed(rec["stages"][rec["sealed_count"]:]):
         if not s["end"]:
             return s
     return None
@@ -244,7 +257,7 @@ def close(home, root, task, kind, end, extra="", work="", model=""):
     True, когда этап закрыт."""
     with locked_record_path(home, root, task) as file:
         rec = load(file, checked=True)
-        own = next((stage for stage in reversed(rec["stages"])
+        own = next((stage for stage in reversed(rec["stages"][rec["sealed_count"]:])
                     if not stage["end"] and stage["kind"] == kind), None)
         if own is None or (work and own["work"] and own["work"] != work):
             return False

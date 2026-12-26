@@ -117,7 +117,7 @@ func ObservationFailure(id string, target RuntimeTarget, code string) Observatio
 	switch code {
 	case ObserverUnavailable:
 		message = "Наблюдатель недоступен."
-		action = "Восстановите службу наблюдения"
+		action = "Проверьте профиль ~/.devkit/style-runtime.json и доступность службы наблюдения"
 	case ObserverTimeout:
 		message = "Истёк срок независимого наблюдения."
 		action = "Проверьте состояние службы наблюдения"

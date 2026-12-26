@@ -2961,7 +2961,7 @@ Playwright и Chrome. Сценарий работает с временными 
 
 **Частичный итог и карточка**
 
-* В `queue.log` тест `test_analyzer_limit_is_saved_without_repeating_the_job` создаёт `alpha.go`.
+* В `queue.log` тест `test_analyzer_limit_is_saved_without_repeating_the_job` заменяет содержимое `alpha.go`.
   При повторе сравните очереди и проверьте причину в `review.partial.md`.
   В `test_partial_summary_includes_current_observation_failure` путь к файлу `audit`
   приходит через подменённый ответ команды. При ошибке чтения прогресса

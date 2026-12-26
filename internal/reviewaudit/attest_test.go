@@ -271,6 +271,20 @@ func checkRuntimeFixtureRecovery(t *testing.T, attest func() ([]byte, error), us
 			t.Fatalf("статус расходится с audit-progress: %+v", status)
 		}
 	}
+	profile := filepath.Join(home, ".devkit", "style-runtime.json")
+	if err := os.Rename(profile, profile+".disabled"); err != nil {
+		t.Fatal(err)
+	}
+	assertFailure("observer_unavailable", "Наблюдатель недоступен.")
+	if err := os.Rename(profile+".disabled", profile); err != nil {
+		t.Fatal(err)
+	}
+	useSocket("")
+	assertFailure("observation_signing_failed", "Не удалось подписать квитанцию независимого наблюдения.")
+	if _, err := os.Stat(filepath.Join(dir, "request.json")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("до настройки службы и подписи наблюдатель не должен получать задание: %v", err)
+	}
+	useSocket(filepath.Join(dir, "unused.sock"))
 	evidence := filepath.Join(dir, "evidence.json")
 	valid := readRuntimeAudit(t, evidence)
 	write(t, evidence, "[]")

@@ -193,13 +193,14 @@ func cmdAttest(root, id, signingSocket string, required bool, objects []string) 
 	if err != nil {
 		return "", err
 	}
-	policy, policyErr := loadRuntimePolicy(home, root)
-	observerUnavailable := errors.Is(policyErr, errRuntimeObserverUnavailable)
-	if policyErr != nil && (!required || !observerUnavailable) {
-		return "", policyErr
+	policy, setupErr := loadRuntimePolicy(home, root)
+	failureCode := reviewaudit.ObserverUnavailable
+	if setupErr == nil && !filepath.IsAbs(signingSocket) {
+		setupErr = errors.New("до прогона запустите SSH-агент доверенного диспетчера")
+		failureCode = reviewaudit.ObservationSigningFailed
 	}
-	if !observerUnavailable && !filepath.IsAbs(signingSocket) {
-		return "", errors.New("до прогона запустите SSH-агент доверенного диспетчера")
+	if setupErr != nil && !required {
+		return "", setupErr
 	}
 	if err = draftmeta.GuardRecord(root, id); err != nil {
 		return "", err
@@ -226,9 +227,9 @@ func cmdAttest(root, id, signingSocket string, required bool, objects []string) 
 		return "", errors.New("нет открытых проверок записи или результата")
 	}
 	request := runtimeRequest{Role: roleReview, Task: id, Commit: commit, Model: v.Model, Harness: v.Via, Effort: v.Effort, Targets: targets}
-	if observerUnavailable {
+	if setupErr != nil {
 		return runAttestBatches(request, policy.Runner, func(_ context.Context, batch runtimeRequest) (reviewaudit.NameEvidenceBatchResult, error) {
-			return reviewaudit.NameEvidenceBatchResult{}, recordObserverFailure(home, root, stamp, batch, reviewaudit.ObserverUnavailable, policyErr)
+			return reviewaudit.NameEvidenceBatchResult{}, recordObserverFailure(home, root, stamp, batch, failureCode, setupErr)
 		})
 	}
 	record, err := stage.Load(stage.Path(stage.Home(), policy.Root, id))

@@ -2,9 +2,9 @@
   "version": 1,
   "id": "DK-1854",
   "base_sha": "620b72a3abc6da4a8e987a11df6efb2d3b62e74c",
-  "head_sha": "c7af7d54c7c44661d5e23e3a95668eed85594bd8",
-  "code_hash": "2e3ad2e717f0c971a9899b1583269fa7c2324b479a7d448a31c24da92d8e9e08",
-  "task_hash": "1854ca2348212d37e94eac998b44e523ba10a05311fc4f615ff4441a8f6d3145",
+  "head_sha": "78b0ef4b7e1b80d02cc43de392cf402fdc081316",
+  "code_hash": "d58cb11fd3d36e40edc5753930626ebb8467269b974f263640f76a8a6f0ff312",
+  "task_hash": "f98d5565fc1989e938d336c8c7d4f3d61777b9d417c81684a7bf6088b2737766",
   "sources": [
     {
       "name": "common-architecture",
@@ -1166,26 +1166,10 @@
       "id": "common-architecture:ARCH-027",
       "source": "common-architecture",
       "text": "- **ARCH-027.** Неверное значение или сочетание настроек даёт ошибку с именем параметра\n  и способом исправления. Молчаливый возврат к умолчанию не должен скрывать\n  опечатку или менять требуемое поведение. Диагностика маскирует секреты.",
-      "applicability": "applicable",
-      "result": "pending",
-      "reason": "При известных внешних ключах вывод назвал ключ. При ошибке синтаксиса целого ~/.gitconfig чтение репозитория отказало раньше, план вернул rehearsal_version_missing с общей подсказкой.",
-      "evidence": [
-        {
-          "object": "ARCH-027",
-          "location": "internal/plannext/load.go:262",
-          "observation": "При известных внешних ключах вывод назвал ключ. При ошибке синтаксиса целого ~/.gitconfig чтение репозитория отказало раньше, план вернул rehearsal_version_missing с общей подсказкой.",
-          "result": "pending",
-          "heading": "### Вопросы по конфигурации Git",
-          "facts": {
-            "question": [
-              {
-                "location": "internal/plannext/load.go:262",
-                "text": "Должна ли диагностика плана различать повреждённую конфигурацию Git и отсутствие подтверждённого коммита до запуска проверки слияния?"
-              }
-            ]
-          }
-        }
-      ]
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "В изменённой операции нет настраиваемых пользователем параметров. В internal/plannext/evidence.go:288-301 ребёнок получает фиксированное окружение, отключённую глобальную конфигурацию и пустой шаблон. Путь и формат объектов на строках 273 и 277 определяются Git. Повреждение внешнего Git-конфига в независимой пробе остановило план при чтении исходной версии на прежней точке internal/plannext/load.go:262, до вычисления во временном репозитории.",
+      "evidence": []
     },
     {
       "id": "common-architecture:ARCH-028",
@@ -1236,13 +1220,13 @@
         {
           "path": "internal/plannext/rehearsal_test.go",
           "objects": [
-            "internal/plannext/rehearsal_test.go:19#rehearseCode",
+            "internal/plannext/rehearsal_test.go:19#commitCodeAndBuildRehearsalCard",
             "internal/plannext/rehearsal_test.go:33#TestRehearsalWorktree",
             "internal/plannext/rehearsal_test.go:57#TestRehearsalMerged",
             "internal/plannext/rehearsal_test.go:99#TestRehearsalParallelMerge",
             "internal/plannext/rehearsal_test.go:137#TestRehearsalGlobalFilter",
             "internal/plannext/rehearsal_test.go:157#TestRehearsalMergeDriver",
-            "internal/plannext/rehearsal_test.go:187#TestRehearsalTestRun"
+            "internal/plannext/rehearsal_test.go:187#TestPlanTestRunTracksCodeChanges"
           ]
         },
         {
@@ -1294,8 +1278,8 @@
           "location": "internal/plannext/load.go:260"
         },
         {
-          "object": "internal/plannext/rehearsal_test.go:19#rehearseCode",
-          "symbol": "rehearseCode",
+          "object": "internal/plannext/rehearsal_test.go:19#commitCodeAndBuildRehearsalCard",
+          "symbol": "commitCodeAndBuildRehearsalCard",
           "location": "internal/plannext/rehearsal_test.go:19"
         },
         {
@@ -1324,8 +1308,8 @@
           "location": "internal/plannext/rehearsal_test.go:157"
         },
         {
-          "object": "internal/plannext/rehearsal_test.go:187#TestRehearsalTestRun",
-          "symbol": "TestRehearsalTestRun",
+          "object": "internal/plannext/rehearsal_test.go:187#TestPlanTestRunTracksCodeChanges",
+          "symbol": "TestPlanTestRunTracksCodeChanges",
           "location": "internal/plannext/rehearsal_test.go:187"
         },
         {
@@ -1347,13 +1331,13 @@
         "internal/plannext/evidence.go:434#task.merged",
         "internal/plannext/load.go:114#task.readBoard",
         "internal/plannext/load.go:260#task.readMergedTree",
-        "internal/plannext/rehearsal_test.go:19#rehearseCode",
+        "internal/plannext/rehearsal_test.go:19#commitCodeAndBuildRehearsalCard",
         "internal/plannext/rehearsal_test.go:33#TestRehearsalWorktree",
         "internal/plannext/rehearsal_test.go:57#TestRehearsalMerged",
         "internal/plannext/rehearsal_test.go:99#TestRehearsalParallelMerge",
         "internal/plannext/rehearsal_test.go:137#TestRehearsalGlobalFilter",
         "internal/plannext/rehearsal_test.go:157#TestRehearsalMergeDriver",
-        "internal/plannext/rehearsal_test.go:187#TestRehearsalTestRun",
+        "internal/plannext/rehearsal_test.go:187#TestPlanTestRunTracksCodeChanges",
         "internal/rehearsal/rehearsal.go:37#Fresh",
         "internal/rehearsal/rehearsal.go:42#FreshAt"
       ],
@@ -2465,7 +2449,7 @@
           }
         },
         {
-          "object": "TestRehearsalTestRun",
+          "object": "TestPlanTestRunTracksCodeChanges",
           "location": "internal/plannext/rehearsal_test.go:187",
           "observation": "Реальные Git и Python в изолированном окружении.",
           "result": "checked",
@@ -2491,7 +2475,7 @@
             "integration_selection": [
               {
                 "location": "tools/devkitctl/testrun.py:144",
-                "text": "Команда devkitctl test internal с явным фильтром TestRehearsal выбирает интеграционные тесты. В записи обкатки все пять тестов прошли."
+                "text": "В сценарии DK-1854 отдельная альтернатива TestPlanTestRunTracksCodeChanges в фильтре devkitctl test internal включает тест вне семейства TestRehearsal."
               }
             ]
           }
@@ -2534,7 +2518,7 @@
         "TestRehearsalMerged",
         "TestRehearsalParallelMerge",
         "TestRehearsalMergeDriver",
-        "TestRehearsalTestRun",
+        "TestPlanTestRunTracksCodeChanges",
         "TestRehearsalGlobalFilter"
       ]
     },

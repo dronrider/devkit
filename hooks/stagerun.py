@@ -12,11 +12,16 @@
 и том же тексте записи.
 
 Поля этапа: вид, начало, текст записи, разговор, конец, номер работы. Конец
-пуст у живого этапа, номер работы пуст у этапов без субагента.
+пуст у живого этапа, номер работы пуст у этапов без субагента. Перед переносом
+в карточку Go сохраняет ключ и длину пакета. Писатели оставляют этот префикс
+без изменений.
 """
+from contextlib import contextmanager
+import fcntl
 import os
 import re
 import subprocess
+import tempfile
 import time
 
 STAMP = "%Y-%m-%dT%H:%M:%S"
@@ -89,18 +94,26 @@ def clean(text):
     return (text or "").replace("|", "/").replace("\n", " ").strip()
 
 
-def load(file):
+def load(file, *, checked=False):
     """Запись целиком: id, root и список этапов словарями. Нет файла, значит
     пустая запись."""
-    rec = {"id": "", "root": "", "stages": []}
+    rec = {"id": "", "root": "", "batch": "", "sealed_count": 0, "stages": []}
     try:
         with open(file, encoding="utf-8") as f:
             lines = f.read().split("\n")
-    except OSError:
+    except FileNotFoundError:
         return rec
-    for ln in lines:
+    except OSError:
+        if checked:
+            raise
+        return rec
+    for number, ln in enumerate(lines, 1):
         ln = ln.strip()
-        if not ln or ln.startswith("#") or "=" not in ln:
+        if not ln or ln.startswith("#"):
+            continue
+        if "=" not in ln:
+            if checked:
+                raise ValueError(f"{file}:{number}: нет разделителя записи")
             continue
         key, val = ln.split("=", 1)
         key, val = key.strip(), val.strip()
@@ -108,20 +121,48 @@ def load(file):
             rec["id"] = val
         elif key == "root":
             rec["root"] = val
+        elif key == "пакет":
+            rec["batch"] = val
+        elif key == "этапов в пакете":
+            if not val.isascii() or not val.isdecimal() or len(val) > len(str(len(lines))):
+                if checked:
+                    raise ValueError(f"{file}:{number}: неверная длина пакета {val!r}")
+                continue
+            rec["sealed_count"] = int(val)
         elif key == "этап":
             parts = [p.strip() for p in val.split("|")]
+            if checked:
+                check_stage(parts, file, number)
             if len(parts) < 2:
                 continue
             parts += [""] * (6 - len(parts))
             rec["stages"].append({"kind": parts[0], "start": parts[1], "note": parts[2],
                                   "session": parts[3], "end": parts[4], "work": parts[5]})
+    if rec["sealed_count"] > len(rec["stages"]) or (rec["sealed_count"] and not rec["batch"]):
+        if checked:
+            raise ValueError(f"{file}: граница переноса не соответствует журналу")
+        rec["sealed_count"] = 0
     return rec
 
 
-def dump(task, root, stages):
+def check_stage(parts, file, number):
+    if len(parts) < 2 or parts[0] not in KINDS + ("снаружи", "уточнение"):
+        raise ValueError(f"{file}:{number}: неверный вид или поля этапа")
+    try:
+        time.strptime(parts[1], STAMP)
+        if len(parts) > 4 and parts[4]:
+            time.strptime(parts[4], STAMP)
+    except ValueError as err:
+        raise ValueError(f"{file}:{number}: неверное время этапа") from err
+
+
+def dump(task, root, rec):
     out = ["# этапы задачи %s: пишет конвейер devkit, читает дашборд" % task,
            "id = %s" % task, "root = %s" % root]
-    for s in stages:
+    if rec["batch"]:
+        out.append("пакет = " + rec["batch"])
+        out.append("этапов в пакете = %d" % rec["sealed_count"])
+    for s in rec["stages"]:
         out.append("этап = %s | %s | %s | %s | %s | %s" % (
             s["kind"], s["start"], clean(s.get("note")), clean(s.get("session")),
             s.get("end") or "", clean(s.get("work"))))
@@ -132,10 +173,28 @@ def stamp(seconds):
     return time.strftime(STAMP, time.localtime(seconds))
 
 
-def save(home, root, task, rec):
+@contextmanager
+def locked_record_path(home, root, task):
     os.makedirs(runs_dir(home), exist_ok=True)
-    with open(path(home, root, task), "w", encoding="utf-8") as f:
-        f.write(dump(task, root, rec["stages"]))
+    file = path(home, root, task)
+    with open(file + ".lock", "a", encoding="utf-8") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield file
+
+
+def save(file, root, task, rec):
+    fd, temp = tempfile.mkstemp(dir=os.path.dirname(file))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(dump(task, root, rec))
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(temp, file)
+    finally:
+        try:
+            os.unlink(temp)
+        except FileNotFoundError:
+            pass
 
 
 def put(home, root, task, kind, note, session, start, end=None, work=""):
@@ -143,18 +202,20 @@ def put(home, root, task, kind, note, session, start, end=None, work=""):
     по его концу) кладётся сразу с концом. Возвращает путь записи."""
     if kind not in KINDS:
         raise ValueError("неизвестный вид деятельности %r" % kind)
-    rec = load(path(home, root, task))
-    rec["stages"].append({"kind": kind, "start": stamp(start), "note": note,
-                          "session": session, "end": stamp(end) if end else "",
-                          "work": work})
-    save(home, root, task, rec)
-    return path(home, root, task)
+    with locked_record_path(home, root, task) as file:
+        rec = load(file, checked=True)
+        rec["stages"].append({"kind": kind, "start": stamp(start), "note": note,
+                              "session": session, "end": stamp(end) if end else "",
+                              "work": work})
+        save(file, root, task, rec)
+        return file
 
 
 def live(home, root, task):
-    """Живой этап записи либо None: последний незакрытый. Синхронный субагент
-    ложится сразу закрытым и поверх живого, живой остаётся под ним."""
-    for s in reversed(load(path(home, root, task))["stages"]):
+    """Последний незакрытый этап за границей пакета переноса либо None.
+    Синхронный субагент ложится закрытым поверх живого и оставляет его открытым."""
+    rec = load(path(home, root, task))
+    for s in reversed(rec["stages"][rec["sealed_count"]:]):
         if not s["end"]:
             return s
     return None
@@ -186,7 +247,7 @@ def name_executor(note, model):
 
 def close(home, root, task, kind, end, extra="", work="", model=""):
     """Закрыть незакрытый этап названного вида: конец и хвост текста записи.
-    Ищется последний незакрытый этап этого вида, а не последний этап записи:
+    Ищется последний незакрытый этап этого вида за границей пакета переноса:
     поверх идущей разработки успевают лечь и закрыться вычитка или ревью, и
     конец разработки находит свой этап под ними. Этап другого вида не
     трогается. Номер работы сверяется, когда назван: у одной задачи бывают два
@@ -194,22 +255,18 @@ def close(home, root, task, kind, end, extra="", work="", model=""):
     названа, вписывается в текст записи без исполнителя: спавн без параметра
     model её не знал, а транскрипт субагента по его концу знает. Возвращает
     True, когда этап закрыт."""
-    rec = load(path(home, root, task))
-    own = None
-    for s in reversed(rec["stages"]):
-        if not s["end"] and s["kind"] == kind:
-            own = s
-            break
-    if own is None:
-        return False
-    if work and own["work"] and own["work"] != work:
-        return False
-    own["end"] = stamp(end)
-    own["note"] = name_executor(own["note"], model)
-    if extra:
-        own["note"] = (own["note"] + ", " + extra) if own["note"] else extra
-    save(home, root, task, rec)
-    return True
+    with locked_record_path(home, root, task) as file:
+        rec = load(file, checked=True)
+        own = next((stage for stage in reversed(rec["stages"][rec["sealed_count"]:])
+                    if not stage["end"] and stage["kind"] == kind), None)
+        if own is None or (work and own["work"] and own["work"] != work):
+            return False
+        own["end"] = stamp(end)
+        own["note"] = name_executor(own["note"], model)
+        if extra:
+            own["note"] = (own["note"] + ", " + extra) if own["note"] else extra
+        save(file, root, task, rec)
+        return True
 
 
 TURNS_RE = re.compile(r"ходов (\d+)")

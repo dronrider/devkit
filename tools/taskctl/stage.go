@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/dronrider/devkit/internal/drafttx"
 	"github.com/dronrider/devkit/internal/stage"
 )
 
@@ -26,22 +27,35 @@ func flushStages(root, id string, now time.Time) (string, string) {
 }
 
 func flushStagesWithUI(root, id string, now time.Time, capture *uiCaptureCommit) (string, string) {
-	stages, err := stage.Flush(stage.Home(), taskMainRoot(root), id)
-	if err != nil || len(stages) == 0 {
-		return "", ""
-	}
 	path := taskFilePath(root, id)
-	data, err := os.ReadFile(path)
+	var data, next []byte
+	var written int
+	_, err := stage.FlushTo(stage.Home(), taskMainRoot(root), id, func(batch stage.Record) error {
+		before, err := drafttx.Read(path)
+		if err != nil {
+			return err
+		}
+		if !before.Exists {
+			return fmt.Errorf("файл задачи %s отсутствует", path)
+		}
+		data = before.Data
+		lines := stage.Lines(batch.UntransferredStages(string(data)), now)
+		if len(lines) == 0 {
+			return nil
+		}
+		next = []byte(stage.InsertIntoSection(string(data), stageSection, append(lines, batch.BatchMarker())...))
+		if err := drafttx.ReplaceLocal(path, next, os.FileMode(before.Mode)); err != nil {
+			return err
+		}
+		written = len(lines)
+		return nil
+	})
+	tail := ""
 	if err != nil {
-		// Файла задачи нет (или он уже уехал в архив): этапы пропали, и сказать
-		// об этом надо вслух. Ронять из-за этого перевод статуса нельзя, доска
-		// уже переписана.
-		return "", fmt.Sprintf(", этапы (%d) записывать некуда: %v", len(stages), err)
+		tail = fmt.Sprintf(", перенос этапов не завершён: %v", err)
 	}
-	lines := stage.Lines(stages, now)
-	next := []byte(stage.InsertIntoSection(string(data), stageSection, lines...))
-	if err := os.WriteFile(path, next, 0o644); err != nil {
-		return "", fmt.Sprintf(", этапы (%d) не записаны: %v", len(stages), err)
+	if written == 0 {
+		return "", tail
 	}
 	rel := filepath.Join("docs", "tasks", id+".md")
 	if capture != nil {
@@ -53,7 +67,7 @@ func flushStagesWithUI(root, id string, now time.Time, capture *uiCaptureCommit)
 			}
 		}
 	}
-	return rel, fmt.Sprintf(", этапов в ход работы: %d", len(lines))
+	return rel, fmt.Sprintf(", этапов в ход работы: %d", written) + tail
 }
 
 // openWait отмечает ожидание. Статусы Check и Blocked значат ровно это: работа

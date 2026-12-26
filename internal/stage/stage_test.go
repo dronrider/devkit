@@ -1,13 +1,61 @@
 package stage
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
+
+func TestFlushToKeepsJournalUntilAccepted(t *testing.T) {
+	home, root := t.TempDir(), t.TempDir()
+	const id = "XR-005"
+	if err := Open(home, root, id, WaitEvent, "ожидание", at(10, 0)); err != nil {
+		t.Fatal(err)
+	}
+	path := Path(home, root, id)
+	refused := errors.New("карточка заблокирована")
+	_, err := FlushTo(home, root, id, func(batch Record) error {
+		if len(batch.Stages) != 1 || batch.Stages[0].Kind != WaitEvent || batch.Batch == "" {
+			t.Fatalf("пакет переноса: %+v", batch)
+		}
+		if _, err := os.Stat(path); err != nil {
+			t.Fatal(err)
+		}
+		lock, err := os.Open(path + ".lock")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer lock.Close()
+		if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); !errors.Is(err, syscall.EWOULDBLOCK) {
+			t.Fatalf("вместо занятого замка получено %v", err)
+		}
+		return refused
+	})
+	if !errors.Is(err, refused) {
+		t.Fatalf("перенос вернул %v", err)
+	}
+	if _, err := os.Stat(path); err != nil {
+		t.Fatal(err)
+	}
+	rec, err := LoadChecked(path)
+	if err != nil || rec.SealedCount != 1 || rec.Stages[0].Ended() {
+		t.Fatalf("пакет после отказа карточки: %+v, ошибка %v", rec, err)
+	}
+	if closed, err := Close(home, root, id, WaitEvent, at(10, 10), "поздний конец"); err != nil || closed {
+		t.Fatalf("закрытие переданного этапа: closed=%v, ошибка %v", closed, err)
+	}
+	if _, err := FlushTo(home, root, id, func(Record) error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("после переноса журнал остался: %v", err)
+	}
+}
 
 // at собирает момент времени по часам и минутам одного дня: тесты про этапы
 // целиком про порядок и длительность, и полная дата в каждом вызове только
@@ -89,8 +137,8 @@ func TestCanonTurnsOldWordsIntoWaits(t *testing.T) {
 // TestPutRejectsOldWords: новые записи пишутся нынешним словарём, а старое
 // слово отбивается с подсказкой, каким ожиданием его писать.
 func TestPutRejectsOldWords(t *testing.T) {
-	home := t.TempDir()
-	err := Open(home, "/p", "T-1", Outside, "проверка после выката", at(10, 0))
+	home, root := t.TempDir(), t.TempDir()
+	err := Open(home, root, "T-1", Outside, "проверка после выката", at(10, 0))
 	if err == nil || !strings.Contains(err.Error(), WaitHuman) {
 		t.Fatalf("старое слово принято либо отказ без подсказки: %v", err)
 	}
@@ -118,18 +166,18 @@ func TestOldRecordReadsAsWait(t *testing.T) {
 // TestCloseEndsLiveStageOfKind: писатель закрывает свой этап, и у записи нет
 // живого этапа до следующего; чужой живой этап закрытие не трогает.
 func TestCloseEndsLiveStageOfKind(t *testing.T) {
-	home := t.TempDir()
-	if err := Put(home, "/p", "T-1", Stage{Kind: Review, Start: at(10, 0), Note: "субагент sonnet/high по определению review-high", Work: "a1b2"}); err != nil {
+	home, root := t.TempDir(), t.TempDir()
+	if err := Put(home, root, "T-1", Stage{Kind: Review, Start: at(10, 0), Note: "субагент sonnet/high по определению review-high", Work: "a1b2"}); err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := Close(home, "/p", "T-1", Merge, at(10, 30), ""); err != nil || ok {
+	if ok, err := Close(home, root, "T-1", Merge, at(10, 30), ""); err != nil || ok {
 		t.Fatalf("закрытие чужого вида тронуло запись: ok=%v, %v", ok, err)
 	}
-	ok, err := Close(home, "/p", "T-1", Review, at(10, 30), WorkNote(12, 30))
+	ok, err := Close(home, root, "T-1", Review, at(10, 30), WorkNote(12, 30))
 	if err != nil || !ok {
 		t.Fatalf("закрытие своего вида: ok=%v, %v", ok, err)
 	}
-	rec, _ := Load(Path(home, "/p", "T-1"))
+	rec, _ := Load(Path(home, root, "T-1"))
 	if _, live := rec.Live(); live {
 		t.Fatal("закрытый этап остался живым")
 	}
@@ -141,7 +189,7 @@ func TestCloseEndsLiveStageOfKind(t *testing.T) {
 	if !strings.Contains(ln, "10:00-10:30") {
 		t.Fatalf("строка «Хода работы» не взяла свой конец: %s", ln)
 	}
-	if ok, _ := Close(home, "/p", "T-1", Review, at(11, 0), ""); ok {
+	if ok, _ := Close(home, root, "T-1", Review, at(11, 0), ""); ok {
 		t.Fatal("закрытый этап закрылся второй раз")
 	}
 }
@@ -537,7 +585,7 @@ func TestMainRootKeepsNonGitRoot(t *testing.T) {
 }
 
 func TestOpenAppendsAndLoads(t *testing.T) {
-	home, root := t.TempDir(), "/proj/one"
+	home, root := t.TempDir(), t.TempDir()
 	if err := Open(home, root, "T-001", Dev, "opus/high по вердикту pick", at(10, 0)); err != nil {
 		t.Fatalf("первый этап: %v", err)
 	}
@@ -601,11 +649,11 @@ func TestElapsedNoMatchingStage(t *testing.T) {
 }
 
 func TestOpenRejectsUnknownKind(t *testing.T) {
-	home := t.TempDir()
-	if err := Open(home, "/proj", "T-001", "деплой", "", at(10, 0)); err == nil {
+	home, root := t.TempDir(), t.TempDir()
+	if err := Open(home, root, "T-001", "деплой", "", at(10, 0)); err == nil {
 		t.Fatal("неизвестный вид деятельности записался")
 	}
-	if _, err := os.Stat(Path(home, "/proj", "T-001")); err == nil {
+	if _, err := os.Stat(Path(home, root, "T-001")); err == nil {
 		t.Fatal("отбитый вид всё равно завёл файл записи")
 	}
 }
@@ -642,7 +690,7 @@ func TestLoadSkipsBrokenLines(t *testing.T) {
 }
 
 func TestNoteKeepsSeparatorOut(t *testing.T) {
-	home, root := t.TempDir(), "/proj"
+	home, root := t.TempDir(), t.TempDir()
 	if err := Open(home, root, "T-003", Dev, "маппинг opus | корректор: сдвиг", at(9, 0)); err != nil {
 		t.Fatal(err)
 	}
@@ -659,7 +707,7 @@ func TestNoteKeepsSeparatorOut(t *testing.T) {
 }
 
 func TestFlushTakesAndRemoves(t *testing.T) {
-	home, root := t.TempDir(), "/proj"
+	home, root := t.TempDir(), t.TempDir()
 	Open(home, root, "T-004", Dev, "разработка", at(10, 0))
 	Open(home, root, "T-004", Review, "ревью", at(12, 0))
 	stages, err := Flush(home, root, "T-004")
@@ -679,14 +727,14 @@ func TestFlushTakesAndRemoves(t *testing.T) {
 }
 
 func TestListFiltersByRoot(t *testing.T) {
-	home := t.TempDir()
-	Open(home, "/proj/one", "T-005", Dev, "своя", at(10, 0))
-	Open(home, "/proj/two", "T-006", Dev, "чужая", at(10, 0))
-	recs := List(home, "/proj/one")
+	home, first, second := t.TempDir(), t.TempDir(), t.TempDir()
+	Open(home, first, "T-005", Dev, "своя", at(10, 0))
+	Open(home, second, "T-006", Dev, "чужая", at(10, 0))
+	recs := List(home, first)
 	if len(recs) != 1 || recs[0].ID != "T-005" {
 		t.Fatalf("список не отфильтрован по корню: %+v", recs)
 	}
-	if len(List(home, "/proj/three")) != 0 {
+	if len(List(home, t.TempDir())) != 0 {
 		t.Fatal("нашлись записи проекта без единого этапа")
 	}
 }
@@ -855,13 +903,13 @@ func TestParseLineWithoutSpanAndOverMidnight(t *testing.T) {
 // от записи нельзя было дойти до чата, который задачу ведёт: экран знал, что
 // идёт разработка, а спросить исполнителя было негде.
 func TestOpenKeepsCodexVerificationSession(t *testing.T) {
-	home := t.TempDir()
+	home, root := t.TempDir(), t.TempDir()
 	t.Setenv("CLAUDE_CODE_SESSION_ID", "")
 	t.Setenv("CODEX_THREAD_ID", "codex-checker")
-	if err := Open(home, "/p", "XR-1", Verify, "модель", time.Now()); err != nil {
+	if err := Open(home, root, "XR-1", Verify, "модель", time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	rec, err := Load(Path(home, "/p", "XR-1"))
+	rec, err := Load(Path(home, root, "XR-1"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -872,13 +920,13 @@ func TestOpenKeepsCodexVerificationSession(t *testing.T) {
 }
 
 func TestOpenKeepsSession(t *testing.T) {
-	home := t.TempDir()
+	home, root := t.TempDir(), t.TempDir()
 	t.Setenv("CLAUDE_CODE_SESSION_ID", "dff98764-1111-4111-8111-111111111111")
 	now := time.Date(2026, 9, 3, 12, 0, 0, 0, time.Local)
-	if err := Open(home, "/p", "XR-1", Dev, "субагент opus/high по вердикту pick", now); err != nil {
+	if err := Open(home, root, "XR-1", Dev, "субагент opus/high по вердикту pick", now); err != nil {
 		t.Fatal(err)
 	}
-	rec, err := Load(Path(home, "/p", "XR-1"))
+	rec, err := Load(Path(home, root, "XR-1"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -899,9 +947,9 @@ func TestOpenKeepsSession(t *testing.T) {
 // Записи прежней сборки читаются по-прежнему: на диске лежат незакрытые пакеты
 // без четвёртого поля, и терять их из-за нового поля нельзя.
 func TestParseStageWithoutSession(t *testing.T) {
-	s, ok := parseStage("разработка | 2026-09-03T12:00:00 | субагент opus/high по вердикту pick")
-	if !ok {
-		t.Fatal("строка прежнего формата не разобралась")
+	s, err := parseStage("разработка | 2026-09-03T12:00:00 | субагент opus/high по вердикту pick")
+	if err != nil {
+		t.Fatal(err)
 	}
 	if s.Session != "" {
 		t.Errorf("разговор взялся из ниоткуда: %q", s.Session)
@@ -916,23 +964,23 @@ func TestParseStageWithoutSession(t *testing.T) {
 // его, а конец разработки находит свой этап под ней. Строки «Хода работы»
 // держат вычитку отрезком внутри отрезка разработки.
 func TestClosedStageOnTopKeepsLive(t *testing.T) {
-	home := t.TempDir()
+	home, root := t.TempDir(), t.TempDir()
 	dev := Stage{Kind: Dev, Start: at(10, 0), Note: "субагент opus/high по определению exec-high, работа d1", Work: "d1"}
 	proof := Stage{Kind: Proof, Start: at(10, 20), End: at(10, 25), Note: "субагент sonnet по определению proofread, работа p1", Work: "p1"}
 	for _, s := range []Stage{dev, proof} {
-		if err := Put(home, "/p", "T-1", s); err != nil {
+		if err := Put(home, root, "T-1", s); err != nil {
 			t.Fatal(err)
 		}
 	}
-	rec, _ := Load(Path(home, "/p", "T-1"))
+	rec, _ := Load(Path(home, root, "T-1"))
 	live, ok := rec.Live()
 	if !ok || live.Kind != Dev {
 		t.Fatalf("закрытая вычитка погасила живую разработку: %+v, %v", live, ok)
 	}
-	if ok, err := Close(home, "/p", "T-1", Dev, at(11, 0), WorkNote(30, 60)); err != nil || !ok {
+	if ok, err := Close(home, root, "T-1", Dev, at(11, 0), WorkNote(30, 60)); err != nil || !ok {
 		t.Fatalf("конец разработки не нашёл своего этапа под вычиткой: ok=%v, %v", ok, err)
 	}
-	rec, _ = Load(Path(home, "/p", "T-1"))
+	rec, _ = Load(Path(home, root, "T-1"))
 	if _, ok := rec.Live(); ok {
 		t.Fatal("после конца разработки живой этап остался")
 	}
@@ -941,16 +989,16 @@ func TestClosedStageOnTopKeepsLive(t *testing.T) {
 		t.Fatalf("отрезки разошлись:\n%s", strings.Join(lines, "\n"))
 	}
 	// Фоновое ревью поверх живой разработки: закрылось само, разработка живёт.
-	if err := Put(home, "/p", "T-2", dev); err != nil {
+	if err := Put(home, root, "T-2", dev); err != nil {
 		t.Fatal(err)
 	}
-	if err := Put(home, "/p", "T-2", Stage{Kind: Review, Start: at(10, 30), Note: "субагент sonnet/high по определению review-high", Work: "r1"}); err != nil {
+	if err := Put(home, root, "T-2", Stage{Kind: Review, Start: at(10, 30), Note: "субагент sonnet/high по определению review-high", Work: "r1"}); err != nil {
 		t.Fatal(err)
 	}
-	if ok, _ := Close(home, "/p", "T-2", Review, at(10, 50), ""); !ok {
+	if ok, _ := Close(home, root, "T-2", Review, at(10, 50), ""); !ok {
 		t.Fatal("ревью не закрылось")
 	}
-	rec, _ = Load(Path(home, "/p", "T-2"))
+	rec, _ = Load(Path(home, root, "T-2"))
 	if live, ok := rec.Live(); !ok || live.Kind != Dev {
 		t.Fatalf("после конца ревью живой должна остаться разработка: %+v, %v", live, ok)
 	}
@@ -965,17 +1013,17 @@ func TestClosedStageOnTopKeepsLive(t *testing.T) {
 // подменяло собой строку доски. Live() после конца слияния не отдаёт ничего:
 // ожидание закрыто открытием слияния, а само слияние закрыто своим концом.
 func TestOpenClosesLiveWait(t *testing.T) {
-	home := t.TempDir()
-	if err := Open(home, "/p", "XR-1", WaitQueue, "shipctl merge ждёт замок конвейера", at(12, 0)); err != nil {
+	home, root := t.TempDir(), t.TempDir()
+	if err := Open(home, root, "XR-1", WaitQueue, "shipctl merge ждёт замок конвейера", at(12, 0)); err != nil {
 		t.Fatal(err)
 	}
-	if err := Open(home, "/p", "XR-1", Merge, "shipctl merge", at(13, 0)); err != nil {
+	if err := Open(home, root, "XR-1", Merge, "shipctl merge", at(13, 0)); err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := Close(home, "/p", "XR-1", Merge, at(13, 5), ""); err != nil || !ok {
+	if ok, err := Close(home, root, "XR-1", Merge, at(13, 5), ""); err != nil || !ok {
 		t.Fatalf("слияние не закрылось: ok=%v, %v", ok, err)
 	}
-	rec, _ := Load(Path(home, "/p", "XR-1"))
+	rec, _ := Load(Path(home, root, "XR-1"))
 	if live, ok := rec.Live(); ok {
 		t.Fatalf("после конца слияния живого этапа быть не должно, вижу %+v", live)
 	}
@@ -994,16 +1042,31 @@ func TestOpenClosesLiveWait(t *testing.T) {
 // Открытие следующего этапа гасит только живое ожидание, а живую работу под
 // собой не закрывает.
 func TestOpenLeavesLiveWorkAlone(t *testing.T) {
-	home := t.TempDir()
-	if err := Open(home, "/p", "XR-2", Dev, "разработка", at(9, 0)); err != nil {
+	home, root := t.TempDir(), t.TempDir()
+	path := Path(home, root, "XR-2")
+	if err := os.MkdirAll(Dir(home), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := Open(home, "/p", "XR-2", Review, "ревью", at(10, 0)); err != nil {
+	// Хук мог дописать разработку поверх ожидания без его закрытия.
+	initial := Record{ID: "XR-2", Root: root, Stages: []Stage{
+		{Kind: WaitEvent, Start: at(8, 0)},
+		{Kind: Dev, Start: at(9, 0)},
+	}}
+	if err := os.WriteFile(path, []byte(body(initial)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	rec, _ := Load(Path(home, "/p", "XR-2"))
-	if rec.Stages[0].Kind != Dev || rec.Stages[0].Ended() {
-		t.Fatalf("живая разработка закрылась открытием ревью: %+v", rec.Stages[0])
+	if err := Open(home, root, "XR-2", Review, "ревью", at(10, 0)); err != nil {
+		t.Fatal(err)
+	}
+	rec, err := LoadChecked(path)
+	if err != nil || len(rec.Stages) != 3 {
+		t.Fatalf("этапы после открытия: %+v, ошибка %v", rec.Stages, err)
+	}
+	if rec.Stages[0].Kind != WaitEvent || rec.Stages[0].Ended() {
+		t.Fatalf("ожидание под живой разработкой закрылось: %+v", rec.Stages[0])
+	}
+	if rec.Stages[1].Kind != Dev || rec.Stages[1].Ended() {
+		t.Fatalf("живая разработка закрылась открытием ревью: %+v", rec.Stages[1])
 	}
 	if live, ok := rec.Live(); !ok || live.Kind != Review {
 		t.Fatalf("живым должно стоять ревью: %+v, %v", live, ok)

@@ -397,7 +397,12 @@ func syncDir(dir string) error {
 
 // WriteLocal durably replaces one local service file.
 func WriteLocal(path string, data []byte) error {
-	return atomic(path, Image{Exists: true, Data: data, Mode: 0o600})
+	return ReplaceLocal(path, data, 0o600)
+}
+
+// ReplaceLocal durably replaces one file with the supplied permissions.
+func ReplaceLocal(path string, data []byte, mode os.FileMode) error {
+	return atomic(path, Image{Exists: true, Data: data, Mode: uint32(mode.Perm())})
 }
 
 func atomic(path string, image Image) error {

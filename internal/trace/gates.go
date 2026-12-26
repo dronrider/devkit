@@ -347,27 +347,7 @@ func CleanReviewSHA(doc string) string {
 
 // PlanException recognises an explicit exemption with a reason.
 func PlanException(doc string, names ...string) bool {
-	lines := strings.Split(doc, "\n")
-	mask, _ := taskform.FenceMask(lines)
-	for i, line := range lines {
-		if mask[i] {
-			continue
-		}
-		line, ok := strings.CutPrefix(strings.ToLower(strings.TrimSpace(line)), "- исключение:")
-		if !ok {
-			continue
-		}
-		name, why, found := strings.Cut(line, "(")
-		if !found || !strings.HasSuffix(why, ")") || strings.TrimSpace(strings.TrimSuffix(why, ")")) == "" {
-			continue
-		}
-		for _, candidate := range names {
-			if strings.EqualFold(strings.TrimSpace(name), candidate) {
-				return true
-			}
-		}
-	}
-	return false
+	return taskform.HasException(doc, names...)
 }
 
 // resolvedTailRe узнаёт исход по месту, где его пишет taskctl review resolve

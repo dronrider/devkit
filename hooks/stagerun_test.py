@@ -103,6 +103,32 @@ class Writer(unittest.TestCase):
         with self.assertRaises(ValueError):
             stagerun.put(self.home, "/p", "T-1", "снаружи", "", "", AT)
 
+    def test_writer_keeps_malformed_journal(self):
+        os.makedirs(stagerun.runs_dir(self.home))
+        file = stagerun.path(self.home, "/p", "T-1")
+        broken = "этап = разработка | неверная дата\n"
+        with open(file, "w", encoding="utf-8") as journal:
+            journal.write(broken)
+        with self.assertRaisesRegex(ValueError, "неверное время этапа"):
+            stagerun.put(self.home, "/p", "T-1", stagerun.REVIEW, "", "", AT)
+        with open(file, encoding="utf-8") as journal:
+            self.assertEqual(journal.read(), broken)
+
+    def test_writers_keep_sealed_prefix(self):
+        os.makedirs(stagerun.runs_dir(self.home))
+        file = stagerun.path(self.home, "/p", "T-1")
+        with open(file, "w", encoding="utf-8") as journal:
+            journal.write("пакет = TESTBATCH\nэтапов в пакете = 1\n"
+                          "этап = ревью | 2026-08-15T09:00:00 | первый | r1 | | w1\n")
+        self.assertFalse(stagerun.close(self.home, "/p", "T-1", stagerun.REVIEW, AT, work="w1"))
+        stagerun.put(self.home, "/p", "T-1", stagerun.REVIEW, "второй", "r2", AT, work="w2")
+        self.assertTrue(stagerun.close(self.home, "/p", "T-1", stagerun.REVIEW, AT, work="w2"))
+        rec = stagerun.load(file)
+        self.assertEqual(rec["batch"], "TESTBATCH")
+        self.assertEqual(rec["sealed_count"], 1)
+        self.assertEqual(rec["stages"][0]["end"], "")
+        self.assertEqual(rec["stages"][1]["end"], stagerun.stamp(AT))
+
     def test_separator_stays_out_of_the_note(self):
         stagerun.put(self.home, "/p", "T-1", stagerun.DEV, "a | b\nc", "", AT)
         self.assertEqual(stagerun.load(stagerun.path(self.home, "/p", "T-1"))["stages"][0]["note"], "a / b c")

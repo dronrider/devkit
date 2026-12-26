@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"github.com/dronrider/devkit/internal/plannext"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -138,6 +139,11 @@ const usageText = `agentctl: выбор исполнителя под задач
                           какие ворота его спрашивают
   continuation <ID> --json   обработать событие привязанного запуска из stdin
   plan next <ID> [--json]  прочитать доступный переход и причину ожидания
+  plan dispatch <ID> <этап>  выдать в Codex поручение на вычитку или ревью
+  plan report <ID> <этап> --outcome passed|failed --note <итог>
+                          передать ответ из назначенного чата исполнителя
+  plan collect <ID> <этап>  сверить завершение с журналом Codex
+  plan cancel <ID> <этап>   отменить прерванное поручение
   plan record <ID> <этап> --progress <отпечаток> --outcome started|passed|failed
               --note <результат>  записать явный результат работы
   plan test <ID> <этап> -- <команда теста>  сохранить итог тестов на версии
@@ -585,6 +591,17 @@ func main() {
 				fail(fmt.Errorf("plan next принимает только --json и -C"))
 			}
 			msg, err = planNext(*dir, pos[1], *asJSON)
+		case "dispatch", "report", "collect", "cancel":
+			if *asJSON || *tpl != "" || *sid != "" || *label != "" || *dump != "" || *force || *progress != "" ||
+				pos[0] != "report" && (*outcome != "" || *note != "") {
+				fail(fmt.Errorf("ключи --outcome и --note принимает только plan report, для остальных поручений разрешён только -C"))
+			}
+			needArgs(pos, 3, 3, "plan dispatch|report|collect|cancel <ID> <этап>")
+			root, findErr := findRoot(*dir)
+			if findErr != nil {
+				fail(findErr)
+			}
+			msg, err = plannext.CodexWork(root, pos[1], pos[2], pos[0], *outcome, *note)
 		case "record":
 			needArgs(pos, 3, 3, "plan record <ID> <этап> --progress <отпечаток> --outcome <исход> --note <результат>")
 			msg, err = planRecord(*dir, pos[1], plannext.Result{StepKey: pos[2], Progress: *progress, Outcome: *outcome, Note: *note})
@@ -592,7 +609,7 @@ func main() {
 			needArgs(pos, 3, 3, "plan test <ID> <этап> -- <команда теста>")
 			msg, err = planTest(*dir, pos[1], pos[2], command, os.Stdout, os.Stderr)
 		}
-		if pos[0] == "next" || pos[0] == "record" || pos[0] == "test" {
+		if slices.Contains([]string{"next", "record", "test", "dispatch", "report", "collect", "cancel"}, pos[0]) {
 			break
 		}
 		if *progress != "" || *outcome != "" || *note != "" {

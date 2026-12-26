@@ -1,6 +1,8 @@
 package trace
 
 import (
+	"bytes"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -571,17 +573,35 @@ func taskFilePath(root, id string) string {
 // работы» и незакрытый пакет из ~/.devkit/runs. Отсутствие файла или раздела
 // это пустой список, спрашивающие по нему молчат.
 func StageSources(root, id string) ([]string, []stage.Stage) {
-	var lines []string
-	if data, err := os.ReadFile(taskFilePath(root, id)); err == nil {
+	lines, stages, _ := readStageSources(root, id, stage.Load)
+	return lines, stages
+}
+
+// ReadStageSources returns reading errors for gates that require the complete history.
+func ReadStageSources(root, id string) ([]string, []stage.Stage, error) {
+	return readStageSources(root, id, stage.LoadChecked)
+}
+
+func readStageSources(root, id string, load func(string) (stage.Record, error)) ([]string, []stage.Stage, error) {
+	cardPath := taskFilePath(root, id)
+	journalPath := stage.Path(stage.Home(), stage.MainRoot(root), id)
+	before, beforeErr := os.ReadFile(cardPath)
+	for range 3 {
+		rec, err := load(journalPath)
+		data, docErr := os.ReadFile(cardPath)
+		// The journal can predate the batch key if the first transfer began
+		// between reads. Reuse the new card and reload the journal in that case.
+		if !bytes.Equal(before, data) || beforeErr != nil && docErr == nil {
+			before, beforeErr = data, docErr
+			continue
+		}
+		var lines []string
 		if text, found := sectionOf(string(data), "## Ход работы"); found {
 			lines = strings.Split(text, "\n")
 		}
+		return lines, rec.UntransferredStages(string(data)), errors.Join(docErr, err)
 	}
-	rec, err := stage.Load(stage.Path(stage.Home(), stage.MainRoot(root), id))
-	if err != nil {
-		return lines, nil
-	}
-	return lines, rec.Stages
+	return nil, nil, fmt.Errorf("карточка %s меняется во время чтения истории", cardPath)
 }
 
 // UnmergedTaskBranch ищет живую ветку задачи, у которой есть коммиты, не

@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/dronrider/devkit/internal/drafttx"
@@ -51,6 +52,39 @@ func TreeSubject(root string) (string, error) {
 		}
 	}
 	return fmt.Sprintf("%x", part.Sum(nil)), nil
+}
+
+// ChangedWorkFiles compares the worktree to one base in either Git state.
+// Both names of a rename take part in the comparison.
+func ChangedWorkFiles(root, base string) ([]string, error) {
+	changed, err := subjectGit(root, "diff", "--no-ext-diff", "--no-renames", "--name-only", "-z", base, "--")
+	if err != nil {
+		return nil, err
+	}
+	untracked, err := subjectGit(root, "ls-files", "--others", "--exclude-standard", "-z")
+	if err != nil {
+		return nil, err
+	}
+	return strings.Split(string(changed)+string(untracked), "\x00"), nil
+}
+
+// ChangedTextsFingerprint covers Markdown in the diff by contents, including edits
+// before commit. Review already accounts for paths outside docs/tasks.
+func ChangedTextsFingerprint(root, id string, changed []string, taskFilesOnly bool) (string, error) {
+	paths := slices.Clone(changed)
+	slices.Sort(paths)
+	hash := sha256.New()
+	for _, name := range slices.Compact(paths) {
+		if !strings.HasSuffix(name, ".md") || name == "docs/TASKS.md" || name == "docs/TASKS-archive.md" ||
+			name == "docs/tasks/"+id+".md" || taskFilesOnly && !strings.HasPrefix(name, "docs/tasks/") {
+			continue
+		}
+		hash.Write([]byte("\x00" + name + "\x00"))
+		if err := hashFile(hash, filepath.Join(root, name)); err != nil && !os.IsNotExist(err) {
+			return "", err
+		}
+	}
+	return fmt.Sprintf("%x", hash.Sum(nil)), nil
 }
 
 // CommittedSubject identifies the checked content of a recorded revision.

@@ -8,6 +8,7 @@
 package stage
 
 import (
+	"crypto/rand"
 	"fmt"
 	"os"
 	"os/exec"
@@ -16,8 +17,10 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
+	"github.com/dronrider/devkit/internal/drafttx"
 	"github.com/dronrider/devkit/internal/sessions"
 	"github.com/dronrider/devkit/internal/taskform"
 	"github.com/dronrider/devkit/internal/tasklink"
@@ -512,12 +515,45 @@ func (s Stage) Ended() bool { return !s.End.IsZero() }
 // открытия. Живой этап это последний незакрытый: закрытый этап поверх него
 // (синхронная вычитка или ревью внутри идущей разработки) его не гасит.
 type Record struct {
-	ID     string
-	Root   string
-	Stages []Stage
+	ID          string
+	Root        string
+	Batch       string
+	SealedCount int
+	Stages      []Stage
 }
 
-// Live отдаёт живой этап записи: последний, которого не закрыл писатель.
+const transferMarker = "<!-- devkit:stage-batch "
+
+// BatchMarker identifies the journal prefix copied into the task card.
+func (r Record) BatchMarker() string {
+	return fmt.Sprintf("%s%s %d -->", transferMarker, r.Batch, len(r.Stages))
+}
+
+// UntransferredStages returns the suffix still missing from the task card.
+func (r Record) UntransferredStages(doc string) []Stage {
+	if r.Batch == "" {
+		return r.Stages
+	}
+	prefix := transferMarker + r.Batch + " "
+	copied := 0
+	for _, line := range strings.Split(doc, "\n") {
+		value, found := strings.CutPrefix(line, prefix)
+		if !found {
+			continue
+		}
+		value, found = strings.CutSuffix(value, " -->")
+		if !found {
+			continue
+		}
+		count, err := strconv.Atoi(value)
+		if err == nil && count > copied {
+			copied = count
+		}
+	}
+	return r.Stages[min(copied, len(r.Stages)):]
+}
+
+// Live отдаёт последний незакрытый этап за границей пакета переноса.
 // Синхронный субагент ложится сразу закрытым поверх живого этапа, и живым
 // остаётся тот, что под ним. Когда закрыты все, живого этапа у задачи нет: это
 // промежуток между деятельностями.
@@ -548,9 +584,9 @@ func (r Record) LastEndedWork() (Stage, bool) {
 	return last, last.Ended()
 }
 
-// lastOpen это индекс последнего незакрытого этапа, -1 без такого.
+// lastOpen ищет последний незакрытый этап после границы переноса.
 func (r Record) lastOpen() int {
-	for i := len(r.Stages) - 1; i >= 0; i-- {
+	for i := len(r.Stages) - 1; i >= r.SealedCount; i-- {
 		if !r.Stages[i].Ended() {
 			return i
 		}
@@ -650,37 +686,15 @@ func MainRoot(root string) string {
 
 // Open дописывает этап в запись задачи и создаёт её при первом этапе.
 // ID разговора приходит из окружения харнеса, поэтому вызывающие его не передают.
-// Если последним открытым этапом было ожидание, Open закрывает его. Работа
-// под ним остаётся открытой. При смене статуса taskctl переносит этапы в карточку.
+// Если последний открытый этап за границей пакета переноса это ожидание,
+// Open закрывает его. При смене статуса taskctl переносит этапы в карточку.
 // Ошибку записи Open возвращает вызывающему.
 func Open(home, root, id, kind, note string, now time.Time) error {
 	return OpenWork(home, root, id, kind, note, "", now)
 }
 
 func OpenWork(home, root, id, kind, note, work string, now time.Time) error {
-	closeLiveWait(home, root, id, now)
 	return Put(home, root, id, Stage{Kind: kind, Start: now, Note: note, Work: work})
-}
-
-// closeLiveWait закрывает живой этап записи, если это ожидание: открытие
-// любого следующего этапа гасит ожидание под ним, а живую работу не трогает.
-// Ошибка чтения записи не роняет Open, как и остальные сбои записи этапов:
-// без отметки конвейер работает молча, а не падает.
-func closeLiveWait(home, root, id string, now time.Time) {
-	if home == "" {
-		return
-	}
-	path := Path(home, root, id)
-	rec, err := Load(path)
-	if err != nil {
-		return
-	}
-	i := rec.lastOpen()
-	if i < 0 || !IsWait(rec.Stages[i].Kind) {
-		return
-	}
-	rec.Stages[i].End = now
-	_ = os.WriteFile(path, []byte(body(rec)), 0o644)
 }
 
 // Put дописывает этап в запись целиком, с концом и номером работы, когда они у
@@ -694,7 +708,27 @@ func Put(home, root, id string, s Stage) error {
 		return err
 	}
 	defer release()
+	return PutUnderTaskLock(home, root, id, s, nil)
+}
 
+func acquireRecordLock(path string) (*os.File, error) {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return nil, err
+	}
+	file, err := os.OpenFile(path+".lock", os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	if err := syscall.Flock(int(file.Fd()), syscall.LOCK_EX); err != nil {
+		file.Close()
+		return nil, err
+	}
+	return file, nil
+}
+
+// PutUnderTaskLock пишет этап при уже взятом tasklink.Writer. Предикат
+// проверяет допустимость добавления под общим с хуком замком журнала.
+func PutUnderTaskLock(home, root, id string, s Stage, allowAppend func() (bool, error)) error {
 	if home == "" {
 		return fmt.Errorf("домашней директории не видно, этап записывать некуда")
 	}
@@ -704,20 +738,33 @@ func Put(home, root, id string, s Stage) error {
 	if !Known(s.Kind) {
 		return fmt.Errorf("неизвестный вид деятельности %q, жду один из: %s", s.Kind, strings.Join(Kinds, ", "))
 	}
-	if err := os.MkdirAll(Dir(home), 0o755); err != nil {
-		return err
-	}
 	path := Path(home, root, id)
-	rec, err := Load(path)
+	lock, err := acquireRecordLock(path)
 	if err != nil {
 		return err
+	}
+	defer lock.Close()
+	if allowAppend != nil {
+		appendOK, err := allowAppend()
+		if err != nil || !appendOK {
+			return err
+		}
+	}
+	rec, err := LoadChecked(path)
+	if err != nil {
+		return err
+	}
+	if !s.Ended() {
+		if i := rec.lastOpen(); i >= 0 && IsWait(rec.Stages[i].Kind) {
+			rec.Stages[i].End = s.Start
+		}
 	}
 	if s.Session == "" {
 		s.Session = sessions.Own()
 	}
 	rec.ID, rec.Root = id, root
 	rec.Stages = append(rec.Stages, s)
-	return os.WriteFile(path, []byte(body(rec)), 0o644)
+	return drafttx.WriteLocal(path, []byte(body(rec)))
 }
 
 // Close закрывает незакрытый этап названного вида: ставит ему конец и
@@ -726,7 +773,8 @@ func Put(home, root, id string, s Stage) error {
 // идущей разработки успевают лечь и закрыться вычитка или ревью, и конец
 // разработки обязан найти свой этап под ними. Этап другого вида не трогается:
 // пока слияние шло, смена статуса могла увезти пакет и открыть ожидание, и
-// закрывать его за слияние нельзя. Первое значение сообщает, был ли выбран
+// закрывать его за слияние нельзя. Этапы пакета переноса недоступны для закрытия.
+// Первое значение сообщает, был ли выбран
 // этап для закрытия. Второе передаёт ошибку чтения или записи.
 func Close(home, root, id, kind string, now time.Time, extra string) (bool, error) {
 	return CloseWork(home, root, id, kind, "", now, extra)
@@ -743,12 +791,17 @@ func CloseWork(home, root, id, kind, work string, now time.Time, extra string) (
 		return false, nil
 	}
 	path := Path(home, root, id)
-	rec, err := Load(path)
+	lock, err := acquireRecordLock(path)
+	if err != nil {
+		return false, err
+	}
+	defer lock.Close()
+	rec, err := LoadChecked(path)
 	if err != nil {
 		return false, err
 	}
 	at := -1
-	for i := len(rec.Stages) - 1; i >= 0 && at < 0; i-- {
+	for i := len(rec.Stages) - 1; i >= rec.SealedCount && at < 0; i-- {
 		s := rec.Stages[i]
 		if !s.Ended() && s.Kind == kind && (work == "" || s.Work == work) {
 			at = i
@@ -765,7 +818,7 @@ func CloseWork(home, root, id, kind, work string, now time.Time, extra string) (
 		}
 		last.Note += extra
 	}
-	return true, os.WriteFile(path, []byte(body(rec)), 0o644)
+	return true, drafttx.WriteLocal(path, []byte(body(rec)))
 }
 
 // body собирает запись в текст. Формат тот же, что у остальных локальных файлов
@@ -776,6 +829,10 @@ func body(rec Record) string {
 	fmt.Fprintf(&b, "# этапы задачи %s: пишет конвейер devkit, читает дашборд\n", rec.ID)
 	fmt.Fprintf(&b, "id = %s\n", rec.ID)
 	fmt.Fprintf(&b, "root = %s\n", rec.Root)
+	if rec.Batch != "" {
+		fmt.Fprintf(&b, "пакет = %s\n", rec.Batch)
+		fmt.Fprintf(&b, "этапов в пакете = %d\n", rec.SealedCount)
+	}
 	for _, s := range rec.Stages {
 		end := ""
 		if s.Ended() {
@@ -800,6 +857,15 @@ func clean(s string) string {
 // Load разбирает запись. Отсутствие файла это пустая запись без ошибки: этап
 // открывают и по задаче, которой ещё не касались.
 func Load(path string) (Record, error) {
+	return loadRecord(path, false)
+}
+
+// LoadChecked rejects malformed rows before a history check or a rewrite.
+func LoadChecked(path string) (Record, error) {
+	return loadRecord(path, true)
+}
+
+func loadRecord(path string, checked bool) (Record, error) {
 	rec := Record{}
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -808,13 +874,16 @@ func Load(path string) (Record, error) {
 		}
 		return rec, err
 	}
-	for _, ln := range strings.Split(string(data), "\n") {
+	for i, ln := range strings.Split(string(data), "\n") {
 		ln = strings.TrimSpace(ln)
 		if ln == "" || strings.HasPrefix(ln, "#") {
 			continue
 		}
 		key, val, ok := strings.Cut(ln, "=")
 		if !ok {
+			if checked {
+				return rec, fmt.Errorf("%s:%d: нет разделителя записи", path, i+1)
+			}
 			continue
 		}
 		key, val = strings.TrimSpace(key), strings.TrimSpace(val)
@@ -823,34 +892,55 @@ func Load(path string) (Record, error) {
 			rec.ID = val
 		case "root":
 			rec.Root = val
+		case "пакет":
+			rec.Batch = val
+		case "этапов в пакете":
+			count, err := strconv.Atoi(val)
+			if err != nil || count < 0 {
+				if checked {
+					return rec, fmt.Errorf("%s:%d: неверная длина пакета %q", path, i+1, val)
+				}
+				continue
+			}
+			rec.SealedCount = count
 		case "этап":
-			if s, ok := parseStage(val); ok {
+			s, err := parseStage(val)
+			if checked && err != nil {
+				return rec, fmt.Errorf("%s:%d: %w", path, i+1, err)
+			}
+			if !s.Start.IsZero() {
 				rec.Stages = append(rec.Stages, s)
 			}
 		}
 	}
+	if rec.SealedCount > len(rec.Stages) || rec.SealedCount != 0 && rec.Batch == "" {
+		if checked {
+			return rec, fmt.Errorf("%s: граница переноса не соответствует журналу", path)
+		}
+		rec.SealedCount = 0
+	}
 	return rec, nil
 }
 
-// parseStage разбирает строку этапа. Строка с неизвестным видом или битым
-// временем пропускается: запись правил не только текущий инструмент, и ронять
-// из-за одной строки чтение всей задачи незачем. Четвёртое поле, разговор,
+// parseStage разбирает строку этапа и возвращает ошибку для неверной строки.
+// LoadChecked сообщает ошибку, а Load сохраняет доступную историю.
+// Четвёртое поле, разговор,
 // приехало с DK-716, пятое и шестое, конец и работа, с DK-911, и записи без
 // них читаются по-прежнему: на диске лежат пакеты, открытые прежней сборкой,
 // и терять их из-за нового поля нельзя. Слово прежнего словаря приводится к
 // ожиданию тут же, читатели видят один словарь.
-func parseStage(val string) (Stage, bool) {
+func parseStage(val string) (Stage, error) {
 	parts := strings.Split(val, "|")
 	if len(parts) < 2 {
-		return Stage{}, false
+		return Stage{}, fmt.Errorf("не хватает полей этапа")
 	}
 	kind := strings.TrimSpace(parts[0])
 	if !Known(kind) {
-		return Stage{}, false
+		return Stage{}, fmt.Errorf("неизвестный вид этапа %q", kind)
 	}
 	start, err := time.ParseInLocation(Stamp, strings.TrimSpace(parts[1]), time.Local)
 	if err != nil {
-		return Stage{}, false
+		return Stage{}, fmt.Errorf("начало этапа: %w", err)
 	}
 	field := func(i int) string {
 		if i < len(parts) {
@@ -861,17 +951,27 @@ func parseStage(val string) (Stage, bool) {
 	s := Stage{Kind: kind, Start: start, Note: field(2), Session: field(3), Work: field(5)}
 	s.Kind = Canon(kind, s.Note)
 	if e := field(4); e != "" {
-		if end, err := time.ParseInLocation(Stamp, e, time.Local); err == nil {
-			s.End = end
+		end, err := time.ParseInLocation(Stamp, e, time.Local)
+		if err != nil {
+			return s, fmt.Errorf("конец этапа: %w", err)
 		}
+		s.End = end
 	}
-	return s, true
+	return s, nil
 }
 
 // Flush забирает накопленные этапы и убирает запись: пакет уезжает в файл
 // задачи, и оставленная запись выдавала бы уже закрытый этап за живой. Пустой
 // возврат значит, что записывать нечего.
 func Flush(home, root, id string) ([]Stage, error) {
+	return FlushTo(home, root, id, nil)
+}
+
+// FlushTo removes the journal after the destination accepts the batch.
+// The journal lock covers the callback. A linked task also holds its writer lock.
+// Sealing freezes the prefix at the status change. New entries can still open
+// and close if saving the card or removing the sealed batch has to be retried.
+func FlushTo(home, root, id string, persist func(Record) error) ([]Stage, error) {
 	release, err := tasklink.Writer(root, id)
 	if err != nil {
 		return nil, err
@@ -882,13 +982,28 @@ func Flush(home, root, id string) ([]Stage, error) {
 		return nil, nil
 	}
 	path := Path(home, root, id)
-	rec, err := Load(path)
+	lock, err := acquireRecordLock(path)
 	if err != nil {
 		return nil, err
 	}
-	if len(rec.Stages) == 0 {
-		os.Remove(path)
-		return nil, nil
+	defer lock.Close()
+	rec, err := LoadChecked(path)
+	if err != nil {
+		return nil, err
+	}
+	if len(rec.Stages) != 0 && persist != nil {
+		if rec.Batch == "" {
+			rec.Batch = rand.Text()
+		}
+		if rec.SealedCount != len(rec.Stages) {
+			rec.SealedCount = len(rec.Stages)
+			if err := drafttx.WriteLocal(path, []byte(body(rec))); err != nil {
+				return nil, err
+			}
+		}
+		if err := persist(rec); err != nil {
+			return nil, err
+		}
 	}
 	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
 		return nil, err

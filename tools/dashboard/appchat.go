@@ -1747,6 +1747,7 @@ func (s *server) appStatus(w http.ResponseWriter, sid string) {
 	last := at
 	if taskTurn {
 		last = c.taskTurn.last
+		waitingForUser = c.taskTurn.waitingForUser
 	}
 	c.mu.Unlock()
 	out := map[string]any{"session": sid, "live": true, "busy": busy,

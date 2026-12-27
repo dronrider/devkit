@@ -228,7 +228,17 @@ func (s *server) appConversationNotice(c *appChat, method string, raw json.RawMe
 		return
 	}
 	c.mu.Lock()
-	if c.taskTurn != nil || !c.busy || event.TurnID != "" && c.turn != "" && event.TurnID != c.turn {
+	if !c.busy || event.TurnID != "" && c.turn != "" && event.TurnID != c.turn {
+		c.mu.Unlock()
+		s.appMu.Unlock()
+		return
+	}
+	if task := c.taskTurn; task != nil {
+		// Для конвейера этот признак нужен панели. Возобновление и сроки
+		// прохода считаются отдельно от ожидания обычного разговора.
+		if method == "thread/status/changed" && (event.TurnID == "" || event.TurnID == c.turn) {
+			task.waitingForUser = event.Status.needsUser()
+		}
 		c.mu.Unlock()
 		s.appMu.Unlock()
 		return

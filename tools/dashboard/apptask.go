@@ -22,14 +22,15 @@ import (
 )
 
 type appTaskTurn struct {
-	thread string
-	turn   string
-	last   time.Time
-	seq    uint64
-	early  map[string]appTaskActivity
-	work   bool
-	wake   chan struct{}
-	ends   chan json.RawMessage
+	thread         string
+	turn           string
+	last           time.Time
+	seq            uint64
+	early          map[string]appTaskActivity
+	work           bool
+	waitingForUser bool
+	wake           chan struct{}
+	ends           chan json.RawMessage
 }
 
 type appTaskActivity struct {

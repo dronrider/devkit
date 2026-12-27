@@ -219,6 +219,8 @@ for raw in sys.stdin:
             log("turn-start-barrier")
             while not os.path.exists("fake-app-release"): time.sleep(0.01)
         turn = "turn-2" if current_mode.startswith("steer-") else "turn-1"
+        if current_mode == "activity":
+            turn = "activity-" + str(mid)
         if params.get("turnTrigger") == "devkit-chat-wait":
             turn = "accepted-" + params["clientUserMessageId"]
         if current_mode.startswith("ordinary-recovery-failed"):
@@ -269,7 +271,7 @@ for raw in sys.stdin:
         if current_mode == "task-silent-active":
             note("item/started", {"threadId": "th-1", "turnId": turn, "item": {"type": "mcpToolCall", "id": "silent-tool"}})
             continue
-        if current_mode in ("mute", "deaf", "ack-only", "steer-start-barrier"):
+        if current_mode in ("activity", "mute", "deaf", "ack-only", "steer-start-barrier"):
             continue
         if current_mode == "steer-idle":
             note("turn/completed", {"threadId": "th-1", "turn": {"id": "turn-1", "status": "completed"}})

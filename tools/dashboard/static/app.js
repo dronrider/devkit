@@ -13769,7 +13769,8 @@ function makeBusy(project, box, ringWorking) {
   // 11,8k ток».
   let word = BUSY_WORD;
   let cat = busyCat(word);
-  let lastAction = null;
+  const appActions = new Map();
+  let turn = "";
   let since = 0;
   let tokens = -1;
   // Плашка держит своё слово, а не слово опроса. «keep» это состояние, которое
@@ -13809,6 +13810,7 @@ function makeBusy(project, box, ringWorking) {
     hold = "";
     word = BUSY_WORD;
     cat = busyCat(word);
+    turn = "";
     since = 0;
     tokens = -1;
     beatOff();
@@ -13833,10 +13835,12 @@ function makeBusy(project, box, ringWorking) {
   };
   const readAction = (item) => {
     if (!item) return;
-    const at = item.time ? Date.parse(item.time) : 0;
-    // Лента Codex хранит секунды, а /status передаёт начало хода в миллисекундах.
-    const start = ringWorking ? Math.floor(since / 1000) * 1000 : since - 1500;
-    if (since && at && at < start) return;
+    if (ringWorking) {
+      if (!turn || item.app?.turnId !== turn) return;
+    } else {
+      const at = item.time ? Date.parse(item.time) : 0;
+      if (since && at && at < since - 1500) return;
+    }
     stop = Date.now() + LIMIT;
     if (item.role === "thinking") { word = BUSY_WORD; cat = "think"; }
     if (item.role === "tool") {
@@ -13851,9 +13855,10 @@ function makeBusy(project, box, ringWorking) {
   // миллисекундами, ноль значит, что времени начала нам не сказали (клиент без
   // метки), и плашка тогда горит без счётчика. Свежий подъём начинается словом
   // по умолчанию: слово приехавшей следом записи ленты честнее вчерашнего.
-  const lift = (at) => {
+  const lift = (at, nextTurn = "") => {
     hold = "";
-    const fresh = row.hidden;
+    const fresh = row.hidden || Boolean(ringWorking && (turn !== nextTurn || since !== at));
+    turn = nextTurn;
     row.hidden = false;
     ringWorking?.(true);
     row.classList.remove("stop", "note");
@@ -13862,7 +13867,7 @@ function makeBusy(project, box, ringWorking) {
       word = BUSY_WORD;
       cat = busyCat(word);
       tokens = -1;
-      readAction(lastAction);
+      readAction(appActions.get(turn));
     }
     draw();
     if (since) beatOn();
@@ -13917,7 +13922,6 @@ function makeBusy(project, box, ringWorking) {
       // после реплики это не «агент закончил», а «агент ещё не начал писать»,
       // и гасить по ней нельзя (замечание 18).
       if (shownAt && Date.now() - shownAt < 6000) return;
-      lastAction = null;
       // Конец хода называет только этот ответ. Текст ассистента в ленте
       // ходом не кончается, и гашение по нему оставляло пустоту под лентой
       // на весь остаток хода (DK-919).
@@ -13931,9 +13935,11 @@ function makeBusy(project, box, ringWorking) {
     if (hold) return;
     const at = ringWorking && b.since ? b.since :
       (typeof b.sec === "number" ? Date.now() - b.sec * 1000 : 0);
-    // Начало хода переставляется только на настоящем расхождении: секунды
-    // приезжают целыми, и мелкая разница дёргала бы счётчик туда-сюда.
-    if (row.hidden || !since || !at || Math.abs(at - since) > 2500) lift(at || since);
+    const nextTurn = b.turnId || "";
+    // У терминальных чатов начало считается по округлённому возрасту.
+    // Codex передаёт точную метку и ID подтверждённого хода.
+    const changed = ringWorking ? turn !== nextTurn || since !== at : Math.abs(at - since) > 2500;
+    if (row.hidden || !since || !at || changed) lift(at || since, nextTurn);
     if (typeof b.tok === "number") tokens = b.tok;
     draw();
   };
@@ -13984,7 +13990,6 @@ function makeBusy(project, box, ringWorking) {
       watched = sid || watched;
       // Ход начался нажатием, и начало его известно без сервера: счётчик
       // пойдёт с нуля, а первый же ответ опроса его выправит.
-      if (ringWorking && row.hidden) lastAction = null;
       lift(Date.now());
       stop = Date.now() + LIMIT;
       shownAt = Date.now();
@@ -14041,7 +14046,12 @@ function makeBusy(project, box, ringWorking) {
     // статики значения не имеет.
     saw(item) {
       // При открытии работающего чата лента может приехать раньше /status.
-      if (ringWorking && ["thinking", "tool", "toolout"].includes(item.role)) lastAction = item;
+      const itemTurn = ringWorking && item.app?.turnId;
+      if (itemTurn && ["thinking", "tool", "toolout"].includes(item.role)) {
+        appActions.delete(itemTurn);
+        appActions.set(itemTurn, item);
+        if (appActions.size > 3) appActions.delete(appActions.keys().next().value);
+      }
       if (row.hidden || hold) return;
       readAction(item);
       draw();

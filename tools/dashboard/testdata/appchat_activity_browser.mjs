@@ -17,6 +17,29 @@ try {
   const ring = page.locator(prefix + ".ringwrap");
   const comet = ring.locator(".comet");
   const step = ring.getByText("Сверить показания", { exact: true });
+  const chatURL = base + "/api/projects/demo/chats/" + sid;
+  const statusURL = chatURL + "/status";
+  const thinking = row.getByText("думает", { exact: true });
+
+  const betweenPolls = async (change) => {
+    let pause, release;
+    const paused = new Promise(resolve => { pause = resolve; });
+    const released = new Promise(resolve => { release = resolve; });
+    await page.route(statusURL, async route => {
+      pause();
+      await released;
+      await route.continue();
+    }, { times: 1 });
+    await paused;
+    let observed;
+    try {
+      await change();
+      observed = page.waitForResponse(statusURL);
+    } finally {
+      release();
+    }
+    assert.equal((await (await observed).json()).busy, true);
+  };
 
   const advance = async (stage) => {
     const response = await context.request.post(base + "/__activity/" + stage);
@@ -43,7 +66,7 @@ try {
   await page.addInitScript(() => localStorage.setItem("devkit.poll.pulse", "150"));
   const firstAction = "Bash: git status --short";
   const longAction = "Bash: " + long;
-  await page.route(base + "/api/projects/demo/chats/" + sid + "/status", async route => {
+  await page.route(statusURL, async route => {
     await feed.getByText("Сообщение из истории №44", { exact: true }).waitFor();
     await route.continue();
   }, { times: 1 });
@@ -104,13 +127,38 @@ try {
   await row.getByText(longAction, { exact: true }).waitFor();
   await assertMotion(true);
 
+  await betweenPolls(async () => {
+    await advance("finished");
+    const response = await context.request.post(chatURL + "/say", { data: { text: "Ход из другой вкладки" } });
+    assert.ok(response.ok(), await response.text());
+  });
+  await thinking.waitFor().catch(error => {
+    throw new Error("после смены хода между опросами плашка оставила прежнюю команду", { cause: error });
+  });
+  assert.equal(await field.inputValue(), "draft");
+
+  await advance("late");
+  await feed.getByText("echo старая команда", { exact: true }).first().waitFor({ state: "attached" });
+  assert(await thinking.isVisible(), "запоздалая команда прежнего хода заменила текущее действие");
+  await advance("next-action");
+  await row.getByText("Bash: echo новая команда", { exact: true }).waitFor();
+
+  await betweenPolls(async () => {
+    await advance("finished");
+    const sent = page.waitForResponse(chatURL + "/say");
+    await field.fill("Ход из открытой панели");
+    await page.locator(prefix + ".csend").click();
+    assert(await thinking.isVisible(), "отправка оставила команду закончившегося хода");
+    assert((await sent).ok());
+  });
+
   await advance("finished");
   await row.waitFor({ state: "hidden" });
   await assertMotion(false);
   await ring.locator("button").press("Enter");
   await step.waitFor();
-  assert.equal(await field.inputValue(), "draft");
   console.log("Уменьшение движения, ожидание, возобновление и завершение проверены");
+  console.log("Смена хода между опросами, запоздалое событие и ручная отправка проверены");
 } finally {
   await browser.close();
 }

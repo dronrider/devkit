@@ -1742,7 +1742,7 @@ func (s *server) appStatus(w http.ResponseWriter, sid string) {
 		return
 	}
 	c.mu.Lock()
-	busy, waitingForUser, at := c.busy, c.waitingForUser, c.turnAt
+	busy, waitingForUser, at, turn := c.busy, c.waitingForUser, c.turnAt, c.turn
 	taskTurn := c.taskTurn != nil
 	last := at
 	if taskTurn {
@@ -1753,6 +1753,9 @@ func (s *server) appStatus(w http.ResponseWriter, sid string) {
 		"where": "app-server " + c.h.Name}
 	if busy {
 		out["status"] = "ход идёт"
+		if turn != "" {
+			out["turnId"] = turn
+		}
 		// Остановка действующего конвейера снимает всю работу. В старой
 		// нити закрытой задачи обычный ход снова можно прервать из панели.
 		out["canInterrupt"] = !taskTurn && s.appTaskFind(sid, "", "") == nil

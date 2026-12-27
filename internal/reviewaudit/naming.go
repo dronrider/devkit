@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"go/ast"
 	"go/token"
+	"go/types"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -28,6 +29,15 @@ func (i *nameConclusionIssue) Unwrap() error { return i.err }
 func nameConclusionError(code, format string, args ...any) error {
 	return &nameConclusionIssue{code: code, err: fmt.Errorf(format, args...)}
 }
+
+type nameAnalyzerIssue struct {
+	code    string
+	at      string
+	message string
+	next    string
+}
+
+func (i *nameAnalyzerIssue) Error() string { return i.message }
 
 type WordCheck struct {
 	Word     string `json:"word"`
@@ -170,10 +180,35 @@ func checkNameEvidence(root, reportPath, output, base, id string, rule Rule) err
 			exactWords, declaration = identifierWords(target.Symbol), target.Location
 		}
 		if err := checkNameEntry(e, declaration, exactWords, &source); err != nil {
-			issues = append(issues, newObjectIssue(namingRule, key, "%w", err))
+			issue := newObjectIssue(namingRule, key, "%w", err)
+			var limitation *nameAnalyzerIssue
+			if errors.As(err, &limitation) {
+				issue.withNext(limitation.next)
+			}
+			issues = append(issues, issue)
 		}
 	}
 	return errors.Join(issues...)
+}
+
+func checkNameRuntimeWriteWire(e Evidence, words []string) error {
+	pair := e.ObjectComparison
+	p, w := pair.Proof, e.WriteEvidence
+	if e.Check != "writes" || e.Result != "checked" || w == nil || e.ResultEvidence != nil {
+		return fmt.Errorf("proof.runtime: укажите checked для writes и заполните write_evidence")
+	}
+	if w.Callback != nil || w.File != nil || w.Python != nil || w.Channel != nil || len(w.Calls) != 0 || p.Assignment != nil || p.Reference != nil ||
+		p.API != nil || p.CLI != nil || p.Effect != nil || p.Setting != nil || p.SQL != nil || len(p.Guards) != 0 ||
+		p.Type != "" || pair.EquivalentAt != "" || pair.EquivalentFlow != nil {
+		return fmt.Errorf("proof.runtime: используйте одну форму доказательства записи")
+	}
+	if err := checkNameWord(w.Word, words); err != nil {
+		return err
+	}
+	if err := checkExpectedObject(pair.Expected, *w.Word, words); err != nil {
+		return err
+	}
+	return nil
 }
 
 func checkNameEntry(e Evidence, declaration string, words []string, source *evidenceSource) error {
@@ -181,23 +216,15 @@ func checkNameEntry(e Evidence, declaration string, words []string, source *evid
 		if e.Check == "result" {
 			return checkNameRuntimeResult(e, declaration, words, source)
 		}
-		p, w := pair.Proof, e.WriteEvidence
-		if e.Check != "writes" || e.Result != "checked" || w == nil || e.ResultEvidence != nil {
-			return fmt.Errorf("proof.runtime: укажите checked для writes и заполните write_evidence")
-		}
-		if w.Callback != nil || w.File != nil || w.Python != nil || w.Channel != nil || len(w.Calls) != 0 || p.Assignment != nil || p.Reference != nil ||
-			p.API != nil || p.CLI != nil || p.Effect != nil || p.Setting != nil || p.SQL != nil || len(p.Guards) != 0 ||
-			p.Type != "" || pair.EquivalentAt != "" || pair.EquivalentFlow != nil {
-			return fmt.Errorf("proof.runtime: используйте одну форму доказательства записи")
-		}
-		if err := checkNameWord(w.Word, words); err != nil {
-			return err
-		}
-		if err := checkExpectedObject(pair.Expected, *w.Word, words); err != nil {
+		if err := checkNameRuntimeWriteWire(e, words); err != nil {
 			return err
 		}
 		return checkNameRuntimeWrite(e, declaration, source)
 	}
+	return checkNameEntryFromSource(e, declaration, words, source)
+}
+
+func checkNameEntryFromSource(e Evidence, declaration string, words []string, source *evidenceSource) error {
 	if w := e.WriteEvidence; w != nil && w.Channel != nil {
 		return checkNameChannelWrite(e, declaration, words, source)
 	}
@@ -217,15 +244,30 @@ func checkNameEntry(e Evidence, declaration string, words []string, source *evid
 	}
 	switch e.Result {
 	case "pending":
-		return checkPendingName(e, declaration, source)
-	case "not_applicable":
-		if e.Check == "writes" && isGoRef(declaration) {
-			if err := checkNameObjectNoWrites(e, declaration, words, source); err != nil {
-				return err
-			}
+		if err := checkPendingName(e, declaration, source); err != nil {
+			return err
 		}
+		at := e.Facts["question"][0].Location
+		if e.Check == "writes" && e.Kind != "missing_file" && isGoRef(declaration) &&
+			newQueryGoSource(source).nameHardLinkAt(declaration, nameObjectSymbol(e.Object), &WriteEvidence{WriteAt: at}) {
+			return namePublicationAnalyzerIssue(at)
+		}
+		return nil
+	case "not_applicable":
 		if e.Check == "meaning" {
 			return fmt.Errorf("для заявленного символа требуется проверка смысла имени")
+		}
+		if isGoRef(declaration) {
+			switch e.Check {
+			case "result":
+				if err := checkNameObjectNoResult(e, declaration, source); err != nil {
+					return err
+				}
+			case "writes":
+				if err := checkNameObjectNoWrites(e, declaration, words, source); err != nil {
+					return err
+				}
+			}
 		}
 		_, err := source.line(e.Location)
 		return err
@@ -547,6 +589,9 @@ func checkNameObject(e Evidence, word *string, words []string, observed, declara
 		return fmt.Errorf("actual_at: идентификатор %q должен быть виден в %s", pair.Actual, pair.ActualAt)
 	}
 	structuredWrite := e.Check == "writes" && e.WriteEvidence != nil && (e.WriteEvidence.File != nil || e.WriteEvidence.Callback != nil || pair.Proof != nil)
+	if e.Check == "writes" && e.Result == "checked" && len(pair.Expected) == 0 && isGoRef(declaration) && !structuredWrite {
+		return fmt.Errorf("writes: при пустом expected нужно проверяемое доказательство операции, например proof.assignment")
+	}
 	if !structuredWrite && !containsIdentifier(observed, pair.Actual) {
 		return fmt.Errorf("actual: идентификатор %q должен быть виден в %s и в описании факта", pair.Actual, pair.ActualAt)
 	}
@@ -554,6 +599,11 @@ func checkNameObject(e Evidence, word *string, words []string, observed, declara
 		namesResultOrWrite(e.Check, nameBeforeSource(words)) && isGoRef(declaration)
 	if e.Check == "writes" && e.WriteEvidence != nil && e.WriteEvidence.Callback != nil {
 		return checkNameCallbackWrite(e, declaration, source)
+	}
+	if e.Check == "writes" && e.WriteEvidence != nil && e.WriteEvidence.File == nil && isGoRef(declaration) {
+		if newQueryGoSource(source).nameHardLinkAt(declaration, nameObjectSymbol(e.Object), e.WriteEvidence) {
+			return fmt.Errorf("для os.Link предъявите вызов и путь назначения в write_evidence.file")
+		}
 	}
 	if e.Check == "writes" && e.WriteEvidence != nil && e.WriteEvidence.File != nil {
 		if p := pair.Proof; p != nil && (p.Assignment != nil || p.API != nil || p.CLI != nil || p.Reference != nil || p.SQL != nil || p.Setting != nil || p.Effect != nil) {
@@ -861,6 +911,9 @@ func (g *queryGoSource) nameBoundResultReachesUse(fn queryFunc, call *ast.CallEx
 	for i, target := range assign.Lhs {
 		// Another target may alias value (for example, *(&value)).
 		name := nameIdentifier(target)
+		if name == "" && i != index && g.independentResultField(fn, assign, index, target, use) {
+			continue
+		}
 		if name == "" || i != index && name == value {
 			return false
 		}
@@ -892,6 +945,54 @@ func (g *queryGoSource) nameBoundResultReachesUse(fn queryFunc, call *ast.CallEx
 		return nameValueUnchangedWithin(block, assign, use, value)
 	}
 	return nameAssignmentThroughBranch(parents, assign, useBlock, use, value)
+}
+
+// A direct field of a separate struct value cannot alias an unescaped local.
+// Keep pointers, promoted fields and indirect assignments outside this proof.
+func (g *queryGoSource) independentResultField(fn queryFunc, assign *ast.AssignStmt, index int, target ast.Expr, use ast.Node) bool {
+	field, ok := target.(*ast.SelectorExpr)
+	if !ok || assign.Tok != token.ASSIGN || len(assign.Rhs) != 1 {
+		return false
+	}
+	base, ok := field.X.(*ast.Ident)
+	local, plain := assign.Lhs[index].(*ast.Ident)
+	if !ok || !plain || local.Obj == nil || base.Obj == nil || base.Obj == local.Obj {
+		return false
+	}
+	decl, ok := local.Obj.Decl.(ast.Node)
+	if !ok || !nameStateContains(fn.node.Body, decl) || decl.End() >= assign.Pos() {
+		return false
+	}
+	typed, err := g.nameStateSource(fn)
+	if err != nil || typed.TypeOf(base) == nil {
+		return false
+	}
+	// A named type may implicitly take the address through a pointer method.
+	if basic, ok := typed.TypeOf(local).(*types.Basic); !ok || basic.Info()&(types.IsBoolean|types.IsNumeric|types.IsString) == 0 {
+		return false
+	}
+	sel := typed.Selections[field]
+	if _, ok := typed.TypeOf(base).Underlying().(*types.Struct); !ok || sel == nil || sel.Kind() != types.FieldVal || sel.Indirect() || len(sel.Index()) != 1 {
+		return false
+	}
+	for n := range ast.Preorder(fn.node.Body) {
+		if n.Pos() >= use.End() {
+			continue
+		}
+		switch x := n.(type) {
+		case *ast.UnaryExpr:
+			if x.Op == token.AND && nameUsesObject(ast.Unparen(x.X), local.Obj) {
+				return false
+			}
+		case *ast.FuncLit:
+			for child := range ast.Preorder(x.Body) {
+				if id, ok := child.(*ast.Ident); ok && id.Obj == local.Obj {
+					return false
+				}
+			}
+		}
+	}
+	return true
 }
 
 func nameValueUnchanged(block ast.Node, from, to ast.Node, value string) bool {

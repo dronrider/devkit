@@ -3,9 +3,11 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 
@@ -21,10 +23,11 @@ type confirmationPlan struct {
 	Repeated bool
 }
 
-// prepareConfirmation builds all images before a caller performs live writes.
-// Caller must hold the shared lock throughout validation and installation.
-func prepareConfirmation(root string, request draftproposal.ConfirmRequest) (confirmationPlan, error) {
-	var out confirmationPlan
+// projectConfirmation builds all images before a caller performs live writes.
+// Hold the shared lock for validation and installation. After an external check,
+// guardOutsideLock reacquires it and verifies the inputs before installation.
+// Словарь в снимке привязан к пути проекта даже при проверке на копии.
+func projectConfirmation(root, project string, request draftproposal.ConfirmRequest, requireRepeated bool) (out confirmationPlan, finalErr error) {
 	if len(request.Decisions) == 0 {
 		return out, fmt.Errorf("не выбрана ни одна задача")
 	}
@@ -109,6 +112,9 @@ func prepareConfirmation(root string, request draftproposal.ConfirmRequest) (con
 		out.Repeated = true
 		return out, nil
 	}
+	if requireRepeated {
+		return out, fmt.Errorf("подтверждённый разбор изменился до публикации")
+	}
 	out.Results = nil
 	for _, snap := range request.Snapshots {
 		rec := records[snap.Source]
@@ -146,11 +152,11 @@ func prepareConfirmation(root string, request draftproposal.ConfirmRequest) (con
 	}
 	for _, snap := range request.Snapshots {
 		rec := records[snap.Source]
-		basis, err := preparedBasis(root, rec.data, prior[snap.Source])
+		basis, err := projectionBasis(root, project, rec.data, prior[snap.Source])
 		if err != nil {
 			return out, err
 		}
-		matches, err := preparedBasisMatches(root, snap.Source, basis, snap.Digest)
+		matches, err := preparedBasisMatches(project, snap.Source, basis, snap.Digest)
 		if err != nil {
 			return out, err
 		}
@@ -180,8 +186,12 @@ func prepareConfirmation(root string, request draftproposal.ConfirmRequest) (con
 	if err != nil {
 		return out, err
 	}
-	defer staged.Close()
-	set, err := draftTypeSet(root)
+	defer func() {
+		if err := staged.Close(); err != nil {
+			finalErr = errors.Join(finalErr, fmt.Errorf("не удалось удалить временную копию доски: %w", err))
+		}
+	}()
+	set, err := draftTypeSet(project)
 	if err != nil {
 		return out, err
 	}
@@ -265,11 +275,11 @@ func prepareConfirmation(root string, request draftproposal.ConfirmRequest) (con
 		if err != nil {
 			return out, err
 		}
-		basis, err := preparedBasis(root, current, prior[snap.Source])
+		basis, err := projectionBasis(root, project, current, prior[snap.Source])
 		if err != nil {
 			return out, err
 		}
-		matches, err := preparedBasisMatches(root, snap.Source, basis, snap.Digest)
+		matches, err := preparedBasisMatches(project, snap.Source, basis, snap.Digest)
 		if err != nil {
 			return out, err
 		}
@@ -330,11 +340,24 @@ func cmdDraftPreparedConfirm(root string, input []byte, opts CommitOpts) (result
 	if err := dec.Decode(&extra); err != io.EOF {
 		return "", fmt.Errorf("лишние данные после подтверждения")
 	}
+	var destination string
+	if opts.Msg != "" {
+		destination = headBranch(root)
+	}
+	if opts.Push {
+		if err := refreshRetryBranch(root, destination, request); err != nil {
+			return "", err
+		}
+	}
 	lock, err := drafttx.Acquire(root)
 	if err != nil {
 		return "", err
 	}
-	plan, err := prepareConfirmation(root, request)
+	plan, err := projectConfirmation(root, root, request, opts.requireRepeated)
+	var pendingRevision string
+	if err == nil && plan.Repeated && opts.Msg != "" {
+		plan.Changes, pendingRevision, err = prepareConfirmationPublicationRetry(root, request, plan, opts, destination)
+	}
 	var cloudLocks []*draftmeta.CloudLock
 	var targets []string
 	if err == nil && !plan.Repeated {
@@ -347,7 +370,7 @@ func cmdDraftPreparedConfirm(root string, input []byte, opts CommitOpts) (result
 		err = lock.Apply(root, plan.Changes)
 	}
 	publication := ""
-	if err == nil && !plan.Repeated && len(plan.Changes) > 0 && opts.Msg != "" {
+	if err == nil && (len(plan.Changes) > 0 || pendingRevision != "") && opts.Msg != "" {
 		publication, err = lock.BeginPublication()
 		if err != nil {
 			err = fmt.Errorf("применено, публикация не начата: %w", err)
@@ -361,28 +384,55 @@ func cmdDraftPreparedConfirm(root string, input []byte, opts CommitOpts) (result
 		closeErr = lock.Close()
 	}
 	if err != nil {
-		return "", err
-	}
-	if closeErr != nil {
-		return "", fmt.Errorf("применено, замок не освобождён: %w", closeErr)
+		return "", confirmationLockError(err, closeErr)
 	}
 	if publication != "" {
 		defer func() {
 			if err := drafttx.FinishPublication(root, publication); err != nil {
 				if finalErr != nil {
-					finalErr = fmt.Errorf("%v; журнал публикации не снят: %w", finalErr, err)
+					finalErr = fmt.Errorf("%w; журнал публикации не снят: %w", finalErr, err)
 				} else {
 					finalErr = fmt.Errorf("применено, журнал публикации не снят: %w", err)
 				}
 			}
 		}()
 	}
+	if closeErr != nil {
+		return "", fmt.Errorf("после обработки разбора не удалось закрыть замок: %w", closeErr)
+	}
 	result := confirmationResult{Key: plan.Key, Results: plan.Results, Repeated: plan.Repeated}
+	if pendingRevision != "" {
+		result.Publication, err = pushRecoveredBoard(root, destination, pendingRevision)
+		if err != nil {
+			return "", fmt.Errorf("коммит не отправлен: %w", err)
+		}
+	}
 	for _, change := range plan.Changes {
 		result.Paths = append(result.Paths, change.Path)
 	}
-	if !plan.Repeated && len(result.Paths) > 0 {
-		result.Publication, err = opts.apply(root, result.Paths)
+	if len(result.Paths) > 0 {
+		if !plan.Repeated && opts.Msg != "" {
+			for _, snap := range request.Snapshots {
+				rel := draftRel(snap.Source)
+				if !slices.Contains(result.Paths, rel) {
+					result.Paths = append(result.Paths, rel)
+				}
+			}
+		}
+		if plan.Repeated {
+			var revision string
+			revision, err = commitRepeatedAnswer(root, opts.Msg, destination, plan.Changes)
+			if err == nil {
+				result.Publication = ", коммит " + revision
+				if opts.Push {
+					var tail string
+					tail, err = pushRecoveredBoard(root, destination, revision)
+					result.Publication += tail
+				}
+			}
+		} else {
+			result.Publication, err = opts.apply(root, result.Paths)
+		}
 		if err != nil {
 			return "", fmt.Errorf("применено, публикация не завершена: %w", err)
 		}
@@ -445,4 +495,13 @@ func confirmationCloudLocks(root, serviceDir string, request draftproposal.Confi
 		locks = append(locks, l)
 	}
 	return locks, names, nil
+}
+
+var errConfirmationLockClose = errors.New("не удалось закрыть замок разбора")
+
+func confirmationLockError(operation, closeErr error) error {
+	if closeErr == nil {
+		return operation
+	}
+	return errors.Join(operation, fmt.Errorf("%w: %w", errConfirmationLockClose, closeErr))
 }

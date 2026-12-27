@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"sort"
 
 	"github.com/dronrider/devkit/internal/draftmeta"
@@ -19,11 +20,16 @@ import (
 // висящий ask переживает перенос блока в prepared-файл. Отсутствующие файлы
 // отличимы от пустых.
 func preparedBasisInputs(root string, source []byte, state draftproposal.State) ([][]byte, error) {
+	return projectionInputs(root, root, source, state)
+}
+
+// Снимок хранит имена файлов проекта, содержимое целей берём из проверяемой копии.
+func projectionInputs(root, project string, source []byte, state draftproposal.State) ([][]byte, error) {
 	h, err := draftmeta.Parse(source)
 	if err != nil {
 		return nil, err
 	}
-	set, err := draftTypeSet(root)
+	set, err := draftTypeSet(project)
 	if err != nil {
 		return nil, err
 	}
@@ -40,7 +46,7 @@ func preparedBasisInputs(root string, source []byte, state draftproposal.State) 
 		if !idRe.MatchString(p.Target) {
 			return nil, fmt.Errorf("%s: неверное назначение %q", p.ID, p.Target)
 		}
-		for _, path := range preparedTargetPaths(root, p) {
+		for _, path := range preparedTargetPaths(project, p) {
 			if !seen[path] {
 				paths = append(paths, path)
 				seen[path] = true
@@ -54,7 +60,15 @@ func preparedBasisInputs(root string, source []byte, state draftproposal.State) 
 	}
 	parts := [][]byte{material, nil}
 	for _, path := range paths {
-		data, err := os.ReadFile(path)
+		readPath := path
+		if root != project && path != def.File {
+			rel, err := filepath.Rel(project, path)
+			if err != nil {
+				return nil, err
+			}
+			readPath = filepath.Join(root, rel)
+		}
+		data, err := os.ReadFile(readPath)
 		if os.IsNotExist(err) {
 			parts = append(parts, []byte(path), []byte("absent"))
 			continue
@@ -78,7 +92,11 @@ func preparedBasisFromInputs(parts [][]byte, state draftproposal.State) (string,
 }
 
 func preparedBasis(root string, source []byte, state draftproposal.State) (string, error) {
-	parts, err := preparedBasisInputs(root, source, state)
+	return projectionBasis(root, root, source, state)
+}
+
+func projectionBasis(root, project string, source []byte, state draftproposal.State) (string, error) {
+	parts, err := projectionInputs(root, project, source, state)
 	if err != nil {
 		return "", err
 	}

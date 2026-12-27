@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -69,19 +70,18 @@ func newStagingBoard(root string) (*stagingBoard, error) {
 	if err != nil {
 		return nil, err
 	}
-	fail := func(err error) (*stagingBoard, error) { os.RemoveAll(dir); return nil, err }
 	for rel, img := range before {
 		path := filepath.Join(dir, rel)
 		if err = os.MkdirAll(filepath.Dir(path), 0755); err != nil {
-			return fail(err)
+			return nil, discardPartialStage(dir, err)
 		}
 		if err = os.WriteFile(path, img.Data, os.FileMode(img.Mode)); err != nil {
-			return fail(err)
+			return nil, discardPartialStage(dir, err)
 		}
 		// Запись нового файла пропускает режим через umask. Проекция должна
 		// повторять исходный режим, иначе сравнение примет его за правку.
 		if err = os.Chmod(path, os.FileMode(img.Mode)); err != nil {
-			return fail(err)
+			return nil, discardPartialStage(dir, err)
 		}
 	}
 	stagingRoots.Store(dir, true)
@@ -124,4 +124,11 @@ func (s *stagingBoard) changes(sources map[string]bool) ([]drafttx.Change, error
 		out = append(out, drafttx.Change{Path: p, Before: a, After: b})
 	}
 	return out, nil
+}
+
+func discardPartialStage(dir string, cause error) error {
+	if err := os.RemoveAll(dir); err != nil {
+		return errors.Join(cause, fmt.Errorf("не удалось удалить неполную копию доски %s: %w", dir, err))
+	}
+	return cause
 }

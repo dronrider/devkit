@@ -363,6 +363,14 @@ type objectIssue struct {
 	missing bool
 }
 
+type objectResultsIssue struct {
+	rule, actual, expected string
+}
+
+func (i *objectResultsIssue) Error() string {
+	return fmt.Sprintf("%s: результат %s не соответствует доказательствам, ожидается %s", i.rule, i.actual, i.expected)
+}
+
 func newObjectIssue(rule string, key evidenceKey, format string, args ...any) *objectIssue {
 	return &objectIssue{rule: rule, key: key, err: fmt.Errorf(format, args...)}
 }
@@ -448,7 +456,7 @@ func checkObjects(rule Rule, checks []string) []error {
 		}
 	}
 	if rule.Result != result {
-		issues = append(issues, fmt.Errorf("%s: результат %s не соответствует доказательствам, ожидается %s", rule.ID, rule.Result, result))
+		issues = append(issues, &objectResultsIssue{rule: rule.ID, actual: rule.Result, expected: result})
 	}
 	return issues
 }

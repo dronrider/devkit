@@ -99,6 +99,10 @@ func checkNamePythonResult(e Evidence, declaration string, source *evidenceSourc
 	return nil
 }
 
+// pythonResultAST traces consumption of a result in parsed source.
+// A branch keeps its own imports and a comprehension is handled at its enclosing statement.
+// A call used as an expression statement discards its own result while consuming its arguments.
+// Calls are examined on a possible normal path through the surrounding statements.
 const pythonResultAST = `
 import ast
 import json
@@ -231,8 +235,6 @@ def iterable_empty(node):
     return isinstance(value, (str, bytes, list, tuple, set, dict)) and not value
 
 def visit(body, imports, sites, values=None, consumer=False):
-    # Imports from a branch stay in that branch. The scanner assumes that a
-    # call, a nonconstant condition, or iteration may run normally.
     for index, stmt in enumerate(body):
         following = body[index + 1] if index + 1 < len(body) else None
         sites[stmt] = (imports, following)
@@ -279,8 +281,6 @@ def visit(body, imports, sites, values=None, consumer=False):
     return True
 
 def evaluated(node):
-    # Trace expression structure where operands can actually be evaluated.
-    # A comprehension body is handled separately at its statement.
     yield node
     if isinstance(node, ast.BoolOp):
         for child in node.values:
@@ -300,6 +300,12 @@ def evaluated(node):
         children = [node.left, node.comparators[0]]
     elif isinstance(node, ast.Call):
         children = [node.func, *node.args, *(kw.value for kw in node.keywords)]
+    elif isinstance(node, ast.JoinedStr):
+        fields = [part for part in node.values if isinstance(part, ast.FormattedValue)]
+        if (len(fields) != 1 or not isinstance(fields[0].value, ast.Name)
+                or fields[0].conversion != -1 or fields[0].format_spec is not None):
+            return
+        children = [fields[0].value]
     elif isinstance(node, (ast.UnaryOp, ast.Attribute, ast.BinOp, ast.Subscript, ast.Slice,
                            ast.List, ast.Tuple, ast.Set, ast.Dict, ast.Starred)):
         children = [child for child in ast.iter_child_nodes(node) if isinstance(child, ast.expr)]
@@ -309,12 +315,16 @@ def evaluated(node):
         yield from evaluated(child)
 
 def consumes(stmt, bound_result=""):
-    # The flag means that the outermost call consumes its arguments but
-    # its own result would be discarded as a statement.
     if isinstance(stmt, (ast.If, ast.While)):
         return [(stmt.test, False)]
     if isinstance(stmt, ast.For):
         return [(stmt.iter, False)]
+    if isinstance(stmt, ast.Raise) and stmt.cause is None and isinstance(stmt.exc, ast.Call):
+        call = stmt.exc
+        if (all(kw.arg is not None for kw in call.keywords)
+                and all(isinstance(arg, (ast.Name, ast.Constant))
+                        for arg in [*call.args, *(kw.value for kw in call.keywords)])):
+            return [(call, False)]
     if isinstance(stmt, (ast.Return, ast.AugAssign)) and stmt.value is not None:
         return [(stmt.value, False)]
     if isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Call):
@@ -363,6 +373,77 @@ def fixed_arguments(function, call, unchanged):
     posonly = {param.arg for param in function.args.posonlyargs}
     bound.update((kw.arg, kw.value) for kw in call.keywords if kw.arg not in posonly)
     return {name: value.value for name, value in bound.items() if name in unchanged and isinstance(value, ast.Constant)}
+
+def simple_binding_value(expression, bound):
+    if isinstance(expression, ast.Name):
+        return expression.id in bound
+    if isinstance(expression, ast.Constant):
+        return True
+    if isinstance(expression, (ast.Attribute, ast.Starred)):
+        return simple_binding_value(expression.value, bound)
+    if isinstance(expression, (ast.List, ast.Tuple)):
+        return all(simple_binding_value(item, bound) for item in expression.elts)
+    if isinstance(expression, ast.IfExp):
+        return all(simple_binding_value(item, bound) for item in (expression.test, expression.body, expression.orelse))
+    if isinstance(expression, ast.Call):
+        return (isinstance(expression.func, (ast.Name, ast.Attribute))
+                and all(simple_binding_value(item, bound) for item in
+                        (expression.func, *expression.args, *(kw.value for kw in expression.keywords))))
+    return False
+
+def local_names_at(module, function, target):
+    args = function.args
+    parameters = {arg.arg for arg in (*args.posonlyargs, *args.args, *args.kwonlyargs)}
+    declarations = {}
+    for node in module.body:
+        if isinstance(node, ast.FunctionDef) and not node.decorator_list:
+            declarations[node.name] = node
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            for alias in node.names:
+                declarations[alias.asname or alias.name.split(".")[0]] = alias
+    shared = {name for name, declaration in declarations.items()
+              if stable_name(module, name, declaration) and stable_name(function, name) and not has_global_write(module, name)}
+    builtin = {name for name in ("str",)
+               if stable_name(module, name) and stable_name(function, name) and not has_global_write(module, name)}
+
+    def before(body, bound):
+        for stmt in body:
+            if stmt is target:
+                return bound
+            if stmt.lineno <= target.lineno <= stmt.end_lineno:
+                for field in ("body", "orelse"):
+                    branch = getattr(stmt, field, ())
+                    if any(child.lineno <= target.lineno <= child.end_lineno for child in branch):
+                        return before(branch, bound)
+                return set()
+            if isinstance(stmt, ast.Assign):
+                targets = {node.id for expr in stmt.targets for node in ast.walk(expr)
+                           if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store)}
+                if len(stmt.targets) == 1 and isinstance(stmt.targets[0], ast.Name) and simple_binding_value(stmt.value, bound):
+                    bound = bound | targets
+                else:
+                    bound = bound - targets
+            else:
+                bound = {name for name in bound if not any(binds(node, name) for node in scope_nodes((stmt,)))}
+        return set()
+
+    return before(function.body, parameters | shared | builtin)
+
+def direct_raise_reads_result(module, producer, caller, statement, call):
+    if caller is None or statement.exc is not call:
+        return False
+    params = producer.args
+    if params.defaults or params.kwonlyargs or params.vararg or params.kwarg:
+        return False
+    positional = (*params.posonlyargs, *params.args)
+    keywords = {kw.arg for kw in call.keywords}
+    if (len(call.args) < len(params.posonlyargs) or len(call.args) > len(positional)
+            or len(keywords) != len(call.keywords)
+            or keywords != {arg.arg for arg in positional[len(call.args):]}):
+        return False
+    available = local_names_at(module, caller, statement)
+    args = [*call.args, *(kw.value for kw in call.keywords)]
+    return all(isinstance(arg, ast.Constant) or isinstance(arg, ast.Name) and arg.id in available for arg in args)
 
 def check(request):
     module = ast.parse(request["source"])
@@ -428,6 +509,8 @@ def check(request):
             else:
                 matches = isinstance(target, ast.Name) and target.id == symbol
             if not matches:
+                return False
+            if isinstance(stmt, ast.Raise) and not direct_raise_reads_result(use_module, producer, caller, stmt, node):
                 return False
             if node not in call_returns:
                 values = fixed_arguments(producer, node, unchanged)

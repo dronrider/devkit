@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/dronrider/devkit/internal/taskform"
+	"github.com/dronrider/devkit/internal/taskstate"
 )
 
 // Правка строки и файла задачи с дашборда (LLD DK-112, «Экран задачи»):
@@ -119,6 +120,9 @@ type boardRow struct {
 	// не меняется, меняется подсказка: работа останавливается, второго нажатия
 	// не нужно.
 	RunStopping bool `json:"run_stopping,omitempty"`
+	// AuditWait is present on the task screen while the audited snapshot
+	// is waiting for its independent observer.
+	AuditWait *taskstate.AuditWaitStatus `json:"audit_wait,omitempty"`
 	// RunChat это разговор с идущим ходом по этой строке: в него и ведёт иконка
 	// чата. Пусто у строки без работающей сессии, и иконка тогда открывает
 	// адрес задачи, как открывала.
@@ -887,6 +891,9 @@ func (s *server) handleTask(w http.ResponseWriter, r *http.Request) {
 	if w, ok := s.waitLookup(found.Path)(id, row.Sect, row.Block); ok {
 		row.Waiting = &w
 	}
+	if row.Sect == sectRun && !row.RunBusy {
+		row.AuditWait = s.taskAuditWait(found.Path, id)
+	}
 	row.Order = rowOrder(row.Sect, id, row.Accept, row.Title)
 	row.Forks = openForks(found.Path, id)
 	row.Effort = s.taskEffort(found.Path, id)
@@ -916,10 +923,10 @@ func (s *server) handleTask(w http.ResponseWriter, r *http.Request) {
 		// LLD: постановка у такой строки есть, и «файла нет» про неё врёт.
 		resp["doc"] = doc
 		resp["docText"] = docText
+	} else if !errors.Is(err, os.ErrNotExist) {
+		resp["note"] = fmt.Sprintf("не удалось прочитать файл задачи %s", rel)
 	} else {
-		// Пустой текст без причины неотличим от пустого файла: сервер говорит,
-		// что файла нет и чем дыра чинится. С минуты заведения файл кладёт сам
-		// add, и дыра это строка до рубежа либо снятый руками файл.
+		// Кнопка «Завести файл» создаёт отсутствующий файл задачи.
 		resp["note"] = fmt.Sprintf("файла задачи %s нет: строка без файла это дыра, чинит её кнопка «Завести файл» (taskctl file)", rel)
 	}
 	// Блок «Связи»: дизайны задачи и упомянутые в постановке задачи (круг 2

@@ -130,6 +130,21 @@ def produce_value():
 if __name__ == "__main__":
     sys.exit(produce_value())
 `
+	const raised = `def consume(item):
+    if item:
+        raise produce_value(item=item)
+`
+	const formatted = `def consume(item):
+    value = produce_value(item)
+    print(f"saved: {value}")
+`
+	const handler = `def consume(item):
+    try:
+        return other(item)
+    except ():
+        value = produce_value(item)
+        print(f"saved: {value}")
+`
 	for _, tc := range []struct {
 		name, body, replace, with, declaration, call, use, value, want string
 		producerCode, result                                           string
@@ -137,6 +152,33 @@ if __name__ == "__main__":
 	}{
 		{name: "direct condition", body: condition, declaration: "def consume(", call: "if not produce_value", use: "not produce_value(item)"},
 
+		{name: "exception consumed by raise", body: raised, declaration: "def consume(", call: "raise produce_value", use: "produce_value(item=item)"},
+		{name: "exception producer is unreachable", body: raised, replace: "if item:", with: "if False:",
+			declaration: "def consume(", call: "raise produce_value", use: "produce_value(item=item)", want: "результат которого используется"},
+		{name: "raise call has undefined argument", body: raised, replace: "produce_value(item=item)", with: "produce_value(item=missing)",
+			declaration: "def consume(", call: "raise produce_value", use: "produce_value(item=missing)", want: "результат которого используется"},
+		{name: "raise call has wrong arity", body: raised, replace: "produce_value(item=item)", with: "produce_value(item, item)",
+			declaration: "def consume(", call: "raise produce_value", use: "produce_value(item, item)", want: "результат которого используется"},
+		{name: "raise argument assignment cannot complete", body: raised, replace: "raise produce_value(item=item)",
+			with: "value = 1 / 0\n        raise produce_value(item=value)", declaration: "def consume(",
+			call: "raise produce_value", use: "produce_value(item=value)", want: "результат которого используется"},
+		{name: "raise argument uses undefined initializer", body: raised, replace: "raise produce_value(item=item)",
+			with: "value = missing()\n        raise produce_value(item=value)", declaration: "def consume(",
+			call: "raise produce_value", use: "produce_value(item=value)", want: "результат которого используется"},
+		{name: "raise argument uses an undefined attribute root", body: raised, replace: "raise produce_value(item=item)",
+			with: "value = missing.read()\n        raise produce_value(item=value)", declaration: "def consume(",
+			call: "raise produce_value", use: "produce_value(item=value)", want: "результат которого используется"},
+		{name: "formatted result read", body: formatted, declaration: "def consume(", call: "value = produce_value", use: `f"saved: {value}"`, value: "value"},
+		{name: "formatted result belongs to another value", body: formatted, replace: "{value}", with: "{item}",
+			declaration: "def consume(", call: "value = produce_value", use: `f"saved: {item}"`, value: "value", want: "чтение полученного значения"},
+		{name: "custom conversion requires separate proof", body: formatted, replace: "saved: {value}", with: "saved: {value!r}",
+			declaration: "def consume(", call: "value = produce_value", use: `f"saved: {value!r}"`, value: "value", want: "чтение полученного значения"},
+		{name: "empty exception handler cannot be selected", body: handler,
+			declaration: "def consume(", call: "value = produce_value", use: `f"saved: {value}"`, value: "value", want: "прямое присваивание"},
+		{name: "raise with an unverified cause", body: raised, replace: "produce_value(item=item)", with: "produce_value(item=item) from (1 / 0)",
+			declaration: "def consume(", call: "raise produce_value", use: "produce_value(item=item)", want: "результат которого используется"},
+		{name: "formatting another expression before reading", body: formatted, replace: "saved: {value}", with: "{1 / 0} saved: {value}",
+			declaration: "def consume(", call: "value = produce_value", use: `f"{1 / 0} saved: {value}"`, value: "value", want: "чтение полученного значения"},
 		{name: "condition in try finally", body: insideTry, declaration: "def consume(", call: "if not produce_value", use: "not produce_value(item)"},
 		{name: "wrong consumer in try finally", body: insideTry, declaration: "def consume(", call: "if not produce_value", use: "process(item)", want: "чтение полученного значения"},
 		{name: "unreachable condition in try finally", body: insideTry, replace: "        if not produce_value", with: "        return\n        if not produce_value",

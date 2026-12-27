@@ -246,7 +246,8 @@ func TestNameBoundFieldUse(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			const file = "sample.go"
-			tree, err := parser.ParseFile(token.NewFileSet(), file, `package sample
+			fset := token.NewFileSet()
+			tree, err := parser.ParseFile(fset, file, `package sample
 type Address struct{ file string }
 func resolve() Address {
  var a Address
@@ -264,7 +265,8 @@ func consume() string {
 			writer, reader := tree.Decls[1].(*ast.FuncDecl), tree.Decls[2].(*ast.FuncDecl)
 			field := writer.Body.List[1].(*ast.AssignStmt).Lhs[0].(*ast.SelectorExpr)
 			read := reader.Body.List[1].(*ast.ReturnStmt).Results[0].(*ast.SelectorExpr)
-			if got := nameBoundFieldUse(queryFunc{file: file, node: writer}, queryFunc{file: file, node: reader}, field, read); got != tc.valid {
+			g := queryGoSource{fset: fset}
+			if got := g.nameBoundFieldUse(queryFunc{file: file, node: writer}, queryFunc{file: file, node: reader}, field, read, "", false); got != tc.valid {
 				t.Fatalf("связь экземпляра: %v, ожидалось %v", got, tc.valid)
 			}
 		})
@@ -391,6 +393,58 @@ func wait(`+params+`, confirm bool) bool {
 				WriteEvidence:    &WriteEvidence{WriteAt: writeAt},
 			}
 			assertTargetCheck(t, g.checkNameAssignment(e, fn, fn), tc.want)
+		})
+	}
+}
+
+func TestNameFreshAssignmentResolvesBuiltinInProductionPackage(t *testing.T) {
+	for _, tc := range []struct {
+		name, shadowFile string
+		fresh            bool
+	}{
+		{name: "builtin", fresh: true},
+		{name: "test-file-only-shadow", shadowFile: "shadow_test.go", fresh: true},
+		{name: "production-shadow", shadowFile: "shadow.go"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sources := map[string]string{"sample.go": `package sample
+type item struct { value string }
+func create() *item {
+ result := new(item{})
+ result.value = "fresh"
+ return result
+}
+`}
+			if tc.shadowFile != "" {
+				sources[tc.shadowFile] = `package sample
+var shared item
+func new(item) *item { return &shared }
+`
+			}
+			source := &evidenceSource{names: make(map[string]bool)}
+			g := newQueryGoSource(source)
+			for name, body := range sources {
+				tree, err := parser.ParseFile(g.fset, name, body, 0)
+				if err != nil {
+					t.Fatal(err)
+				}
+				source.names[name] = true
+				g.files[name] = tree
+			}
+			fn, err := g.declaration("sample.go:3")
+			if err != nil {
+				t.Fatal(err)
+			}
+			scope, err := g.nameStateSource(fn)
+			if err != nil {
+				t.Fatal(err)
+			}
+			assignment := fn.node.Body.List[1].(*ast.AssignStmt)
+			field := assignment.Lhs[0].(*ast.SelectorExpr)
+			binding := field.X.(*ast.Ident).Obj
+			if fresh := scope.nameFreshAssignmentInstance(fn, field, binding, assignment); fresh != tc.fresh {
+				t.Fatalf("свежий экземпляр = %t, ожидалось %t", fresh, tc.fresh)
+			}
 		})
 	}
 }

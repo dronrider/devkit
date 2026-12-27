@@ -46,7 +46,8 @@ func TestRepairTargetsPreservesEveryOtherField(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("восстановление изменило поля вне targets:\n%s", after)
 	}
-	backups, _ := filepath.Glob(path + ".previous-*")
+	archive := gitT(t, root, "rev-parse", "--path-format=absolute", "--git-path", "devkit/review-audit-archives")
+	backups, _ := filepath.Glob(filepath.Join(archive, filepath.Base(path)+".previous-*"))
 	if len(backups) != 1 {
 		t.Fatalf("ожидалась одна копия исходного аудита: %v", backups)
 	}

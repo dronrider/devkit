@@ -3,10 +3,12 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 
@@ -197,24 +199,42 @@ func cmdPreparedChatAnswer(root, anchor string, input []byte, opts CommitOpts) (
 		return "", fmt.Errorf("неверное дерево или адрес вопроса")
 	}
 	req := draftproposal.ConfirmRequest{Snapshots: a.Snapshots, Decisions: a.Decisions}
+	if opts.originalDraftPath != "" && opts.Msg == "" {
+		return "", fmt.Errorf("--original-draft требует -m")
+	}
+	if err := opts.validate(); err != nil {
+		return "", err
+	}
+	if opts.Msg != "" {
+		if out, found, repeatErr := recoverPreparedAnswer(root, anchor, req, opts); found {
+			return out, repeatErr
+		} else if opts.originalDraftPath != "" {
+			return "", fmt.Errorf("проверка квитанции для --original-draft: %w", repeatErr)
+		}
+	}
+
 	ask, ok := chat.ReadAsk(chat.AskPath(stage.MainRoot(root), chat.TaskName(anchor)))
 	if ok {
 		shown := shownPrepared(ask)
 		if ask.Task != anchor || shown == nil || shown.Anchor != anchor {
-			return preparedChatRepeated(root, req)
+			out, _, err := recoverPreparedAnswer(root, anchor, req, opts)
+			return out, err
 		}
 		if err := chat.CheckPreparedAnswer(*shown, root, req); err != nil {
-			if repeated, retryErr := preparedChatRepeated(root, req); retryErr == nil {
-				return repeated, nil
+			if repeated, found, retryErr := recoverPreparedAnswer(root, anchor, req, opts); found {
+				return repeated, retryErr
 			}
 			return "", err
 		}
 		// A generic Ask may contain a forged task. Verify the displayed fields
 		// against the saved source without replacing the displayed snapshot.
-		if repeated, err := preparedChatRepeated(root, req); err == nil {
-			return repeated, nil
+		if repeated, found, err := recoverPreparedAnswer(root, anchor, req, opts); found {
+			return repeated, err
 		}
 		if err := checkPreparedChatShown(root, *shown); err != nil {
+			if repeated, found, retryErr := recoverPreparedAnswer(root, anchor, req, opts); found {
+				return repeated, retryErr
+			}
 			return "", err
 		}
 		data, err := json.Marshal(req)
@@ -227,7 +247,30 @@ func cmdPreparedChatAnswer(root, anchor string, input []byte, opts CommitOpts) (
 		}
 		return dropAnswerAsk(root, anchor, ask, out)
 	}
-	return preparedChatRepeated(root, req)
+	out, _, err := recoverPreparedAnswer(root, anchor, req, opts)
+	return out, err
+}
+
+// With -m, every recovered receipt follows the same publication path,
+// including a confirmation that completes concurrently with this answer.
+func recoverPreparedAnswer(root, anchor string, req draftproposal.ConfirmRequest, opts CommitOpts) (string, bool, error) {
+	out, err := preparedChatRepeated(root, req)
+	if err != nil {
+		return "", errors.Is(err, errConfirmationLockClose), err
+	}
+	if opts.Msg == "" {
+		return out, true, nil
+	}
+	if !slices.ContainsFunc(req.Snapshots, func(s draftproposal.Snapshot) bool { return s.Source == anchor }) {
+		return "", true, fmt.Errorf("адрес вопроса не входит в разбор")
+	}
+	data, err := json.Marshal(req)
+	if err != nil {
+		return "", true, err
+	}
+	opts.requireRepeated = true
+	out, err = cmdDraftPreparedConfirm(root, data, opts)
+	return out, true, err
 }
 
 type preparedChatAnswerResult struct {
@@ -367,8 +410,8 @@ func cmdPreparedChatReplay(root, anchor string, input []byte) (string, error) {
 	return preparedChatRepeated(root, draftproposal.ConfirmRequest{Snapshots: a.Snapshots, Decisions: a.Decisions})
 }
 
-// A missing Ask permits receipt recovery only; it never invokes the writer.
-func preparedChatRepeated(root string, req draftproposal.ConfirmRequest) (string, error) {
+// This check only reads receipts. With -m, recoverPreparedAnswer handles publication separately.
+func preparedChatRepeated(root string, req draftproposal.ConfirmRequest) (result string, finalErr error) {
 	if len(req.Decisions) == 0 || len(req.Snapshots) == 0 {
 		return "", fmt.Errorf("показанный вопрос не найден")
 	}
@@ -409,7 +452,7 @@ func preparedChatRepeated(root string, req draftproposal.ConfirmRequest) (string
 	if err != nil {
 		return "", err
 	}
-	defer lock.Close()
+	defer func() { finalErr = confirmationLockError(finalErr, lock.Close()) }()
 	var results []draftproposal.Receipt
 	for _, d := range req.Decisions {
 		_, state, err := readPrepared(root, d.Source)

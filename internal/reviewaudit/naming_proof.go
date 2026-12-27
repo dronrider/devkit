@@ -36,7 +36,11 @@ type NameProofWord struct {
 
 func checkNameObjectProof(e Evidence, declaration string, source *evidenceSource) error {
 	pair, proof := e.ObjectComparison, e.ObjectComparison.Proof
-	if err := checkNameProofWords(pair, source); err != nil {
+	if e.Check == "writes" && proof.Assignment != nil && len(pair.Expected) == 0 {
+		if len(proof.Words) != 0 || strings.TrimSpace(pair.NoExpectationReason) == "" {
+			return fmt.Errorf("proof.words: оставьте список пустым и объясните пустой expected в no_expectation_reason")
+		}
+	} else if err := checkNameProofWords(pair, source); err != nil {
 		return err
 	}
 	if !isGoRef(declaration) {

@@ -239,7 +239,8 @@ func TestReviewAuditIntegrationRefreshAndMissingInputs(t *testing.T) {
 	if _, e := Create(root, path, "XR-1", "", true); e != nil {
 		t.Fatal(e)
 	}
-	files, _ := filepath.Glob(path + ".previous-*")
+	archive := gitT(t, root, "rev-parse", "--path-format=absolute", "--git-path", "devkit/review-audit-archives")
+	files, _ := filepath.Glob(filepath.Join(archive, filepath.Base(path)+".previous-*"))
 	if len(files) != 1 {
 		t.Fatal(files)
 	}

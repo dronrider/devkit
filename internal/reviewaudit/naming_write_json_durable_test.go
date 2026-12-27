@@ -2,6 +2,7 @@ package reviewaudit
 
 import (
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -127,6 +128,7 @@ func saveAttempt(root string, a deployAttempt) error {
 		{"unexported_channel", "ID string", "ID string\nnever chan int", ""},
 		{"included_string_slice", "ID string", "ID string\nTasks []string", ""},
 		{"wrong_path_helper_root", "filepath.Join(root, \"ship-attempt.json\")", "filepath.Join(os.TempDir(), \"ship-attempt.json\")", "исходного корня"},
+		{"shadowed_path_nil", directPath, "\tvar nil = os.ErrNotExist\n" + directPath, "исходного корня"},
 		{"wrong_path_helper_file", "ship-attempt.json", "unrelated.json", "исходного корня"},
 		{"path_helper_traversal", "ship-attempt.json", "../ship-attempt.json", "исходного корня"},
 		{"renamed_before_sync", syncFile + closeFile + renameFile, renameFile + syncFile + closeFile, "того же временного файла"},
@@ -148,6 +150,10 @@ func saveAttempt(root string, a deployAttempt) error {
 			assertTargetCheck(t, checkNameEntry(e, at("func saveAttempt"), []string{"Save", "Attempt"}, source), tc.want)
 		})
 	}
+
+	t.Run("forwarding", func(t *testing.T) {
+		testNameDurableJSONForwarding(t, fixture, wire)
+	})
 
 	t.Run("custom_marshaler_other_file", func(t *testing.T) {
 		source, at := nameCurrentProofFixture(t, fixture)
@@ -186,4 +192,202 @@ func (a attemptAlias) MarshalJSON() ([]byte, error) {
 			assertTargetCheck(t, checkNameEntry(e, at("func saveAttempt"), []string{"Save", "Attempt"}, source), tc.want)
 		})
 	}
+}
+
+func testNameDurableJSONForwarding(t *testing.T, fixture, wire string) {
+	t.Helper()
+	const marshal = "data, err := json.Marshal(a)"
+	const forward = "return writeDeployJournal(p, a)"
+	entry, writer, ok := strings.Cut(fixture, marshal)
+	if !ok {
+		t.Fatal("fixture has no json.Marshal")
+	}
+	writer = strings.NewReplacer("filepath.Dir(p)", "filepath.Dir(destination)",
+		"f.Name(), p)", "f.Name(), destination)").Replace("data, err := json.Marshal(payload)" + writer)
+	fixture = entry + forward + `
+}
+
+func writeDeployJournal(destination string, payload deployAttempt) error {
+	` + writer
+	wire = strings.NewReplacer(`"actual":"a"`, `"actual":"payload"`, "json.Marshal(a)", "json.Marshal(payload)",
+		`"value":"a"`, `"value":"payload"`, `"target":"p"`, `"target":"destination"`,
+		`"file":{"path":"p"`, `"calls":[{
+    "at":"@return writeDeployJournal","declaration":"@func writeDeployJournal",
+    "bindings":[{"parameter":"destination","argument":"p"},{"parameter":"payload","argument":"a"}]}],
+  "file":{"path":"destination"`).Replace(wire)
+	anyPayload := strings.Replace(fixture, "payload deployAttempt", "payload any", 1)
+	nestedPayload := strings.Replace(anyPayload, "ID string", "ID string\n Details *detail", 1) + `
+type detail struct { Items []item }
+type item struct { Key string; Data []byte }
+`
+
+	const directBuilder = "return filepath.Join(root, \"ship-attempt.json\"), nil"
+	const sharedBuilder = `return deployJournalPath(root, "ship-attempt.json")
+}
+
+const journalName = "ship-attempt.json"
+
+func deployJournalPath(root, name string) (string, error) {
+	p, err := git(root, "rev-parse", "--git-path", "devkit/"+name)
+	if err != nil {
+		return "", err
+	}
+	if !filepath.IsAbs(p) {
+		p = filepath.Join(root, p)
+	}
+	return p, nil`
+	sharedPath := strings.Replace(anyPayload, directBuilder, sharedBuilder, 1)
+	directSharedPath := strings.Replace(sharedPath, "p, err := attemptPath(root)", "p, err := deployJournalPath(root, journalName)", 1)
+
+	t.Run("source_template", func(t *testing.T) {
+		for _, code := range []string{fixture, anyPayload, nestedPayload, directSharedPath} {
+			source, at := nameCurrentProofFixture(t, code)
+			gitT(t, source.root, "init", "-q")
+			rows, err := EvidenceTemplates(source.root, "STYLE-001", "writes", at("func saveAttempt")+"#saveAttempt", "checked", "durable_json")
+			if err != nil || len(rows) != 1 || rows[0].Observation == "" ||
+				len(rows[0].WriteEvidence.Calls) != 1 || rows[0].WriteEvidence.File.EncodeAt != at("json.Marshal(payload)") {
+				t.Fatalf("шаблон не заполнил путь, сериализацию и вызов: %+v, %v", rows, err)
+			}
+			assertTargetCheck(t, checkNameEntry(rows[0], at("func saveAttempt"), []string{"Save", "Attempt"}, source), "")
+		}
+		renamed := strings.NewReplacer("saveAttempt", "saveReceipt", "deployAttempt", "receipt",
+			"attemptPath", "receiptPath", "ship-attempt", "ship-receipt", "writeDeployJournal", "storeEntry").Replace(fixture)
+		source, at := nameCurrentProofFixture(t, renamed)
+		gitT(t, source.root, "init", "-q")
+		rows, err := EvidenceTemplates(source.root, "STYLE-001", "writes", at("func saveReceipt")+"#saveReceipt", "checked", "durable_json")
+		if err != nil || len(rows) != 1 || rows[0].Observation == "" {
+			t.Fatalf("помощник и данные с другими именами: %+v, %v", rows, err)
+		}
+		assertTargetCheck(t, checkNameEntry(rows[0], at("func saveReceipt"), []string{"Save", "Receipt"}, source), "")
+
+		broken := strings.Replace(fixture, "return writeDeployJournal(p, a)", "_ = writeDeployJournal(p, a)\n return nil", 1)
+		source, at = nameCurrentProofFixture(t, broken)
+		gitT(t, source.root, "init", "-q")
+		rows, err = EvidenceTemplates(source.root, "STYLE-001", "writes", at("func saveAttempt")+"#saveAttempt", "checked", "durable_json")
+		if err != nil || len(rows) != 1 || rows[0].Observation != "" {
+			t.Fatalf("потеря ошибки получила готовое доказательство: %+v, %v", rows, err)
+		}
+	})
+
+	for _, tc := range []struct {
+		name, code, proof, want string
+	}{
+		{"typed", fixture, wire, ""},
+		{"any", anyPayload, wire, ""},
+		{"nested_pointer_and_slice", nestedPayload, wire, ""},
+		{"nested_custom_encoding", nestedPayload + "\nfunc (item) MarshalJSON() ([]byte, error) { return nil, nil }", wire, "стандартной сериализацией"},
+		{"recursive_record", strings.Replace(nestedPayload, "Items []item", "Items []item; Next *detail", 1), wire, "стандартной сериализацией"},
+		{"nested_ambiguous_value", strings.Replace(nestedPayload, "Data []byte", "Data any", 1), wire, "стандартной сериализацией"},
+		{"shared_path_wrapper", sharedPath, wire, ""},
+		{"shared_path_direct", directSharedPath, wire, ""},
+		{"shared_path_other_function_name", strings.ReplaceAll(sharedPath, "deployJournalPath", "fileForName"), wire, ""},
+		{"shared_path_wrong_wrapper_root", strings.Replace(sharedPath, "deployJournalPath(root, \"ship-attempt.json\")",
+			"deployJournalPath(os.TempDir(), \"ship-attempt.json\")", 1), wire, "исходного корня"},
+		{"shared_path_swapped_parameters", strings.Replace(sharedPath, "deployJournalPath(root, name string)",
+			"deployJournalPath(name, root string)", 1), wire, "исходного корня"},
+		{"shared_path_wrong_git_root", strings.Replace(sharedPath, "git(root, \"rev-parse\"",
+			"git(os.TempDir(), \"rev-parse\"", 1), wire, "исходного корня"},
+		{"shared_path_wrong_relative_root", strings.Replace(sharedPath, "filepath.Join(root, p)",
+			"filepath.Join(os.TempDir(), p)", 1), wire, "исходного корня"},
+		{"shared_path_wrong_constant_filename", strings.Replace(directSharedPath, "const journalName = \"ship-attempt.json\"",
+			"const journalName = \"other.json\"", 1), wire, "исходного корня"},
+		{"shared_path_variable_filename", strings.Replace(directSharedPath, "const journalName", "var journalName", 1),
+			wire, "исходного корня"},
+		{"shared_path_ignored_filename_parameter", strings.Replace(sharedPath, "\"devkit/\"+name",
+			"\"devkit/ship-attempt.json\"", 1), wire, "исходного корня"},
+		{"shared_path_filename_traversal", strings.Replace(sharedPath, "deployJournalPath(root, \"ship-attempt.json\")",
+			"deployJournalPath(root, \"../ship-attempt.json\")", 1), wire, "исходного корня"},
+		{"shared_path_prefix_traversal", strings.Replace(sharedPath, "\"devkit/\"+name", "\"../devkit/\"+name", 1),
+			wire, "исходного корня"},
+		{"shared_path_absolute_prefix", strings.Replace(sharedPath, "\"devkit/\"+name", "\"/devkit/\"+name", 1),
+			wire, "исходного корня"},
+		{"shared_path_changed_basename", strings.Replace(sharedPath, "\"devkit/\"+name", "\"devkit-\"+name", 1),
+			wire, "исходного корня"},
+		{"shared_path_ignored_git_error", strings.Replace(sharedPath, "return \"\", err", "return \"\", nil", 1),
+			wire, "исходного корня"},
+		{"shared_path_wrong_result", strings.Replace(sharedPath, "return p, nil", "return root, nil", 1),
+			wire, "исходного корня"},
+		{"wrong_forwarded_path", strings.Replace(fixture, forward, "return writeDeployJournal(filepath.Dir(p), a)", 1),
+			strings.Replace(wire, `"argument":"p"`, `"argument":"filepath.Dir(p)"`, 1), "исходный путь назначения"},
+		{"wrong_forwarded_record", strings.Replace(fixture, forward, "return writeDeployJournal(p, deployAttempt{})", 1),
+			strings.Replace(wire, `"argument":"a"`, `"argument":"deployAttempt{}"`, 1), "исходный параметр"},
+		{"wrong_written_bytes", strings.Replace(fixture, "f.Write(data)", "f.Write(append(data[:0], destination...))", 1),
+			wire, "те же байты"},
+		{"wrong_rename_path", strings.Replace(fixture, "Rename(f.Name(), destination)", "Rename(f.Name(), dir)", 1),
+			wire, "исходный путь назначения"},
+		{"ignored_helper_error", strings.Replace(fixture, forward, "_ = writeDeployJournal(p, a); return nil", 1),
+			strings.Replace(wire, "@return writeDeployJournal", "@_ = writeDeployJournal", 1), "один возвращаемый вызов"},
+		{"ignored_path_error", strings.Replace(fixture, "if err != nil {\n\t\treturn err", "if err != nil {\n\t\treturn nil", 1),
+			wire, "путь назначения с проверкой ошибки"},
+		{"foreign_callee", strings.Replace(fixture, forward, "return delegate.writeDeployJournal(p, a)", 1) + `
+type foreignWriter struct{}
+var delegate foreignWriter
+func (foreignWriter) writeDeployJournal(destination string, payload deployAttempt) error { return nil }
+`, strings.Replace(wire, "@return writeDeployJournal", "@return delegate.writeDeployJournal", 1), "вызов объявленной функции"},
+		{"missing_file_sync", strings.Replace(fixture, "f.Sync()", "f.Chmod(0600)", 1), wire, "того же временного файла"},
+		{"missing_directory_sync", strings.Replace(fixture, "return d.Sync()", "return nil", 1), wire, "тот же каталог"},
+		{"unproven_concrete_type", strings.Replace(anyPayload, "a deployAttempt", "a any", 1),
+			wire, "стандартной сериализацией"},
+		{"variadic_payload", strings.Replace(anyPayload, "payload any", "payload ...any", 1),
+			wire, "проверенного помощника"},
+		{"wrong_payload_at", fixture, strings.Replace(wire, `"payload_at":"@func saveAttempt"`,
+			`"payload_at":"@func writeDeployJournal"`, 1), "исходный параметр"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			source, at := nameCurrentProofFixture(t, tc.code)
+			e := namingWire(t, tc.proof, at)
+			assertTargetCheck(t, checkNameEntry(e, at("func saveAttempt"), []string{"Save", "Attempt"}, source), tc.want)
+		})
+	}
+
+	t.Run("local_replacement", func(t *testing.T) {
+		code := strings.Replace(nestedPayload, "Items []item", "Items []journal.Item", 1)
+		code = strings.Replace(code, "\"encoding/json\"", "\"encoding/json\"\n\"example.org/types/journal\"", 1)
+		source, at := nameCurrentProofFixture(t, code)
+		add := func(path, body string) {
+			t.Helper()
+			write(t, filepath.Join(source.root, path), body)
+			source.names[path] = true
+		}
+		add("go.mod", "module example.org/writer\n\nrequire example.org/types v0.0.0\nreplace example.org/types => ./types\n")
+		add("types/go.mod", "module example.org/types\n")
+		const definition = "package journal\nimport \"time\"\ntype Item struct { Key string; At time.Time }\n"
+		add("types/journal/item.go", definition)
+		e := namingWire(t, wire, at)
+		verify := func(want string) {
+			t.Helper()
+			source.cache = map[string][]string{}
+			assertTargetCheck(t, checkNameEntry(e, at("func saveAttempt"), []string{"Save", "Attempt"}, source), want)
+		}
+		verify("")
+		add("types/journal/item.go", definition+"func (*Item) MarshalText() ([]byte, error) { return nil, nil }\n")
+		verify("стандартной сериализацией")
+		add("types/journal/item.go", definition)
+		add("go.mod", "module example.org/writer\n\nrequire example.org/types v0.0.0\n")
+		verify("стандартной сериализацией")
+	})
+
+	t.Run("other_file", func(t *testing.T) {
+		caller := entry + forward + "\n}\n"
+		caller = strings.Replace(caller, "\t\"encoding/json\"\n\t\"os\"\n", "", 1)
+		helper := `package sample
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+)
+func writeDeployJournal(destination string, payload any) error {
+	` + writer
+		source, callerAt := nameCurrentProofFixture(t, caller)
+		write(t, filepath.Join(source.root, "journal.go"), helper)
+		source.names["journal.go"] = true
+		at := func(text string) string {
+			if index := strings.Index(helper, text); index >= 0 {
+				return "journal.go:" + strconv.Itoa(1+strings.Count(helper[:index], "\n"))
+			}
+			return callerAt(text)
+		}
+		e := namingWire(t, wire, at)
+		assertTargetCheck(t, checkNameEntry(e, callerAt("func saveAttempt"), []string{"Save", "Attempt"}, source), "")
+	})
 }

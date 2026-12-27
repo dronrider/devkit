@@ -73,6 +73,23 @@ func checkNameRuntimeWrite(e Evidence, declaration string, source *evidenceSourc
 	if err := checkNameRuntimeSignature(proof, source.root); err != nil {
 		return err
 	}
+	version, err := runtimePayloadVersion(proof.Payload)
+	if err != nil {
+		return fmt.Errorf("proof.runtime.payload: %w", err)
+	}
+	if version == runtimePublicationVersion {
+		run, err := readNameRuntimePublication(proof.Payload)
+		if err != nil {
+			return fmt.Errorf("proof.runtime.payload: %w", err)
+		}
+		if err := run.checkEvidence(e, source.taskID, declaration); err != nil {
+			return err
+		}
+		return run.checkSource(e, source)
+	}
+	if isGoRef(declaration) && newQueryGoSource(source).nameHardLinkAt(declaration, nameObjectSymbol(e.Object), write) {
+		return fmt.Errorf("для os.Link нужна квитанция публикации version %d", runtimePublicationVersion)
+	}
 	run, err := readNameRuntimeRecord(proof.Payload)
 	if err != nil {
 		return fmt.Errorf("proof.runtime.payload: %w", err)

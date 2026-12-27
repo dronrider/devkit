@@ -892,6 +892,7 @@ button.chip{border:none;font:500 var(--chipfs) var(--sans)}
 .step2 .s.dn span{color:var(--tx2)}
 .step2 .s.on span{font-weight:600;color:var(--k)}
 .hint{font:400 11px var(--sans);color:var(--tx3);padding:2px 0 6px}
+.audit-wait{overflow-wrap:anywhere;line-height:1.5}
 .hint b{font-weight:500;color:var(--tx2)}
 /* Коробка чипов одна на все разделы: у задач, у записи накопителя и у строки
    сессии чипы стоят одинаково и одним зазором. */

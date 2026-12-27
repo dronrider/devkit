@@ -21,25 +21,45 @@ try {
   const statusURL = chatURL + "/status";
   const thinking = row.getByText("думает", { exact: true });
 
-  const betweenPolls = async (change) => {
-    let pause, release;
-    const paused = new Promise(resolve => { pause = resolve; });
+  const holdStatus = async (fetchFirst = false) => {
+    let capture, release;
+    const captured = new Promise(resolve => { capture = resolve; });
     const released = new Promise(resolve => { release = resolve; });
     await page.route(statusURL, async route => {
-      pause();
+      const response = fetchFirst ? await route.fetch() : null;
+      capture(response);
       await released;
-      await route.continue();
+      if (response) await route.fulfill({ response });
+      else await route.continue();
     }, { times: 1 });
-    await paused;
+    return { response: await captured, release };
+  };
+  const betweenPolls = async (change) => {
+    const held = await holdStatus();
     let observed;
     try {
       await change();
       observed = page.waitForResponse(statusURL);
     } finally {
-      release();
+      held.release();
     }
     assert.equal((await (await observed).json()).busy, true);
   };
+  const statusWhen = (condition) => page.waitForResponse(async response =>
+    response.url() === statusURL && response.ok() && condition(await response.json()));
+  const recordActions = () => row.evaluateHandle(node => {
+    const actions = [];
+    const observer = new MutationObserver(() => {
+      if (!node.hidden) actions.push(node.querySelector(".bword").textContent);
+    });
+    observer.observe(node, { attributes: true, attributeFilter: ["hidden"] });
+    observer.observe(node.querySelector(".bword"), { childList: true });
+    return { actions, observer };
+  });
+  const stopRecording = (recording) => recording.evaluate(({ actions, observer }) => {
+    observer.disconnect();
+    return actions;
+  });
 
   const advance = async (stage) => {
     const response = await context.request.post(base + "/__activity/" + stage);
@@ -143,18 +163,53 @@ try {
   await advance("next-action");
   await row.getByText("Bash: echo новая команда", { exact: true }).waitFor();
 
-  await betweenPolls(async () => {
+  const oldStatus = await holdStatus(true);
+  try {
+    const old = await oldStatus.response.json();
+    assert(old.busy && old.turnId, "отложенный ответ получен от прежнего хода");
     await advance("finished");
     const sent = page.waitForResponse(chatURL + "/say");
     await field.fill("Ход из открытой панели");
     await page.locator(prefix + ".csend").click();
     assert(await thinking.isVisible(), "отправка оставила команду закончившегося хода");
     assert((await sent).ok());
-  });
 
-  await advance("finished");
-  await row.waitFor({ state: "hidden" });
-  await assertMotion(false);
+    const recording = await recordActions();
+    const current = statusWhen(status => status.busy && status.turnId && status.turnId !== old.turnId);
+    oldStatus.release();
+    await current;
+    assert(!(await stopRecording(recording)).includes("Bash: echo новая команда"),
+      "устаревший /status вернул действие прежнего хода");
+    assert(await thinking.isVisible(), "после ответа нового хода строка потеряла текущее действие");
+    console.log("Запоздалый ответ /status отброшен, опрос нового хода продолжился");
+  } finally {
+    oldStatus.release();
+  }
+
+  await advance("next-action");
+  await row.getByText("Bash: echo новая команда", { exact: true }).waitFor();
+  const beforeClose = await holdStatus(true);
+  try {
+    assert((await beforeClose.response.json()).busy);
+    await page.locator(prefix + ".chead .nx").click();
+    await page.locator("#cpanel").waitFor({ state: "hidden" });
+    await advance("finished");
+
+    const reopened = statusWhen(status => !status.busy);
+    await page.evaluate(sid => { location.hash = "#demo/chat/" + sid; }, sid);
+    await reopened;
+    await row.waitFor({ state: "attached" });
+    const recording = await recordActions();
+    const idle = statusWhen(status => !status.busy);
+    beforeClose.release();
+    await idle;
+    assert.deepEqual(await stopRecording(recording), [], "ответ до закрытия оживил завершённый ход");
+    await row.waitFor({ state: "hidden" });
+    await assertMotion(false);
+  } finally {
+    beforeClose.release();
+  }
+
   await ring.locator("button").press("Enter");
   await step.waitFor();
   console.log("Уменьшение движения, ожидание, возобновление и завершение проверены");

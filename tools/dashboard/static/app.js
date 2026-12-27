@@ -13755,6 +13755,7 @@ function makeBusy(project, box, ringWorking) {
   row.append(pic, what, meta);
   box.append(row);
   let poll = null;
+  let statusRequest = 0;
   let beat = null;
   let stop = 0;
   // Время последней отправленной реплики. Опрос сразу после неё не должен
@@ -13828,6 +13829,7 @@ function makeBusy(project, box, ringWorking) {
   // экране, следующий ход поднимет её сам, хоть начат он отсюда, хоть из
   // терминала на другой машине.
   const shut = () => {
+    statusRequest += 1;
     off();
     watched = "";
     if (poll) poll();
@@ -13956,10 +13958,10 @@ function makeBusy(project, box, ringWorking) {
   };
   const tick = async () => {
     if (!watched) return;
-    const era = chatGen;
+    const request = ++statusRequest;
     try {
       const r = await api(chatsURL(project) + "/" + encodeURIComponent(watched) + "/status");
-      if (era !== chatGen) return;
+      if (request !== statusRequest) return;
       if (r.ok) {
         apply(r.body);
         // Тем же ответом едут признаки входа: состояние разговора меняется под
@@ -13969,7 +13971,7 @@ function makeBusy(project, box, ringWorking) {
     } catch (err) {
       // Обрыв связи не гасит индикатор: работа идёт, видно её просто нечем.
     }
-    if (era !== chatGen) return;
+    if (request !== statusRequest) return;
     if (!row.hidden && !hold && Date.now() > stop) off();
     later();
   };
@@ -13987,6 +13989,8 @@ function makeBusy(project, box, ringWorking) {
       tick();
     },
     on(sid) {
+      // Уже начатый опрос мог прочитать состояние прежнего хода.
+      statusRequest += 1;
       watched = sid || watched;
       // Ход начался нажатием, и начало его известно без сервера: счётчик
       // пойдёт с нуля, а первый же ответ опроса его выправит.

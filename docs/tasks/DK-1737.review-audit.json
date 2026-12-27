@@ -1,0 +1,3993 @@
+{
+  "version": 1,
+  "id": "DK-1737",
+  "base_sha": "35f3962f6b04e80f5cd670453da079698f74f528",
+  "head_sha": "72120dee7b6b8f8be0b0594e2d125b8d818e30f2",
+  "code_hash": "fe3f4654b7da52a8c18eaef154347a9bd1fc52ae70caccc6cb8a522e4536609b",
+  "task_hash": "5338fe9246a06390c2c670d9ea540619c6405c735e80efeefa9e0fb76372f552",
+  "sources": [
+    {
+      "name": "common-architecture",
+      "path": "common:RULES.architecture.md",
+      "status": "present",
+      "hash": "db5798bb65fe4c35c2867b0f4d81b49d087ae87c35ac85f20483c63004f43956"
+    },
+    {
+      "name": "common-style",
+      "path": "common:RULES.style.md",
+      "status": "present",
+      "hash": "d6c2f3aed8d53c45fc0838f4911bbd621192353f223c66738e48c00f0fdad0e3"
+    },
+    {
+      "name": "common-tests",
+      "path": "common:RULES.md",
+      "status": "present",
+      "hash": "dd65fbb7edf8754ffaafded6d5d7c896effabc130db5bdf3de939a9f608a82da"
+    },
+    {
+      "name": "project-architecture",
+      "path": "project:docs/ARCHITECTURE.md",
+      "status": "present",
+      "hash": "35a2763960b79ec0c4a1751fc8e457dca4aa2b328720ee58453e35e0e23fedf2"
+    },
+    {
+      "name": "project-style",
+      "path": "project:docs/STYLEGUIDE.md",
+      "status": "present",
+      "hash": "9873f938a552cfe9d712717d5d91d4084ef10bb1ef16d42c38c748437e81f028"
+    }
+  ],
+  "architecture": {
+    "goal": "Устранить зависимость общего прогона от гонки стенда, проверять нужную запись goal-loop и выполнить требования раскладки хука Git.",
+    "decision": "Заглушка отдельно закрывает stdin перед ответом initialize и выходит после чтения запроса квот. Стенд goal-loop отбирает только .run. Существующий исполняемый хук реализован на Python.",
+    "boundaries": "Съёмщик управляет каналами дочернего процесса. Заглушка определяет порядок обмена только в тестах. stagerun создаёт запись и файл замка, стенд читает запись. Git передаёт список ссылок до обновления. Хук проверяет вход и сохраняет разграничение shipctl и проверки чистой доски.",
+    "alternative": "Принятие обеих диагностик в одном тесте оставило бы зависимость от планирования процессов. Стенд использует точки синхронизации существующего протокола. Обёртка sh добавила бы второй исполняемый файл к одному входу Git.",
+    "justification": "Съёмщик проверяется на всех прежних входах. Коды отказа и проверка снимка наблюдаются на выходе процесса. Политика защищённых веток по-прежнему действует до push, а требование отклонять неполную запись задано в DoD. Python соответствует границе языка из README.",
+    "result": "checked",
+    "evidence": [
+      "Два штатных пути отказа в kit/harness/snap/codex.sh:54 и kit/harness/snap/codex.sh:70 совпадают с базой.",
+      "Заглушка фиксирует порядок записи и EOF через запросы (tools/devkitctl/codex_snap_test.py:75, tools/devkitctl/codex_snap_test.py:80). В трёх отрицательных прогонах получены по два ожидаемых отказа.",
+      "Запись и замок создаются отдельно (hooks/stagerun.py:89, hooks/stagerun.py:180). Стенд читает запись после --work (kit/skills/goal-loop/goal_run_test.py:1742, kit/skills/goal-loop/goal_run_test.py:1810).",
+      "Git запускает hooks/pre-push с прежним исполняемым битом. Python принимает список записей с форматом двух OID (hooks/pre-push:68) и передаёт диапазон прежним проверкам (hooks/pre-push:40, hooks/pre-push:48).",
+      "Натурный push у DK-1778 проверил прохождение Unicode-ссылок и выражения с пробелом, отказ всей отправки при второй запрещённой ссылке и точные аргументы shipctl. Идентичность пяти файлов с DK-1778 проверена по обеим вершинам.",
+      "doctor --layout и локальные прогоны 15, 39 и 7 тестов прошли на 72120dee7."
+    ]
+  },
+  "rules": [
+    {
+      "id": "common-architecture:ARCH-001",
+      "source": "common-architecture",
+      "text": "- **ARCH-001.** У модуля должна быть понятна ответственность. Операции, объединённые в\n  нём, работают с одной областью задачи; несвязанная логика не добавляется\n  туда только потому, что файл уже существует.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены перечисленные случаи из диффа и их штатные потребители.",
+      "evidence": [
+        {
+          "object": "hooks/pre-push:21",
+          "location": "hooks/pre-push:21",
+          "observation": "Проверка принадлежности основной ссылки к проекту с доской собрана в managed_release.",
+          "result": "checked"
+        },
+        {
+          "object": "hooks/pre-push:32",
+          "location": "hooks/pre-push:32",
+          "observation": "Решение по обновлению ссылки собрано в check_ref.",
+          "result": "checked"
+        },
+        {
+          "object": "hooks/pre-push:54",
+          "location": "hooks/pre-push:54",
+          "observation": "Общий допуск читает окружение и полный список записей Git.",
+          "result": "checked"
+        },
+        {
+          "object": "tools/devkitctl/codex_snap_test.py:49",
+          "location": "tools/devkitctl/codex_snap_test.py:49",
+          "observation": "Сценарии имитации процесса остаются в стенде съёмщика.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-002",
+      "source": "common-architecture",
+      "text": "- **ARCH-002.** Обращение к другому модулю идёт через его контракт. Правка внутренних\n  деталей не должна требовать изменений у потребителей, если контракт\n  сохранился.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены перечисленные случаи из диффа и их штатные потребители.",
+      "evidence": [
+        {
+          "object": "hooks/pre-push:26",
+          "location": "hooks/pre-push:26",
+          "observation": "История рабочей ветки запрашивается командой git rev-list.",
+          "result": "checked"
+        },
+        {
+          "object": "hooks/pre-push:45",
+          "location": "hooks/pre-push:45",
+          "observation": "Правила публикации вызываются через публичную команду shipctl push --check-only.",
+          "result": "checked"
+        },
+        {
+          "object": "hooks/pre-push:49",
+          "location": "hooks/pre-push:49",
+          "observation": "Проверка запасного пути использует прежний check-board-files.py --range.",
+          "result": "checked"
+        },
+        {
+          "object": "tools/devkitctl/codex_snap_test.py:73",
+          "location": "tools/devkitctl/codex_snap_test.py:73",
+          "observation": "Заглушка использует тот же JSON-RPC ввод и вывод, что существующий codex app-server.",
+          "result": "checked"
+        },
+        {
+          "object": "kit/skills/goal-loop/goal_run_test.py:1742",
+          "location": "kit/skills/goal-loop/goal_run_test.py:1742",
+          "observation": "Стенд читает публичный для теста результат --work на диске.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-003",
+      "source": "common-architecture",
+      "text": "- **ARCH-003.** Переиспользуемый код без доменной специфики выделяй в отдельный\n  модуль с понятным назначением. Место модуля выбирай по правилам проекта.\n  Общая логика имеет одного владельца. Перед добавлением копии проверь\n  существующую реализацию. Совпадение нескольких строк само по себе ещё\n  не делает разные предметные операции одной абстракцией.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены перечисленные случаи из диффа и их штатные потребители.",
+      "evidence": [
+        {
+          "object": "hooks/pre-push:15",
+          "location": "hooks/pre-push:15",
+          "observation": "Вызов Git нужен только хуку и использует текущий каталог.",
+          "result": "checked",
+          "symbol": "git",
+          "facts": {
+            "implementation": [
+              {
+                "location": "hooks/pre-push:15",
+                "text": "Объявление операции.",
+                "quote": "def git(*args):"
+              }
+            ],
+            "caller": [
+              {
+                "location": "hooks/pre-push:55",
+                "text": "Вызов при обработке push."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "hooks/pre-push:16",
+                "text": "Вызов Git нужен только хуку и использует текущий каталог.",
+                "verdict": "shared"
+              }
+            ],
+            "change": [
+              {
+                "location": "hooks/pre-push:15",
+                "text": "Вызов Git нужен только хуку и использует текущий каталог."
+              }
+            ],
+            "placement": [
+              {
+                "location": "hooks/pre-push:15",
+                "text": "Реализация относится к входу Git.",
+                "value": "hooks/pre-push"
+              }
+            ]
+          }
+        },
+        {
+          "object": "hooks/pre-push:21",
+          "location": "hooks/pre-push:21",
+          "observation": "Определение проекта с доской относится к политике публикации.",
+          "result": "checked",
+          "symbol": "managed_release",
+          "facts": {
+            "implementation": [
+              {
+                "location": "hooks/pre-push:21",
+                "text": "Объявление операции.",
+                "quote": "def managed_release(has_board, shallow, local_sha, remote_sha):"
+              }
+            ],
+            "caller": [
+              {
+                "location": "hooks/pre-push:81",
+                "text": "Вызов при обработке push."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "hooks/pre-push:26",
+                "text": "Определение проекта с доской относится к политике публикации.",
+                "verdict": "domain"
+              }
+            ],
+            "change": [
+              {
+                "location": "hooks/pre-push:21",
+                "text": "Определение проекта с доской относится к политике публикации."
+              }
+            ],
+            "placement": [
+              {
+                "location": "hooks/pre-push:21",
+                "text": "Реализация относится к входу Git.",
+                "value": "hooks/pre-push"
+              }
+            ]
+          }
+        },
+        {
+          "object": "hooks/pre-push:32",
+          "location": "hooks/pre-push:32",
+          "observation": "Проверка обновления относится к границе Git. Внутренности shipctl не повторяются.",
+          "result": "checked",
+          "symbol": "check_ref",
+          "facts": {
+            "implementation": [
+              {
+                "location": "hooks/pre-push:32",
+                "text": "Объявление операции.",
+                "quote": "def check_ref(local_sha, remote_ref, remote_sha, remote, release, shallow, shipctl):"
+              }
+            ],
+            "caller": [
+              {
+                "location": "hooks/pre-push:86",
+                "text": "Вызов при обработке push."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "hooks/pre-push:41",
+                "text": "Проверка обновления относится к границе Git. Внутренности shipctl не повторяются.",
+                "verdict": "domain"
+              }
+            ],
+            "change": [
+              {
+                "location": "hooks/pre-push:32",
+                "text": "Проверка обновления относится к границе Git. Внутренности shipctl не повторяются."
+              }
+            ],
+            "placement": [
+              {
+                "location": "hooks/pre-push:32",
+                "text": "Реализация относится к входу Git.",
+                "value": "hooks/pre-push"
+              }
+            ]
+          }
+        },
+        {
+          "object": "hooks/pre-push:54",
+          "location": "hooks/pre-push:54",
+          "observation": "Сведение записей в общий допуск остаётся в исполняемом хуке.",
+          "result": "checked",
+          "symbol": "push_allowed",
+          "facts": {
+            "implementation": [
+              {
+                "location": "hooks/pre-push:54",
+                "text": "Объявление операции.",
+                "quote": "def push_allowed(remote):"
+              }
+            ],
+            "caller": [
+              {
+                "location": "hooks/pre-push:93",
+                "text": "Вызов при обработке push."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "hooks/pre-push:68",
+                "text": "Сведение записей в общий допуск остаётся в исполняемом хуке.",
+                "verdict": "domain"
+              }
+            ],
+            "change": [
+              {
+                "location": "hooks/pre-push:54",
+                "text": "Сведение записей в общий допуск остаётся в исполняемом хуке."
+              }
+            ],
+            "placement": [
+              {
+                "location": "hooks/pre-push:54",
+                "text": "Реализация относится к входу Git.",
+                "value": "hooks/pre-push"
+              }
+            ]
+          }
+        }
+      ],
+      "objects": [
+        "hooks/pre-push:15",
+        "hooks/pre-push:21",
+        "hooks/pre-push:32",
+        "hooks/pre-push:54"
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-004",
+      "source": "common-architecture",
+      "text": "- **ARCH-004.** Новый слой, интерфейс или зависимость решает конкретную задачу текущего\n  изменения. Причина должна объяснять, что усложнится или сломается без\n  него. Число слоёв и выбор шаблона проектирования заранее не задаются.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Новые зависимости, интерфейсы и слои отсутствуют. Python 3 уже применяется остальными хуками, тесты используют штатный unittest.",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-005",
+      "source": "common-architecture",
+      "text": "- **ARCH-005.** Контракт операции явно и однозначно задаёт допустимые входы,\n  результат, ошибки и побочные эффекты. Для существенных пограничных состояний\n  и исключений укажи, при каких условиях они возникают и что получит вызывающий.\n  Если поле допускает разные типы, пустое значение, `null` или отсутствие,\n  укажи допустимые формы в описании поля или дай из него явную ссылку на эти\n  условия. Если состав результата задаётся конфигурацией, контракт явно\n  задаёт разрешённые для выдачи поля или однозначное правило их отбора.\n  Схема, описание и примеры должны согласовываться. Из контракта должно\n  быть ясно, можно ли повторить вызов и какое состояние останется после отказа.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены перечисленные случаи из диффа и их штатные потребители.",
+      "checks": [
+        "schema",
+        "output",
+        "consumer"
+      ],
+      "evidence": [
+        {
+          "object": "hooks/pre-push:54",
+          "location": "hooks/pre-push:54",
+          "observation": "Запись Git содержит исходную ссылку, обе ревизии и целевую ссылку.",
+          "result": "checked",
+          "check": "schema",
+          "facts": {
+            "schema": [
+              {
+                "location": "hooks/pre-push:54",
+                "text": "Запись Git содержит исходную ссылку, обе ревизии и целевую ссылку.",
+                "quote": "def push_allowed(remote):",
+                "case": "полный обычный push",
+                "forms": [
+                  "допуск"
+                ]
+              },
+              {
+                "location": "hooks/pre-push:54",
+                "text": "Проверка требует четыре поля и оба OID допустимого формата. Неполное выражение с пробелом заканчивается отказом до классификации.",
+                "quote": "def push_allowed(remote):",
+                "case": "неполная строка",
+                "forms": [
+                  "отказ"
+                ]
+              },
+              {
+                "location": "hooks/pre-push:54",
+                "text": "Запись Git содержит исходную ссылку, обе ревизии и целевую ссылку.",
+                "quote": "def push_allowed(remote):",
+                "case": "публикация основной ветки",
+                "forms": [
+                  "проверяемый допуск"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "hooks/pre-push:54",
+          "location": "hooks/pre-push:54",
+          "observation": "Запись Git содержит исходную ссылку, обе ревизии и целевую ссылку.",
+          "result": "checked",
+          "check": "output",
+          "facts": {
+            "input": [
+              {
+                "location": "hooks/pre-push:68",
+                "text": "Ссылки с Unicode и выражение с пробелом были приняты настоящим Git.",
+                "case": "полный обычный push"
+              },
+              {
+                "location": "hooks/pre-push:73",
+                "text": "Проверка требует четыре поля и оба OID допустимого формата. Неполное выражение с пробелом заканчивается отказом до классификации.",
+                "case": "неполная строка"
+              },
+              {
+                "location": "hooks/pre-push:81",
+                "text": "Обе ревизии и ссылка дошли до проверки публикации.",
+                "case": "публикация основной ветки"
+              }
+            ],
+            "output": [
+              {
+                "location": "hooks/pre-push:88",
+                "text": "Ссылки с Unicode и выражение с пробелом были приняты настоящим Git.",
+                "case": "полный обычный push",
+                "forms": [
+                  "допуск"
+                ]
+              },
+              {
+                "location": "hooks/pre-push:76",
+                "text": "Проверка требует четыре поля и оба OID допустимого формата. Неполное выражение с пробелом заканчивается отказом до классификации.",
+                "case": "неполная строка",
+                "forms": [
+                  "отказ"
+                ]
+              },
+              {
+                "location": "hooks/pre-push:87",
+                "text": "Обе ревизии и ссылка дошли до проверки публикации.",
+                "case": "публикация основной ветки",
+                "forms": [
+                  "проверяемый допуск"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "hooks/pre-push:54",
+          "location": "hooks/pre-push:54",
+          "observation": "Запись Git содержит исходную ссылку, обе ревизии и целевую ссылку.",
+          "result": "checked",
+          "check": "consumer",
+          "facts": {
+            "contract": [
+              {
+                "location": "base@hooks/pre-push:52",
+                "text": "Прежняя проверка допуска человека.",
+                "quote": "[ -n \"$CLAUDECODE$CLAUDE_CODE_ENTRYPOINT$CURSOR_AGENT\" ] || continue",
+                "case": "полный обычный push"
+              },
+              {
+                "location": "task:60",
+                "text": "DoD явно требует отказ при неполном входе.",
+                "quote": "- `pre-push` проверяет все ссылки Git и отклоняет неполный вход. Сохраняются проверки защищённых веток и отправки чистой доски.",
+                "case": "неполная строка"
+              },
+              {
+                "location": "base@hooks/README.md:192",
+                "text": "Публикация основной ветки зависит от истории.",
+                "quote": "проверяет обе ревизии из Git. Признак доски проверяется и в истории.",
+                "case": "публикация основной ветки"
+              }
+            ]
+          }
+        }
+      ],
+      "objects": [
+        "hooks/pre-push:54"
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-006",
+      "source": "common-architecture",
+      "text": "- **ARCH-006.** Инвариант защищается там, где меняется соответствующее состояние.\n  Проверка только в одном клиенте недостаточна, если есть другие входы.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены перечисленные случаи из диффа и их штатные потребители.",
+      "evidence": [
+        {
+          "object": "hooks/pre-push:38",
+          "location": "hooks/pre-push:38",
+          "observation": "Сохранность линии основной ветки проверяется до отправки, у Git-хука ещё нет побочного эффекта.",
+          "result": "checked"
+        },
+        {
+          "object": "hooks/pre-push:86",
+          "location": "hooks/pre-push:86",
+          "observation": "Отказ по второй записи остановил настоящую отправку целиком.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-007",
+      "source": "common-architecture",
+      "text": "- **ARCH-007.** Изменение публичного контракта учитывает существующих потребителей и\n  сохранённые данные. Несовместимое изменение требует явного перехода\n  для них, например миграции или новой версии контракта.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены перечисленные случаи из диффа и их штатные потребители.",
+      "evidence": [
+        {
+          "object": "hooks/pre-push:70",
+          "location": "hooks/pre-push:70",
+          "observation": "Проверено с Git локальное выражение, имена Unicode, адрес назначения и основной режим.",
+          "result": "checked"
+        },
+        {
+          "object": "hooks/pre-push:73",
+          "location": "hooks/pre-push:73",
+          "observation": "Неоднозначная запись с буквальным LF завершает хук отказом. NUL не используется как разделитель протоколом Git.",
+          "result": "checked"
+        },
+        {
+          "object": "hooks/pre-push:74",
+          "location": "hooks/pre-push:74",
+          "observation": "Оба штатных формата OID прошли через настоящий Git. Сохраняются выражения ревизий с пробелом и нулевой OID назначения при создании ссылки.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-008",
+      "source": "common-architecture",
+      "text": "- **ARCH-008.** Для данных определены источник истины и право записи. У копий и кешей\n  известны способ обновления и допустимое устаревание.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены перечисленные случаи из диффа и их штатные потребители.",
+      "evidence": [
+        {
+          "object": "hooks/pre-push:55",
+          "location": "hooks/pre-push:55",
+          "observation": "Источники чтения: текущий checkout, общий git-каталог и предки отправляемых ревизий.",
+          "result": "checked"
+        },
+        {
+          "object": "kit/skills/goal-loop/goal_run_test.py:1743",
+          "location": "kit/skills/goal-loop/goal_run_test.py:1743",
+          "observation": "Содержимое этапа поступает из записи stagerun, чтение теста не меняет файл.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-009",
+      "source": "common-architecture",
+      "text": "- **ARCH-009.** У ресурса есть владелец, который отвечает за освобождение при успехе,\n  ошибке и отмене. У фоновой работы определены завершение и наблюдение\n  результата.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены перечисленные случаи из диффа и их штатные потребители.",
+      "evidence": [
+        {
+          "object": "hooks/pre-push:16",
+          "location": "hooks/pre-push:16",
+          "observation": "subprocess.run получает завершившуюся команду и закрывает канал вывода. Обновления ссылок осуществляет Git.",
+          "result": "checked"
+        },
+        {
+          "object": "tools/devkitctl/codex_snap_test.py:88",
+          "location": "tools/devkitctl/codex_snap_test.py:88",
+          "observation": "Стенд владеет временным каталогом и снимает его при завершении. Съёмщик завершает процесс через finally.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-010",
+      "source": "common-architecture",
+      "text": "- **ARCH-010.** Для конкурентных изменений определено, как сохраняется инвариант.\n  Чтение с последующей записью не считается атомарным без механизма,\n  который это обеспечивает.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены перечисленные случаи из диффа и их штатные потребители.",
+      "evidence": [
+        {
+          "object": "tools/devkitctl/codex_snap_test.py:77",
+          "location": "tools/devkitctl/codex_snap_test.py:77",
+          "observation": "Для пути ошибки записи stdin гарантированно закрыт до отправки следующего сообщения. Для EOF запрос прочитан перед закрытием stdout.",
+          "result": "checked"
+        },
+        {
+          "object": "kit/skills/goal-loop/goal_run_test.py:1742",
+          "location": "kit/skills/goal-loop/goal_run_test.py:1742",
+          "observation": "Тест выполняет --work до чтения результата. Выбор файла данных больше не привязан к порядку listing.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-011",
+      "source": "common-architecture",
+      "text": "- **ARCH-011.** Внешние данные проверяются на границе доверия. Право на операцию\n  проверяется для фактического субъекта и ресурса на каждом доступном входе.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены перечисленные случаи из диффа и их штатные потребители.",
+      "evidence": [
+        {
+          "object": "hooks/pre-push:73",
+          "location": "hooks/pre-push:73",
+          "observation": "Короткая запись получает код ошибки до проверки допуска обычных веток.",
+          "result": "checked"
+        },
+        {
+          "object": "hooks/pre-push:81",
+          "location": "hooks/pre-push:81",
+          "observation": "Разрешение обычной ветки не распространяется на main или master проекта с доской.",
+          "result": "checked"
+        },
+        {
+          "object": "hooks/pre-push:74",
+          "location": "hooks/pre-push:74",
+          "observation": "Проверка двух OID исключает сдвиг границ записи при отсутствии удалённого поля. Выполняется до классификации ссылки и DEVKIT_PUSH_OK.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-012",
+      "source": "common-architecture",
+      "text": "- **ARCH-012.** Частичный отказ не выдаётся за успех. Для последовательности действий\n  определено, что уже произошло и как продолжить, повторить или отменить её.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены перечисленные случаи из диффа и их штатные потребители.",
+      "evidence": [
+        {
+          "object": "hooks/pre-push:45",
+          "location": "hooks/pre-push:45",
+          "observation": "Ненулевой код shipctl отвергает ссылку, а Git не обновляет ни одну из ссылок пакета.",
+          "result": "checked"
+        },
+        {
+          "object": "hooks/pre-push:94",
+          "location": "hooks/pre-push:94",
+          "observation": "OSError при запуске заканчивается кодом отказа перед обновлением.",
+          "result": "checked"
+        },
+        {
+          "object": "tools/devkitctl/codex_snap_test.py:235",
+          "location": "tools/devkitctl/codex_snap_test.py:235",
+          "observation": "На отказе процесса тест проверяет диагностику и отсутствие артефакта.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-013",
+      "source": "common-architecture",
+      "text": "- **ARCH-013.** Повтор внешнего вызова учитывает его побочные эффекты. Ожидание и\n  накопление работы ограничиваются условиями эксплуатации; конкретные\n  таймауты, очереди и лимиты задаёт проект.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены перечисленные случаи из диффа и их штатные потребители.",
+      "evidence": [
+        {
+          "object": "hooks/pre-push:68",
+          "location": "hooks/pre-push:68",
+          "observation": "Проверяется каждая присланная запись один раз. Штатные команды и флаги диапазона остаются прежними.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-014",
+      "source": "common-architecture",
+      "text": "- **ARCH-014.** Ошибку можно отличить от штатного результата и связать с операцией.\n  Диагностика не раскрывает секреты и данные, не нужные получателю.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены перечисленные случаи из диффа и их штатные потребители.",
+      "evidence": [
+        {
+          "object": "hooks/pre-push:26",
+          "location": "hooks/pre-push:26",
+          "observation": "Недоступная история сохраняет обязательность проверки основной ветки.",
+          "result": "checked",
+          "facts": {
+            "origin": [
+              {
+                "location": "hooks/pre-push:26",
+                "text": "Вызов проверки."
+              }
+            ],
+            "classification": [
+              {
+                "location": "hooks/pre-push:29",
+                "text": "Отказ сохраняется в решении по ссылке.",
+                "quote": "return False",
+                "verdict": "forwarded"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "hooks/pre-push:27",
+                "text": "Проверка статуса или условие отказа.",
+                "quote": "if history.returncode or history.stdout.strip():"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "hooks/pre-push:102",
+                "text": "Отказавшая запись завершает push.",
+                "value": "код 1 при отказе"
+              }
+            ],
+            "cause": [
+              {
+                "location": "hooks/pre-push:27",
+                "text": "Сохраняется результат проверки. Отдельный текст причины Git здесь не входит в договорённость.",
+                "verdict": "absent"
+              }
+            ],
+            "message": [
+              {
+                "location": "hooks/pre-push:98",
+                "text": "Хук печатает один общий совет по публикации.",
+                "verdict": "once"
+              }
+            ]
+          }
+        },
+        {
+          "object": "hooks/pre-push:36",
+          "location": "hooks/pre-push:36",
+          "observation": "Неизвестный SHA отклоняет обновление.",
+          "result": "checked",
+          "facts": {
+            "origin": [
+              {
+                "location": "hooks/pre-push:36",
+                "text": "Вызов проверки."
+              }
+            ],
+            "classification": [
+              {
+                "location": "hooks/pre-push:37",
+                "text": "Отказ сохраняется в решении по ссылке.",
+                "quote": "return False",
+                "verdict": "forwarded"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "hooks/pre-push:36",
+                "text": "Проверка статуса или условие отказа.",
+                "quote": "if git(\"cat-file\", \"-e\", remote_sha).returncode:"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "hooks/pre-push:102",
+                "text": "Отказавшая запись завершает push.",
+                "value": "код 1 при отказе"
+              }
+            ],
+            "cause": [
+              {
+                "location": "hooks/pre-push:36",
+                "text": "Сохраняется результат проверки. Отдельный текст причины Git здесь не входит в договорённость.",
+                "verdict": "absent"
+              }
+            ],
+            "message": [
+              {
+                "location": "hooks/pre-push:98",
+                "text": "Хук печатает один общий совет по публикации.",
+                "verdict": "once"
+              }
+            ]
+          }
+        },
+        {
+          "object": "hooks/pre-push:38",
+          "location": "hooks/pre-push:38",
+          "observation": "Удалённая вершина должна быть предком отправляемой.",
+          "result": "checked",
+          "facts": {
+            "origin": [
+              {
+                "location": "hooks/pre-push:38",
+                "text": "Вызов проверки."
+              }
+            ],
+            "classification": [
+              {
+                "location": "hooks/pre-push:39",
+                "text": "Отказ сохраняется в решении по ссылке.",
+                "quote": "return False",
+                "verdict": "forwarded"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "hooks/pre-push:38",
+                "text": "Проверка статуса или условие отказа.",
+                "quote": "if git(\"merge-base\", \"--is-ancestor\", remote_sha, local_sha).returncode:"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "hooks/pre-push:102",
+                "text": "Отказавшая запись завершает push.",
+                "value": "код 1 при отказе"
+              }
+            ],
+            "cause": [
+              {
+                "location": "hooks/pre-push:38",
+                "text": "Сохраняется результат проверки. Отдельный текст причины Git здесь не входит в договорённость.",
+                "verdict": "absent"
+              }
+            ],
+            "message": [
+              {
+                "location": "hooks/pre-push:98",
+                "text": "Хук печатает один общий совет по публикации.",
+                "verdict": "once"
+              }
+            ]
+          }
+        },
+        {
+          "object": "hooks/pre-push:45",
+          "location": "hooks/pre-push:45",
+          "observation": "Ненулевой код shipctl превращается в отказ хука; stderr команды остаётся видимым.",
+          "result": "checked",
+          "facts": {
+            "origin": [
+              {
+                "location": "hooks/pre-push:45",
+                "text": "Вызов проверки."
+              }
+            ],
+            "classification": [
+              {
+                "location": "hooks/pre-push:45",
+                "text": "Отказ сохраняется в решении по ссылке.",
+                "quote": "return subprocess.run(args, stdout=subprocess.DEVNULL).returncode == 0",
+                "verdict": "forwarded"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "hooks/pre-push:45",
+                "text": "Проверка статуса или условие отказа.",
+                "quote": "return subprocess.run(args, stdout=subprocess.DEVNULL).returncode == 0"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "hooks/pre-push:102",
+                "text": "Отказавшая запись завершает push.",
+                "value": "код 1 при отказе"
+              }
+            ],
+            "cause": [
+              {
+                "location": "hooks/pre-push:45",
+                "text": "Сохраняется результат проверки. Отдельный текст причины Git здесь не входит в договорённость.",
+                "verdict": "preserved"
+              }
+            ],
+            "message": [
+              {
+                "location": "hooks/pre-push:98",
+                "text": "Хук печатает один общий совет по публикации.",
+                "verdict": "once"
+              }
+            ]
+          }
+        },
+        {
+          "object": "hooks/pre-push:49",
+          "location": "hooks/pre-push:49",
+          "observation": "Ненулевой код проверки диапазона становится отказом. Вывод остаётся видимым.",
+          "result": "checked",
+          "facts": {
+            "origin": [
+              {
+                "location": "hooks/pre-push:49",
+                "text": "Вызов проверки."
+              }
+            ],
+            "classification": [
+              {
+                "location": "hooks/pre-push:51",
+                "text": "Отказ сохраняется в решении по ссылке.",
+                "quote": ").returncode == 0",
+                "verdict": "forwarded"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "hooks/pre-push:51",
+                "text": "Проверка статуса или условие отказа.",
+                "quote": ").returncode == 0"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "hooks/pre-push:102",
+                "text": "Отказавшая запись завершает push.",
+                "value": "код 1 при отказе"
+              }
+            ],
+            "cause": [
+              {
+                "location": "hooks/pre-push:51",
+                "text": "Сохраняется результат проверки. Отдельный текст причины Git здесь не входит в договорённость.",
+                "verdict": "preserved"
+              }
+            ],
+            "message": [
+              {
+                "location": "hooks/pre-push:98",
+                "text": "Хук печатает один общий совет по публикации.",
+                "verdict": "once"
+              }
+            ]
+          }
+        },
+        {
+          "object": "hooks/pre-push:93",
+          "location": "hooks/pre-push:93",
+          "observation": "Не удалось запустить требуемую команду. Git получает отказ.",
+          "result": "checked",
+          "facts": {
+            "origin": [
+              {
+                "location": "hooks/pre-push:93",
+                "text": "Вызов проверки."
+              }
+            ],
+            "classification": [
+              {
+                "location": "hooks/pre-push:95",
+                "text": "Отказ сохраняется в решении по ссылке.",
+                "quote": "allowed = False",
+                "verdict": "forwarded"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "hooks/pre-push:94",
+                "text": "Проверка статуса или условие отказа.",
+                "quote": "except OSError:"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "hooks/pre-push:102",
+                "text": "Отказавшая запись завершает push.",
+                "value": "код 1 при отказе"
+              }
+            ],
+            "cause": [
+              {
+                "location": "hooks/pre-push:94",
+                "text": "Сохраняется результат проверки. Отдельный текст причины Git здесь не входит в договорённость.",
+                "verdict": "absent"
+              }
+            ],
+            "message": [
+              {
+                "location": "hooks/pre-push:98",
+                "text": "Хук печатает один общий совет по публикации.",
+                "verdict": "once"
+              }
+            ]
+          }
+        },
+        {
+          "object": "hooks/pre-push:73",
+          "location": "hooks/pre-push:73",
+          "observation": "Неполная строка видна как общий отказ хука с кодом 1.",
+          "result": "checked",
+          "facts": {
+            "origin": [
+              {
+                "location": "hooks/pre-push:73",
+                "text": "Проверка записи до распознавания ссылки."
+              }
+            ],
+            "classification": [
+              {
+                "location": "hooks/pre-push:76",
+                "text": "Возвращается отказ.",
+                "quote": "return False",
+                "verdict": "forwarded"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "hooks/pre-push:73",
+                "text": "Проверка количества полей и формата OID.",
+                "quote": "if len(fields) != 4 or not ("
+              }
+            ],
+            "boundary": [
+              {
+                "location": "hooks/pre-push:102",
+                "text": "Статус процесса получает Git.",
+                "value": "код 1"
+              }
+            ],
+            "cause": [
+              {
+                "location": "hooks/pre-push:73",
+                "text": "Причина локальна проверке записи. Печатается общий отказ, как у остальных проверок хука.",
+                "verdict": "absent"
+              }
+            ],
+            "message": [
+              {
+                "location": "hooks/pre-push:98",
+                "text": "Одно сообщение хука.",
+                "verdict": "once"
+              }
+            ]
+          }
+        }
+      ],
+      "objects": [
+        "hooks/pre-push:26",
+        "hooks/pre-push:36",
+        "hooks/pre-push:38",
+        "hooks/pre-push:45",
+        "hooks/pre-push:49",
+        "hooks/pre-push:93",
+        "hooks/pre-push:73"
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-015",
+      "source": "common-architecture",
+      "text": "- **ARCH-015.** Запрос получает только нужные поля и строки, выполняет только нужные\n  соединения и вычисления. Различай данные внутри запроса и возвращаемый\n  результат: участие столбца в WHERE или ORDER BY само по себе не требует\n  включать его в SELECT. Проследи использование результата потребителем,\n  включая проверку прав, обработку на клиенте и восстановление объекта.\n  Полная выборка требует причины, когда потребитель использует лишь часть\n  данных.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Нет запроса к базе данных. Git запрашивает одну затронувшую доску ревизию по точному пути, стенды читают один результат при проверке.",
+      "checks": [
+        "usage",
+        "order"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-016",
+      "source": "common-architecture",
+      "text": "- **ARCH-016.** Для одной операции проверь последовательность запросов целиком, включая\n  обращения, скрытые ORM и ленивой загрузкой. Независимые выборки или\n  изменения объединяются, когда это сокращает обращения без изменения\n  смысла. Несколько запросов допустимы при зависимости от промежуточного\n  результата или другом объяснённом ограничении.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Нет обращения к SQL или ORM. Проверки выполняются через команды Git, процесс теста и файловую систему.",
+      "checks": [
+        "with_consumer",
+        "without_consumer"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-017",
+      "source": "common-architecture",
+      "text": "- **ARCH-017.** Если изменения должны завершаться вместе, задай границу транзакции и\n  поведение при частичном отказе. Для чтения с последующей записью проверь\n  конкурентные изменения, ограничения БД и уровень изоляции. Само уменьшение\n  числа запросов не доказывает атомарность бизнес-операции.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Хук допускает обновление ссылок до операции Git. Новой транзакции записи в коде хука и стендах нет.",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-018",
+      "source": "common-architecture",
+      "text": "- **ARCH-018.** Запрос на каждый элемент коллекции требует проверки на N+1. По умолчанию\n  собери ключи и используй пакетное чтение или изменение. Размер пакета\n  учитывает ограничения БД и памяти. Последовательные запросы сохраняются\n  только с объяснением зависимости, изоляции элементов или другого\n  ограничения; перенос того же цикла в помощник проблему не решает.\n  Число запросов считай по вызовам драйвера для конкретной операции.\n  Учитывай повторы во всей цепочке вызовов, в том числе цикл в вызывающем\n  коде или помощнике.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "В затронутых объектах нет запросов через драйвер БД. Проверки выполняются Git и временными процессами.",
+      "checks": [
+        "calls",
+        "inputs",
+        "batch"
+      ],
+      "files": [
+        {
+          "path": "README.md",
+          "reason": "В затронутом сценарии нет вызовов драйвера БД. Входы поступают от Git, проверочной команды и файловой системы."
+        },
+        {
+          "path": "hooks/README.md",
+          "reason": "В затронутом сценарии нет вызовов драйвера БД. Входы поступают от Git, проверочной команды и файловой системы."
+        },
+        {
+          "path": "hooks/pre-push",
+          "reason": "В затронутом сценарии нет вызовов драйвера БД. Входы поступают от Git, проверочной команды и файловой системы."
+        },
+        {
+          "path": "hooks/pre_push_test.py",
+          "reason": "В затронутом сценарии нет вызовов драйвера БД. Входы поступают от Git, проверочной команды и файловой системы."
+        },
+        {
+          "path": "kit/skills/goal-loop/goal_run_test.py",
+          "reason": "Чтение файла записи этапа во временном HOME. Вызовов драйвера БД нет."
+        },
+        {
+          "path": "tools/devkitctl/codex_snap_test.py",
+          "reason": "Стенд пишет временный скрипт и обменивается JSON-RPC по стандартным потокам. Драйвер БД отсутствует."
+        }
+      ],
+      "evidence": [],
+      "objects": []
+    },
+    {
+      "id": "common-architecture:ARCH-019",
+      "source": "common-architecture",
+      "text": "- **ARCH-019.** Доступ к данным и бизнес-решения имеют явные границы ответственности.\n  SQL, соединения и отображение записей не размазываются по бизнес-сценарию,\n  а слой хранения не принимает несвязанные с хранением бизнес-решения.\n  Логику можно проверить без реальной БД. Это не требует отдельного сервиса\n  или интерфейса на каждую функцию; ограничения целостности в БД и явно\n  выбранные операции над наборами данных остаются допустимы.\n  Передавай в SQL параметрами значения для отбора записей, которые задаёт\n  вызывающий код или которые уже определены в коде константами с тем же\n  назначением.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Нет SQL, драйверов, отображения данных из БД или отдельного слоя хранения. Стенд goal-loop читает готовый текст.",
+      "checks": [
+        "boundaries",
+        "parameters",
+        "binding",
+        "proposed_binding"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-020",
+      "source": "common-architecture",
+      "text": "- **ARCH-020.** Перед доработкой legacy- или deprecated-механизма проверь его статус,\n  действующих потребителей, поддерживаемую замену и план удаления. В задаче\n  или описании изменения объясни, почему правка нужна именно здесь.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "pre-push остаётся штатным входом Git, shell-версия переносится целиком. Остальные правки касаются действующих стендов.",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-021",
+      "source": "common-architecture",
+      "text": "- **ARCH-021.** Исправление безопасности, совместимости или отказа у действующих\n  пользователей может оправдывать такую правку. Новое поведение в старом\n  механизме требует объяснения, почему его нельзя добавить в поддерживаемый\n  путь и как изменение согласуется с переходом на него. Возраст кода сам по\n  себе не делает его deprecated и не требует переписывания.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Перенос относится к поддерживаемому пути установки хука. Устаревший API или режим совместимости отсутствует.",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-022",
+      "source": "common-architecture",
+      "text": "- **ARCH-022.** Настройка действительно управляет заявленным поведением на всех\n  затронутых путях. Проследи значение от чтения до использования и проверь\n  поведение с допустимым значением, отличным от умолчания. Константа,\n  зашитый список или отдельная ветка не должны незаметно подменять настройку.\n  Неизменяемые ограничения протокола, безопасности или реализации называются\n  явно; неподдерживаемое значение отклоняется с понятной причиной.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены перечисленные случаи из диффа и их штатные потребители.",
+      "evidence": [
+        {
+          "object": "hooks/pre-push:84",
+          "location": "hooks/pre-push:84",
+          "observation": "Действующий DEVKIT_PUSH_OK пропускает проверку обычной ссылки при любом непустом значении, после проверки формата. Защищённая ветка выделена до этой развилки.",
+          "result": "checked"
+        }
+      ],
+      "objects": [
+        "hooks/pre-push:84"
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-023",
+      "source": "common-architecture",
+      "text": "- **ARCH-023.** У каждой опции есть сценарий, в котором пользователю нужен выбор.\n  Если поведение полезно во всех поддерживаемых сценариях и не требует\n  компромисса, включи его по умолчанию без отдельного переключателя.\n  Возможность отключения оправдывается конкретной причиной, например\n  стоимостью ресурсов, совместимостью, правами доступа или откатом выпуска.\n  Само наличие условной ветки в коде не требует настройки для пользователя.\n  Если конфиг перечисляет элементы, которые могут появляться в рабочих\n  данных, контракт должен определять, что происходит с новым элементом\n  без правки конфига. Используй явный список, если потребителю нужно\n  выбирать конкретные элементы или сохранять согласованный состав. Если\n  потребителю нужны все элементы, удовлетворяющие условию, применяй это\n  условие к данным.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Нового пользовательского выбора нет. DEVKIT_PUSH_OK и признаки сессий действуют на прежних входах.",
+      "checks": [
+        "behavior",
+        "basis"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-024",
+      "source": "common-architecture",
+      "text": "- **ARCH-024.** Различай параметры окружения и изменяемые бизнес-данные, например статус\n  заказа или индивидуальные условия клиента. Для значения определи, кто его\n  меняет, как часто и когда изменение должно вступать в силу. Данные,\n  которые меняются в обычном сценарии работы приложения, получают подходящее\n  хранилище и операции изменения; файл конфигурации не подменяет их модель.\n  Если конфиг читается только при запуске, его изменение требует перезапуска\n  и не подходит для данных, которые должны обновляться во время работы.\n  Для действительно динамической настройки явно определены способ\n  обновления, проверка значения и согласованность между экземплярами.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "В задаче нет новой настройки или изменяемых бизнес-данных. Переменные окружения хука уже определены и читаются на запуске.",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-025",
+      "source": "common-architecture",
+      "text": "- **ARCH-025.** Для настройки определены имя, тип, смысл, значение по умолчанию и момент\n  применения. Если источников несколько, их приоритет задан однозначно;\n  можно установить действующее значение и его источник без чтения кода.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены перечисленные случаи из диффа и их штатные потребители.",
+      "evidence": [
+        {
+          "object": "hooks/pre-push:62",
+          "location": "hooks/pre-push:62",
+          "observation": "Булев признак присутствия прежнего разрешения вычисляется один раз на входе и применяется к обычным веткам.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-026",
+      "source": "common-architecture",
+      "text": "- **ARCH-026.** Новый источник, слой наследования, псевдоним или способ переопределения\n  нужен для конкретного сценария. Не добавляй второй способ выразить то же\n  самое без причины; совместимость старого имени описывается явно.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Новые источники настройки, приоритеты и имена параметров пользователя не вводятся.",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-027",
+      "source": "common-architecture",
+      "text": "- **ARCH-027.** Неверное значение или сочетание настроек даёт ошибку с именем параметра\n  и способом исправления. Молчаливый возврат к умолчанию не должен скрывать\n  опечатку или менять требуемое поведение. Диагностика маскирует секреты.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Новые значения или сочетания опций не вводятся. Неполная строка Git отклоняется до допуска.",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-028",
+      "source": "common-architecture",
+      "text": "- **ARCH-028.** Проверь настройку глазами потребителя: минимальный рабочий пример,\n  изменение одной опции, конфликт источников и неверный ввод. Если обычное\n  изменение требует править несколько мест или разбирать цепочку неявных\n  подстановок, упрости механизм либо объясни необходимую сложность.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены перечисленные случаи из диффа и их штатные потребители.",
+      "evidence": [
+        {
+          "object": "hooks/pre_push_test.py:55",
+          "location": "hooks/pre_push_test.py:55",
+          "observation": "Отказ при неполном вводе сохраняется при заданном DEVKIT_PUSH_OK. Вход человека без опции покрывает отказ на том же формате.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-001",
+      "source": "common-style",
+      "text": "- **STYLE-001.** Название модуля, функции, переменной или типа соответствует его\n  назначению. По имени видно, за что отвечает модуль, что делает функция\n  и что содержит значение. При изменении назначения пересмотри имя.\n  Для каждого имени проверь смысл. Сопоставь с кодом результат и изменение\n  данных, которые обещаны именем или контрактом. Для неприменимой\n  подпроверки укажи основание в коде. Неожиданные побочные эффекты\n  проверь по STYLE-002.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены перечисленные случаи из диффа и их штатные потребители.",
+      "checks": [
+        "meaning",
+        "result",
+        "writes"
+      ],
+      "files": [
+        {
+          "path": "README.md",
+          "reason": "Изменены разделы руководства. Объявлений кода в изменённых строках нет."
+        },
+        {
+          "path": "hooks/README.md",
+          "reason": "Изменены разделы руководства. Объявлений кода в изменённых строках нет."
+        },
+        {
+          "path": "hooks/pre-push",
+          "objects": [
+            "hooks/pre-push:15#git",
+            "hooks/pre-push:21#managed_release",
+            "hooks/pre-push:32#check_ref",
+            "hooks/pre-push:54#push_allowed",
+            "hooks/pre-push:12#OBJECT_ID"
+          ]
+        },
+        {
+          "path": "hooks/pre_push_test.py",
+          "objects": [
+            "hooks/pre_push_test.py:42#test_git_ref_keeps_unicode_whitespace",
+            "hooks/pre_push_test.py:50#test_git_accepts_revision_expression_with_space",
+            "hooks/pre_push_test.py:55#test_incomplete_ref_is_refused",
+            "hooks/pre_push_test.py:112#test_linked_worktree_finds_board_through_raw_git_path"
+          ]
+        },
+        {
+          "path": "kit/skills/goal-loop/goal_run_test.py",
+          "objects": [
+            "kit/skills/goal-loop/goal_run_test.py:1735#runs"
+          ]
+        },
+        {
+          "path": "tools/devkitctl/codex_snap_test.py",
+          "objects": [
+            "tools/devkitctl/codex_snap_test.py:49#stub_body",
+            "tools/devkitctl/codex_snap_test.py:49#death",
+            "tools/devkitctl/codex_snap_test.py:231#test_process_death_after_initialize",
+            "tools/devkitctl/codex_snap_test.py:239#test_write_to_dead_server"
+          ]
+        }
+      ],
+      "evidence": [
+        {
+          "object": "hooks/pre-push:15#git",
+          "location": "hooks/pre-push:15",
+          "observation": "Короткая обёртка запускает Git, а потребители используют код и необработанный stdout.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "git",
+          "word_checks": [
+            {
+              "word": "git",
+              "meaning": "команда Git",
+              "fact": "Короткая обёртка запускает Git, а потребители используют код и необработанный stdout.",
+              "location": "hooks/pre-push:16",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "hooks/pre-push:15#git",
+          "location": "hooks/pre-push:16",
+          "observation": "Короткая обёртка запускает Git, а потребители используют код и необработанный stdout. Имя указывает проверяемый предмет; отдельного именованного объекта результата оно не обещает.",
+          "result": "not_applicable",
+          "check": "result"
+        },
+        {
+          "object": "hooks/pre-push:15#git",
+          "location": "hooks/pre-push:16",
+          "observation": "Имя не обещает сохранённые данные. Хук проверяет, тест сверяет исход во временном дереве.",
+          "result": "not_applicable",
+          "check": "writes"
+        },
+        {
+          "object": "hooks/pre-push:21#managed_release",
+          "location": "hooks/pre-push:21",
+          "observation": "Возвращает признак проверки публикации для основной ветки с доской или неполной историей.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "managed_release",
+          "word_checks": [
+            {
+              "word": "managed",
+              "meaning": "под правилами проекта с доской",
+              "fact": "Возвращает признак проверки публикации для основной ветки с доской или неполной историей.",
+              "location": "hooks/pre-push:29",
+              "result": "checked"
+            },
+            {
+              "word": "release",
+              "meaning": "публикация основной ветки",
+              "fact": "Возвращает признак проверки публикации для основной ветки с доской или неполной историей.",
+              "location": "hooks/pre-push:29",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "hooks/pre-push:21#managed_release",
+          "location": "hooks/pre-push:29",
+          "observation": "Возвращает признак проверки публикации для основной ветки с доской или неполной историей. Имя указывает проверяемый предмет; отдельного именованного объекта результата оно не обещает.",
+          "result": "not_applicable",
+          "check": "result"
+        },
+        {
+          "object": "hooks/pre-push:21#managed_release",
+          "location": "hooks/pre-push:29",
+          "observation": "Имя не обещает сохранённые данные. Хук проверяет, тест сверяет исход во временном дереве.",
+          "result": "not_applicable",
+          "check": "writes"
+        },
+        {
+          "object": "hooks/pre-push:32#check_ref",
+          "location": "hooks/pre-push:32",
+          "observation": "Проверяет обновление одной ссылки и возвращает результат проверки.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "check_ref",
+          "word_checks": [
+            {
+              "word": "check",
+              "meaning": "проверка допуска",
+              "fact": "Проверяет обновление одной ссылки и возвращает результат проверки.",
+              "location": "hooks/pre-push:51",
+              "result": "checked"
+            },
+            {
+              "word": "ref",
+              "meaning": "обновляемая ссылка Git",
+              "fact": "Проверяет обновление одной ссылки и возвращает результат проверки.",
+              "location": "hooks/pre-push:51",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "hooks/pre-push:32#check_ref",
+          "location": "hooks/pre-push:51",
+          "observation": "Проверяет обновление одной ссылки и возвращает результат проверки. Имя указывает проверяемый предмет; отдельного именованного объекта результата оно не обещает.",
+          "result": "not_applicable",
+          "check": "result"
+        },
+        {
+          "object": "hooks/pre-push:32#check_ref",
+          "location": "hooks/pre-push:51",
+          "observation": "Имя не обещает сохранённые данные. Хук проверяет, тест сверяет исход во временном дереве.",
+          "result": "not_applicable",
+          "check": "writes"
+        },
+        {
+          "object": "hooks/pre-push:54#push_allowed",
+          "location": "hooks/pre-push:54",
+          "observation": "Возвращает общий допуск отправки после чтения всех записей.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "push_allowed",
+          "word_checks": [
+            {
+              "word": "push",
+              "meaning": "пакет отправляемых ссылок",
+              "fact": "Возвращает общий допуск отправки после чтения всех записей.",
+              "location": "hooks/pre-push:88",
+              "result": "checked"
+            },
+            {
+              "word": "allowed",
+              "meaning": "булев допуск",
+              "fact": "Возвращает общий допуск отправки после чтения всех записей.",
+              "location": "hooks/pre-push:88",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "hooks/pre-push:54#push_allowed",
+          "location": "hooks/pre-push:88",
+          "observation": "Возвращает общий допуск отправки после чтения всех записей. Имя указывает проверяемый предмет; отдельного именованного объекта результата оно не обещает.",
+          "result": "not_applicable",
+          "check": "result"
+        },
+        {
+          "object": "hooks/pre-push:54#push_allowed",
+          "location": "hooks/pre-push:88",
+          "observation": "Имя не обещает сохранённые данные. Хук проверяет, тест сверяет исход во временном дереве.",
+          "result": "not_applicable",
+          "check": "writes"
+        },
+        {
+          "object": "hooks/pre_push_test.py:42#test_git_ref_keeps_unicode_whitespace",
+          "location": "hooks/pre_push_test.py:42",
+          "observation": "Проверяет две разрешённые ссылки с пробельными символами Unicode.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "test_git_ref_keeps_unicode_whitespace",
+          "word_checks": [
+            {
+              "word": "test",
+              "meaning": "сценарий unittest",
+              "fact": "Проверяет две разрешённые ссылки с пробельными символами Unicode.",
+              "location": "hooks/pre_push_test.py:48",
+              "result": "checked"
+            },
+            {
+              "word": "git",
+              "meaning": "формат входа Git",
+              "fact": "Проверяет две разрешённые ссылки с пробельными символами Unicode.",
+              "location": "hooks/pre_push_test.py:48",
+              "result": "checked"
+            },
+            {
+              "word": "ref",
+              "meaning": "ссылка ветки",
+              "fact": "Проверяет две разрешённые ссылки с пробельными символами Unicode.",
+              "location": "hooks/pre_push_test.py:48",
+              "result": "checked"
+            },
+            {
+              "word": "keeps",
+              "meaning": "вход остаётся допустимым",
+              "fact": "Проверяет две разрешённые ссылки с пробельными символами Unicode.",
+              "location": "hooks/pre_push_test.py:48",
+              "result": "checked"
+            },
+            {
+              "word": "unicode",
+              "meaning": "не ASCII",
+              "fact": "Проверяет две разрешённые ссылки с пробельными символами Unicode.",
+              "location": "hooks/pre_push_test.py:48",
+              "result": "checked"
+            },
+            {
+              "word": "whitespace",
+              "meaning": "U+00A0 и U+2028",
+              "fact": "Проверяет две разрешённые ссылки с пробельными символами Unicode.",
+              "location": "hooks/pre_push_test.py:48",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "hooks/pre_push_test.py:42#test_git_ref_keeps_unicode_whitespace",
+          "location": "hooks/pre_push_test.py:48",
+          "observation": "Проверяет две разрешённые ссылки с пробельными символами Unicode. Имя указывает проверяемый предмет; отдельного именованного объекта результата оно не обещает.",
+          "result": "not_applicable",
+          "check": "result"
+        },
+        {
+          "object": "hooks/pre_push_test.py:42#test_git_ref_keeps_unicode_whitespace",
+          "location": "hooks/pre_push_test.py:48",
+          "observation": "Имя не обещает сохранённые данные. Хук проверяет, тест сверяет исход во временном дереве.",
+          "result": "not_applicable",
+          "check": "writes"
+        },
+        {
+          "object": "hooks/pre_push_test.py:50#test_git_accepts_revision_expression_with_space",
+          "location": "hooks/pre_push_test.py:50",
+          "observation": "Проверяет допуск при ASCII-пробеле в выражении исходной ревизии.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "test_git_accepts_revision_expression_with_space",
+          "word_checks": [
+            {
+              "word": "test",
+              "meaning": "сценарий unittest",
+              "fact": "Проверяет допуск при ASCII-пробеле в выражении исходной ревизии.",
+              "location": "hooks/pre_push_test.py:53",
+              "result": "checked"
+            },
+            {
+              "word": "git",
+              "meaning": "формат входа Git",
+              "fact": "Проверяет допуск при ASCII-пробеле в выражении исходной ревизии.",
+              "location": "hooks/pre_push_test.py:53",
+              "result": "checked"
+            },
+            {
+              "word": "accepts",
+              "meaning": "отказа нет",
+              "fact": "Проверяет допуск при ASCII-пробеле в выражении исходной ревизии.",
+              "location": "hooks/pre_push_test.py:53",
+              "result": "checked"
+            },
+            {
+              "word": "revision",
+              "meaning": "ревизия HEAD",
+              "fact": "Проверяет допуск при ASCII-пробеле в выражении исходной ревизии.",
+              "location": "hooks/pre_push_test.py:53",
+              "result": "checked"
+            },
+            {
+              "word": "expression",
+              "meaning": "поиск по сообщению коммита",
+              "fact": "Проверяет допуск при ASCII-пробеле в выражении исходной ревизии.",
+              "location": "hooks/pre_push_test.py:53",
+              "result": "checked"
+            },
+            {
+              "word": "with",
+              "meaning": "состав выражения",
+              "fact": "Проверяет допуск при ASCII-пробеле в выражении исходной ревизии.",
+              "location": "hooks/pre_push_test.py:53",
+              "result": "checked"
+            },
+            {
+              "word": "space",
+              "meaning": "пробел между словами",
+              "fact": "Проверяет допуск при ASCII-пробеле в выражении исходной ревизии.",
+              "location": "hooks/pre_push_test.py:53",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "hooks/pre_push_test.py:50#test_git_accepts_revision_expression_with_space",
+          "location": "hooks/pre_push_test.py:53",
+          "observation": "Проверяет допуск при ASCII-пробеле в выражении исходной ревизии. Имя указывает проверяемый предмет; отдельного именованного объекта результата оно не обещает.",
+          "result": "not_applicable",
+          "check": "result"
+        },
+        {
+          "object": "hooks/pre_push_test.py:50#test_git_accepts_revision_expression_with_space",
+          "location": "hooks/pre_push_test.py:53",
+          "observation": "Имя не обещает сохранённые данные. Хук проверяет, тест сверяет исход во временном дереве.",
+          "result": "not_applicable",
+          "check": "writes"
+        },
+        {
+          "object": "hooks/pre_push_test.py:55#test_incomplete_ref_is_refused",
+          "location": "hooks/pre_push_test.py:55",
+          "observation": "Проверяет код и подсказку отказа для короткой строки и выражения с пробелом без последнего OID.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "test_incomplete_ref_is_refused",
+          "word_checks": [
+            {
+              "word": "test",
+              "meaning": "сценарий unittest",
+              "fact": "Проверяет код и подсказку отказа для короткой строки и выражения с пробелом без последнего OID.",
+              "location": "hooks/pre_push_test.py:65",
+              "result": "checked"
+            },
+            {
+              "word": "incomplete",
+              "meaning": "не хватает поля OID или нескольких частей",
+              "fact": "Проверяет код и подсказку отказа для короткой строки и выражения с пробелом без последнего OID.",
+              "location": "hooks/pre_push_test.py:59",
+              "result": "checked"
+            },
+            {
+              "word": "ref",
+              "meaning": "запись обновления ссылки",
+              "fact": "Проверяет код и подсказку отказа для короткой строки и выражения с пробелом без последнего OID.",
+              "location": "hooks/pre_push_test.py:65",
+              "result": "checked"
+            },
+            {
+              "word": "is",
+              "meaning": "связка утверждения",
+              "fact": "Проверяет код и подсказку отказа для короткой строки и выражения с пробелом без последнего OID.",
+              "location": "hooks/pre_push_test.py:65",
+              "result": "checked"
+            },
+            {
+              "word": "refused",
+              "meaning": "ненулевой код",
+              "fact": "Проверяет код и подсказку отказа для короткой строки и выражения с пробелом без последнего OID.",
+              "location": "hooks/pre_push_test.py:65",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "hooks/pre_push_test.py:55#test_incomplete_ref_is_refused",
+          "location": "hooks/pre_push_test.py:65",
+          "observation": "Проверяет код и подсказку отказа при одной части записи. Имя указывает проверяемый предмет; отдельного именованного объекта результата оно не обещает.",
+          "result": "not_applicable",
+          "check": "result"
+        },
+        {
+          "object": "hooks/pre_push_test.py:55#test_incomplete_ref_is_refused",
+          "location": "hooks/pre_push_test.py:65",
+          "observation": "Имя не обещает сохранённые данные. Хук проверяет, тест сверяет исход во временном дереве.",
+          "result": "not_applicable",
+          "check": "writes"
+        },
+        {
+          "object": "hooks/pre_push_test.py:112#test_linked_worktree_finds_board_through_raw_git_path",
+          "location": "hooks/pre_push_test.py:112",
+          "observation": "Проверяет отказ при доске в основном дереве с CR в пути.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "test_linked_worktree_finds_board_through_raw_git_path",
+          "word_checks": [
+            {
+              "word": "test",
+              "meaning": "сценарий unittest",
+              "fact": "Проверяет отказ при доске в основном дереве с CR в пути.",
+              "location": "hooks/pre_push_test.py:130",
+              "result": "checked"
+            },
+            {
+              "word": "linked",
+              "meaning": "дерево привязано к основному",
+              "fact": "Проверяет отказ при доске в основном дереве с CR в пути.",
+              "location": "hooks/pre_push_test.py:130",
+              "result": "checked"
+            },
+            {
+              "word": "worktree",
+              "meaning": "рабочее дерево Git",
+              "fact": "Проверяет отказ при доске в основном дереве с CR в пути.",
+              "location": "hooks/pre_push_test.py:130",
+              "result": "checked"
+            },
+            {
+              "word": "finds",
+              "meaning": "применяется проверка проекта с доской",
+              "fact": "Проверяет отказ при доске в основном дереве с CR в пути.",
+              "location": "hooks/pre_push_test.py:130",
+              "result": "checked"
+            },
+            {
+              "word": "board",
+              "meaning": "docs/TASKS.md",
+              "fact": "Проверяет отказ при доске в основном дереве с CR в пути.",
+              "location": "hooks/pre_push_test.py:130",
+              "result": "checked"
+            },
+            {
+              "word": "through",
+              "meaning": "путь к источнику признака",
+              "fact": "Проверяет отказ при доске в основном дереве с CR в пути.",
+              "location": "hooks/pre_push_test.py:130",
+              "result": "checked"
+            },
+            {
+              "word": "raw",
+              "meaning": "без преобразования CR",
+              "fact": "Проверяет отказ при доске в основном дереве с CR в пути.",
+              "location": "hooks/pre_push_test.py:130",
+              "result": "checked"
+            },
+            {
+              "word": "git",
+              "meaning": "источник пути",
+              "fact": "Проверяет отказ при доске в основном дереве с CR в пути.",
+              "location": "hooks/pre_push_test.py:130",
+              "result": "checked"
+            },
+            {
+              "word": "path",
+              "meaning": "путь главного дерева",
+              "fact": "Проверяет отказ при доске в основном дереве с CR в пути.",
+              "location": "hooks/pre_push_test.py:130",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "hooks/pre_push_test.py:112#test_linked_worktree_finds_board_through_raw_git_path",
+          "location": "hooks/pre_push_test.py:130",
+          "observation": "Проверяет отказ при доске в основном дереве с CR в пути. Имя указывает проверяемый предмет; отдельного именованного объекта результата оно не обещает.",
+          "result": "not_applicable",
+          "check": "result"
+        },
+        {
+          "object": "hooks/pre_push_test.py:112#test_linked_worktree_finds_board_through_raw_git_path",
+          "location": "hooks/pre_push_test.py:130",
+          "observation": "Имя не обещает сохранённые данные. Хук проверяет, тест сверяет исход во временном дереве.",
+          "result": "not_applicable",
+          "check": "writes"
+        },
+        {
+          "object": "hooks/pre-push:12#OBJECT_ID",
+          "location": "hooks/pre-push:12",
+          "observation": "OBJECT_ID описывает допустимый формат идентификатора объекта Git.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "OBJECT_ID",
+          "word_checks": [
+            {
+              "word": "OBJECT",
+              "meaning": "объект Git",
+              "fact": "Оба поля записи сверяются с шаблоном OID объекта.",
+              "location": "hooks/pre-push:74",
+              "result": "checked"
+            },
+            {
+              "word": "ID",
+              "meaning": "идентификатор объекта Git",
+              "fact": "Распознаются два полных формата шестнадцатеричного OID.",
+              "location": "hooks/pre-push:74",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "hooks/pre-push:12#OBJECT_ID",
+          "location": "hooks/pre-push:12",
+          "observation": "Это шаблон формата, который не является именованной операцией с возвращаемым объектом.",
+          "result": "not_applicable",
+          "check": "result"
+        },
+        {
+          "object": "hooks/pre-push:12#OBJECT_ID",
+          "location": "hooks/pre-push:12",
+          "observation": "Объявление составлено один раз при запуске. Потребители используют шаблон для проверки входа.",
+          "result": "not_applicable",
+          "check": "writes"
+        },
+        {
+          "object": "tools/devkitctl/codex_snap_test.py:49#stub_body",
+          "location": "tools/devkitctl/codex_snap_test.py:49",
+          "observation": "Функция возвращает исходный текст заглушки для executable в snap.",
+          "symbol": "stub_body",
+          "result": "checked",
+          "check": "meaning",
+          "word_checks": [
+            {
+              "word": "stub",
+              "meaning": "заглушка",
+              "fact": "Функция возвращает исходный текст заглушки для executable в snap.",
+              "location": "tools/devkitctl/codex_snap_test.py:70",
+              "result": "checked"
+            },
+            {
+              "word": "body",
+              "meaning": "исходный текст",
+              "fact": "Функция возвращает исходный текст заглушки для executable в snap.",
+              "location": "tools/devkitctl/codex_snap_test.py:70",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/codex_snap_test.py:49#stub_body",
+          "location": "tools/devkitctl/codex_snap_test.py:49",
+          "observation": "Функция возвращает исходный текст; отдельного предметного результата в имени нет.",
+          "result": "not_applicable",
+          "check": "result"
+        },
+        {
+          "object": "tools/devkitctl/codex_snap_test.py:49#stub_body",
+          "location": "tools/devkitctl/codex_snap_test.py:49",
+          "observation": "Проверяемое имя не обещает сохранение данных. Заглушка и запуск живут во временном стенде.",
+          "result": "not_applicable",
+          "check": "writes"
+        },
+        {
+          "object": "tools/devkitctl/codex_snap_test.py:49#death",
+          "location": "tools/devkitctl/codex_snap_test.py:49",
+          "observation": "Параметр death выбирает закрытие входа или выход перед ответом на запрос квот.",
+          "symbol": "death",
+          "result": "checked",
+          "check": "meaning",
+          "word_checks": [
+            {
+              "word": "death",
+              "meaning": "причина прекращения обмена",
+              "fact": "Параметр death выбирает закрытие входа или выход перед ответом на запрос квот.",
+              "location": "tools/devkitctl/codex_snap_test.py:59",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/codex_snap_test.py:49#death",
+          "location": "tools/devkitctl/codex_snap_test.py:49",
+          "observation": "Имя обозначает вход или проверяемое поведение, а не возвращаемые данные.",
+          "result": "not_applicable",
+          "check": "result"
+        },
+        {
+          "object": "tools/devkitctl/codex_snap_test.py:49#death",
+          "location": "tools/devkitctl/codex_snap_test.py:49",
+          "observation": "Проверяемое имя не обещает сохранение данных. Заглушка и запуск живут во временном стенде.",
+          "result": "not_applicable",
+          "check": "writes"
+        },
+        {
+          "object": "tools/devkitctl/codex_snap_test.py:231#test_process_death_after_initialize",
+          "location": "tools/devkitctl/codex_snap_test.py:231",
+          "observation": "Тест проверяет выход дочернего процесса после завершённого initialize и запроса квот.",
+          "symbol": "test_process_death_after_initialize",
+          "result": "checked",
+          "check": "meaning",
+          "word_checks": [
+            {
+              "word": "test",
+              "meaning": "тест",
+              "fact": "Тест проверяет выход дочернего процесса после завершённого initialize и запроса квот.",
+              "location": "tools/devkitctl/codex_snap_test.py:233",
+              "result": "checked"
+            },
+            {
+              "word": "process",
+              "meaning": "процесс app-server",
+              "fact": "Тест проверяет выход дочернего процесса после завершённого initialize и запроса квот.",
+              "location": "tools/devkitctl/codex_snap_test.py:233",
+              "result": "checked"
+            },
+            {
+              "word": "death",
+              "meaning": "выход процесса",
+              "fact": "Тест проверяет выход дочернего процесса после завершённого initialize и запроса квот.",
+              "location": "tools/devkitctl/codex_snap_test.py:233",
+              "result": "checked"
+            },
+            {
+              "word": "after",
+              "meaning": "после",
+              "fact": "Тест проверяет выход дочернего процесса после завершённого initialize и запроса квот.",
+              "location": "tools/devkitctl/codex_snap_test.py:233",
+              "result": "checked"
+            },
+            {
+              "word": "initialize",
+              "meaning": "ответ initialize",
+              "fact": "Тест проверяет выход дочернего процесса после завершённого initialize и запроса квот.",
+              "location": "tools/devkitctl/codex_snap_test.py:233",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/codex_snap_test.py:231#test_process_death_after_initialize",
+          "location": "tools/devkitctl/codex_snap_test.py:231",
+          "observation": "Имя обозначает вход или проверяемое поведение, а не возвращаемые данные.",
+          "result": "not_applicable",
+          "check": "result"
+        },
+        {
+          "object": "tools/devkitctl/codex_snap_test.py:231#test_process_death_after_initialize",
+          "location": "tools/devkitctl/codex_snap_test.py:231",
+          "observation": "Проверяемое имя не обещает сохранение данных. Заглушка и запуск живут во временном стенде.",
+          "result": "not_applicable",
+          "check": "writes"
+        },
+        {
+          "object": "tools/devkitctl/codex_snap_test.py:239#test_write_to_dead_server",
+          "location": "tools/devkitctl/codex_snap_test.py:239",
+          "observation": "Тест проверяет ошибку отправки сообщения на закрытый вход app-server после ответа initialize.",
+          "symbol": "test_write_to_dead_server",
+          "result": "checked",
+          "check": "meaning",
+          "word_checks": [
+            {
+              "word": "test",
+              "meaning": "тест",
+              "fact": "Тест проверяет ошибку отправки сообщения на закрытый вход app-server после ответа initialize.",
+              "location": "tools/devkitctl/codex_snap_test.py:243",
+              "result": "checked"
+            },
+            {
+              "word": "write",
+              "meaning": "запись",
+              "fact": "Тест проверяет ошибку отправки сообщения на закрытый вход app-server после ответа initialize.",
+              "location": "tools/devkitctl/codex_snap_test.py:243",
+              "result": "checked"
+            },
+            {
+              "word": "to",
+              "meaning": "в",
+              "fact": "Тест проверяет ошибку отправки сообщения на закрытый вход app-server после ответа initialize.",
+              "location": "tools/devkitctl/codex_snap_test.py:243",
+              "result": "checked"
+            },
+            {
+              "word": "dead",
+              "meaning": "с закрытым входом",
+              "fact": "Тест проверяет ошибку отправки сообщения на закрытый вход app-server после ответа initialize.",
+              "location": "tools/devkitctl/codex_snap_test.py:243",
+              "result": "checked"
+            },
+            {
+              "word": "server",
+              "meaning": "app-server",
+              "fact": "Тест проверяет ошибку отправки сообщения на закрытый вход app-server после ответа initialize.",
+              "location": "tools/devkitctl/codex_snap_test.py:243",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/devkitctl/codex_snap_test.py:239#test_write_to_dead_server",
+          "location": "tools/devkitctl/codex_snap_test.py:239",
+          "observation": "Имя обозначает вход или проверяемое поведение, а не возвращаемые данные.",
+          "result": "not_applicable",
+          "check": "result"
+        },
+        {
+          "object": "tools/devkitctl/codex_snap_test.py:239#test_write_to_dead_server",
+          "location": "tools/devkitctl/codex_snap_test.py:239",
+          "observation": "Проверяемое имя не обещает сохранение данных. Заглушка и запуск живут во временном стенде.",
+          "result": "not_applicable",
+          "check": "writes"
+        },
+        {
+          "object": "kit/skills/goal-loop/goal_run_test.py:1735#runs",
+          "location": "kit/skills/goal-loop/goal_run_test.py:1735",
+          "observation": "Изменённый помощник runs читает запись в каталоге runs стенда и возвращает её текст.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "runs",
+          "word_checks": [
+            {
+              "word": "runs",
+              "meaning": "записи запусков",
+              "fact": "Путь содержит каталог runs, файл отбирается по задаче и суффиксу .run.",
+              "location": "kit/skills/goal-loop/goal_run_test.py:1742",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "kit/skills/goal-loop/goal_run_test.py:1735#runs",
+          "location": "kit/skills/goal-loop/goal_run_test.py:1744",
+          "observation": "Имя обозначает файлы записей в стенде. Метод возвращает их текст для проверки, новых доменных данных нет.",
+          "result": "not_applicable",
+          "check": "result"
+        },
+        {
+          "object": "kit/skills/goal-loop/goal_run_test.py:1735#runs",
+          "location": "kit/skills/goal-loop/goal_run_test.py:1743",
+          "observation": "Файл записи этапа открыт только для чтения.",
+          "result": "not_applicable",
+          "check": "writes"
+        }
+      ],
+      "objects": [
+        "hooks/pre-push:15#git",
+        "hooks/pre-push:21#managed_release",
+        "hooks/pre-push:32#check_ref",
+        "hooks/pre-push:54#push_allowed",
+        "hooks/pre-push:12#OBJECT_ID",
+        "hooks/pre_push_test.py:42#test_git_ref_keeps_unicode_whitespace",
+        "hooks/pre_push_test.py:50#test_git_accepts_revision_expression_with_space",
+        "hooks/pre_push_test.py:55#test_incomplete_ref_is_refused",
+        "hooks/pre_push_test.py:112#test_linked_worktree_finds_board_through_raw_git_path",
+        "tools/devkitctl/codex_snap_test.py:49#stub_body",
+        "tools/devkitctl/codex_snap_test.py:49#death",
+        "tools/devkitctl/codex_snap_test.py:231#test_process_death_after_initialize",
+        "tools/devkitctl/codex_snap_test.py:239#test_write_to_dead_server",
+        "kit/skills/goal-loop/goal_run_test.py:1735#runs"
+      ]
+    },
+    {
+      "id": "common-style:STYLE-002",
+      "source": "common-style",
+      "text": "- **STYLE-002.** Имя соответствует фактическому поведению. Функция `validate` не должна\n  незаметно сохранять данные, а `isReady` возвращать сообщение об ошибке\n  вместо признака готовности. Из имени или явного контракта понятны\n  существенные побочные эффекты.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены перечисленные случаи из диффа и их штатные потребители.",
+      "evidence": [
+        {
+          "object": "hooks/pre-push:32",
+          "location": "hooks/pre-push:32",
+          "observation": "check_ref оценивает единственную отправляемую ссылку, возвращает результат и не обновляет Git.",
+          "result": "checked"
+        },
+        {
+          "object": "tools/devkitctl/codex_snap_test.py:49",
+          "location": "tools/devkitctl/codex_snap_test.py:49",
+          "observation": "stub_body возвращает строку исходного кода. Файловый побочный эффект остаётся у executable в snap.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-003",
+      "source": "common-style",
+      "text": "- **STYLE-003.** Один предметный смысл называется одинаково в связанных частях кода.\n  Разные смыслы не объединяются под одним именем ради внешнего сходства.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены перечисленные случаи из диффа и их штатные потребители.",
+      "evidence": [
+        {
+          "object": "hooks/pre-push:78",
+          "location": "hooks/pre-push:78",
+          "observation": "Имя remote_ref означает целевую ссылку в разборе и в передаче shipctl.",
+          "result": "checked"
+        },
+        {
+          "object": "tools/devkitctl/codex_snap_test.py:59",
+          "location": "tools/devkitctl/codex_snap_test.py:59",
+          "observation": "write и eof совпадают с вызовами фикстуры и с соответствующими фазами обмена.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-004",
+      "source": "common-style",
+      "text": "- **STYLE-004.** Если можно перепутать единицы или систему отсчёта, вырази их типом либо\n  именем: `timeoutSeconds`, `sizeBytes`, `startedAt`. Избыточно повторять\n  информацию, уже однозначную из типа и контекста, не требуется.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "В изменённых строках нет величин, требующих единиц. 40 и 64 обозначают длину шестнадцатеричного OID, тип различён проверкой.",
+      "evidence": []
+    },
+    {
+      "id": "common-style:STYLE-005",
+      "source": "common-style",
+      "text": "- **STYLE-005.** Длина имени зависит от области видимости. Локальный `i` в коротком цикле\n  допустим; `data`, `result` или `manager` не объясняют назначение публичного\n  объекта без дополнительного контекста.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены перечисленные случаи из диффа и их штатные потребители.",
+      "evidence": [
+        {
+          "object": "hooks/pre-push:68",
+          "location": "hooks/pre-push:68",
+          "observation": "line, fields и seen относятся только к обходу записей.",
+          "result": "checked"
+        },
+        {
+          "object": "tools/devkitctl/codex_snap_test.py:59",
+          "location": "tools/devkitctl/codex_snap_test.py:59",
+          "observation": "close_input и before_answer обозначают две локальные вставки, используемые в том же генераторе.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-006",
+      "source": "common-style",
+      "text": "- **STYLE-006.** Параметр функции влияет на её результат, побочные эффекты или выполнение\n  заявленного контракта. Неиспользуемый параметр убирается вместе с передачей\n  значения у вызывающих. Исключение для обязательной сигнатуры интерфейса\n  или обратной совместимости обозначается явно.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены перечисленные случаи из диффа и их штатные потребители.",
+      "evidence": [
+        {
+          "object": "hooks/pre-push:43",
+          "location": "hooks/pre-push:43",
+          "observation": "remote передаётся shipctl на публикации основной ветки, прочие параметры меняют допуск или аргументы.",
+          "result": "checked"
+        },
+        {
+          "object": "tools/devkitctl/codex_snap_test.py:59",
+          "location": "tools/devkitctl/codex_snap_test.py:59",
+          "observation": "death выбирает только одну ветвь заглушки; result, error и pid_file продолжают определять прежний вывод.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-007",
+      "source": "common-style",
+      "text": "- **STYLE-007.** Возвращаемое значение имеет потребителя или обосновано публичным\n  контрактом. Проверь все места вызова: игнорирование результата в одном\n  месте не означает, что он лишний для остальных. Не добавляй возврат\n  внутренних данных только ради удобства реализации.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены перечисленные случаи из диффа и их штатные потребители.",
+      "evidence": [
+        {
+          "object": "hooks/pre-push:86",
+          "location": "hooks/pre-push:86",
+          "observation": "Признак проверки одной ссылки останавливает общий допуск при отказе.",
+          "result": "checked"
+        },
+        {
+          "object": "tools/devkitctl/codex_snap_test.py:92",
+          "location": "tools/devkitctl/codex_snap_test.py:92",
+          "observation": "Результат stub_body используется как текст исполняемой заглушки; код и вывод выходят из snap к утверждениям.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-008",
+      "source": "common-style",
+      "text": "- **STYLE-008.** Перед удалением параметра, поля результата или вычисления проверь\n  внешних потребителей и побочные эффекты. Ошибка, которую вызывающий\n  проигнорировал, требует обработки; её нельзя просто убрать из контракта\n  как неиспользуемое значение.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены перечисленные случаи из диффа и их штатные потребители.",
+      "evidence": [
+        {
+          "object": "tools/devkitctl/codex_snap_test.py:49",
+          "location": "tools/devkitctl/codex_snap_test.py:49",
+          "observation": "Проверены все вызовы. Старый die_after_init использовался только в test_process_death_after_initialize и вместе с ним переведён на новый параметр.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-009",
+      "source": "common-style",
+      "text": "- **STYLE-009.** Функция выполняет связную операцию. Условия и побочные эффекты можно\n  проследить без переключения между несвязанными задачами. Деление на\n  функции определяется смыслом, без лимита строк или числа параметров.\n  В каждом варианте выполнения операции должно быть понятно, зачем нужен\n  каждый вызов и где используются данные, которые он читает, вычисляет или\n  изменяет. Выполняй чтение и преобразование данных там, где они нужны для\n  результата, проверки или предусмотренного побочного действия.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены перечисленные случаи из диффа и их штатные потребители.",
+      "evidence": [
+        {
+          "object": "hooks/pre-push:54",
+          "location": "hooks/pre-push:54",
+          "observation": "Функция определяет общий допуск. Выбор источника и проверка одного ref вынесены в узкие функции.",
+          "result": "checked"
+        },
+        {
+          "object": "tools/devkitctl/codex_snap_test.py:70",
+          "location": "tools/devkitctl/codex_snap_test.py:70",
+          "observation": "Генератор отвечает за один процесс-заглушку, а выбор сценария остаётся у вызывающего теста.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-010",
+      "source": "common-style",
+      "text": "- **STYLE-010.** Не заставляй читателя угадывать смысл литерала или флага. Значение с\n  предметным смыслом получает имя или тип; для параметра `true` должно\n  быть понятно, какое поведение он включает.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены перечисленные случаи из диффа и их штатные потребители.",
+      "evidence": [
+        {
+          "object": "hooks/pre-push:42",
+          "location": "hooks/pre-push:42",
+          "observation": "Флаг --hook-remote передаётся только при уже установленном release. Нулевой OID обозначает создание или удаление ссылки.",
+          "result": "checked"
+        },
+        {
+          "object": "hooks/pre-push:12",
+          "location": "hooks/pre-push:12",
+          "observation": "Длины 40 и 64 соответствуют фактическому выводу Git для SHA-1 и SHA-256. fullmatch требует точное совпадение длины и алфавита.",
+          "result": "checked"
+        },
+        {
+          "object": "tools/devkitctl/codex_snap_test.py:59",
+          "location": "tools/devkitctl/codex_snap_test.py:59",
+          "observation": "write и eof соответствуют закрытию fd 0 до ответа и выходу перед ответом. Ветка None сохраняет обычный обмен.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-011",
+      "source": "common-style",
+      "text": "- **STYLE-011.** Выбирай структуру, в которой видны основной путь и условия отказа.\n  Уплотнение выражений не должно скрывать порядок действий или обработку\n  ошибки. Удаляй недостижимый код и остатки прежнего решения.\n  По коду должно быть видно, в каком порядке выполняются вызовы, где операция\n  возвращает результат и где останавливается при ошибке. Если после получения\n  результата или ошибки остаётся только передать их вызывающему, возвращай их\n  сразу. Одну и ту же классификацию ошибки применяй один раз. Если у ошибки\n  есть публичный код, присваивай его на границе, которая отвечает за ответ\n  вызывающему.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены перечисленные случаи из диффа и их штатные потребители.",
+      "evidence": [
+        {
+          "object": "hooks/pre-push:54",
+          "location": "hooks/pre-push:54",
+          "observation": "Последовательная проверка списка перед отправкой.",
+          "result": "checked",
+          "facts": {
+            "entry": [
+              {
+                "location": "hooks/pre-push:93",
+                "text": "Git вызывает исполняемый хук перед push."
+              }
+            ],
+            "condition": [
+              {
+                "location": "hooks/pre-push:81",
+                "text": "Основная ветка под правилами публикации либо агент без разрешения."
+              }
+            ],
+            "step": [
+              {
+                "location": "hooks/pre-push:26",
+                "text": "История ревизии",
+                "failure": true
+              },
+              {
+                "location": "hooks/pre-push:93",
+                "text": "Проверка всего входа и вызовов",
+                "failure": true
+              }
+            ],
+            "use": [
+              {
+                "location": "hooks/pre-push:26",
+                "text": "История ревизии",
+                "related": "hooks/pre-push:26",
+                "value": "history",
+                "verdict": "used"
+              },
+              {
+                "location": "hooks/pre-push:93",
+                "text": "Проверка всего входа и вызовов",
+                "related": "hooks/pre-push:93",
+                "value": "allowed",
+                "verdict": "used"
+              }
+            ],
+            "outcome": [
+              {
+                "location": "hooks/pre-push:88",
+                "text": "Успех только после проверки записей либо допустимого пустого входа."
+              }
+            ],
+            "control": [
+              {
+                "location": "hooks/pre-push:86",
+                "text": "Сразу прекращается при первой непроходящей записи."
+              }
+            ],
+            "return_value": [
+              {
+                "location": "hooks/pre-push:88",
+                "text": "Итог допуска.",
+                "value": "True при допуске"
+              }
+            ],
+            "return_error": [
+              {
+                "location": "hooks/pre-push:102",
+                "text": "Git получает отказ.",
+                "value": "код 1"
+              }
+            ]
+          }
+        },
+        {
+          "object": "hooks/pre-push:32",
+          "location": "hooks/pre-push:32",
+          "observation": "Проверка смены вершины и передача выбранной проверке диапазона.",
+          "result": "checked",
+          "facts": {
+            "entry": [
+              {
+                "location": "hooks/pre-push:93",
+                "text": "Git вызывает исполняемый хук перед push."
+              }
+            ],
+            "condition": [
+              {
+                "location": "hooks/pre-push:81",
+                "text": "Основная ветка под правилами публикации либо агент без разрешения."
+              }
+            ],
+            "step": [
+              {
+                "location": "hooks/pre-push:36",
+                "text": "Наличие основания",
+                "failure": true
+              },
+              {
+                "location": "hooks/pre-push:38",
+                "text": "Отношение предка",
+                "failure": true
+              },
+              {
+                "location": "hooks/pre-push:45",
+                "text": "Проверка shipctl",
+                "failure": true
+              },
+              {
+                "location": "hooks/pre-push:49",
+                "text": "Проверка чистой доски",
+                "failure": true
+              }
+            ],
+            "use": [
+              {
+                "location": "hooks/pre-push:36",
+                "text": "Наличие основания",
+                "related": "hooks/pre-push:36",
+                "value": "remote_sha",
+                "verdict": "used"
+              },
+              {
+                "location": "hooks/pre-push:38",
+                "text": "Отношение предка",
+                "related": "hooks/pre-push:38",
+                "value": "local_sha",
+                "verdict": "used"
+              },
+              {
+                "location": "hooks/pre-push:45",
+                "text": "Проверка shipctl",
+                "related": "hooks/pre-push:45",
+                "value": "args",
+                "verdict": "used"
+              },
+              {
+                "location": "hooks/pre-push:49",
+                "text": "Проверка чистой доски",
+                "related": "hooks/pre-push:49",
+                "value": "board_check",
+                "verdict": "used"
+              }
+            ],
+            "outcome": [
+              {
+                "location": "hooks/pre-push:88",
+                "text": "Успех только после проверки записей либо допустимого пустого входа."
+              }
+            ],
+            "control": [
+              {
+                "location": "hooks/pre-push:86",
+                "text": "Сразу прекращается при первой непроходящей записи."
+              }
+            ],
+            "return_value": [
+              {
+                "location": "hooks/pre-push:88",
+                "text": "Итог допуска.",
+                "value": "True при допуске"
+              }
+            ],
+            "return_error": [
+              {
+                "location": "hooks/pre-push:102",
+                "text": "Git получает отказ.",
+                "value": "код 1"
+              }
+            ]
+          }
+        }
+      ],
+      "objects": [
+        "hooks/pre-push:54",
+        "hooks/pre-push:32"
+      ]
+    },
+    {
+      "id": "common-style:STYLE-012",
+      "source": "common-style",
+      "text": "- **STYLE-012.** Используй принятую в языке форму, если она выражает нужное поведение.\n  Форматирование проверяет настроенный инструмент; личное предпочтение\n  ревьювера не вводит новый стандарт оформления.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены перечисленные случаи из диффа и их штатные потребители.",
+      "evidence": [
+        {
+          "object": "hooks/pre-push:56",
+          "location": "hooks/pre-push:56",
+          "observation": "Файловый путь из байтов Git декодируется системным os.fsdecode.",
+          "result": "checked"
+        },
+        {
+          "object": "hooks/pre-push:70",
+          "location": "hooks/pre-push:70",
+          "observation": "Байтовый rsplit с maxsplit по правому краю сохраняет свободную первую часть.",
+          "result": "checked"
+        },
+        {
+          "object": "hooks/pre-push:74",
+          "location": "hooks/pre-push:74",
+          "observation": "Проверка байтов пользуется stdlib re.fullmatch и выполняется до декодирования путей и ссылок.",
+          "result": "checked"
+        },
+        {
+          "object": "kit/skills/goal-loop/goal_run_test.py:1742",
+          "location": "kit/skills/goal-loop/goal_run_test.py:1742",
+          "observation": "Проверка endswith(\".run\") выражает фильтр по имени отдельного файла напрямую.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-013",
+      "source": "common-style",
+      "text": "- **STYLE-013.** Ошибка сохраняет причину и контекст операции. Пустое значение или успех\n  не подставляются вместо ошибки, если контракт явно этого не предусматривает.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены перечисленные случаи из диффа и их штатные потребители.",
+      "evidence": [
+        {
+          "object": "hooks/pre-push:45",
+          "location": "hooks/pre-push:45",
+          "observation": "Проверка shipctl сохраняет stderr дочерней команды. При отказе Git получает ненулевой код.",
+          "result": "checked"
+        },
+        {
+          "object": "hooks/pre-push:96",
+          "location": "hooks/pre-push:96",
+          "observation": "Подсказка отказа для правил Git сохранена с исходной версии.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-014",
+      "source": "common-style",
+      "text": "- **STYLE-014.** Сообщение об ошибке объясняет, что не получилось. Совет по исправлению\n  даётся, когда он известен; внутренние подробности не заменяют описание\n  проблемы для вызывающего.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены перечисленные случаи из диффа и их штатные потребители.",
+      "evidence": [
+        {
+          "object": "hooks/pre-push:98",
+          "location": "hooks/pre-push:98",
+          "observation": "После отказа оператор видит команды публикации кода и чистой доски.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-015",
+      "source": "common-style",
+      "text": "- **STYLE-015.** Комментарий объясняет неочевидную причину, ограничение или компромисс.\n  Пересказ соседней строки не нужен. После изменения кода проверь, что\n  оставшийся комментарий всё ещё верен.\n  При изменении поведения проверь все комментарии, которые его описывают,\n  включая комментарии вне диффа. Исправь утверждения, которые расходятся\n  с кодом.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены перечисленные случаи из диффа и их штатные потребители.",
+      "files": [
+        {
+          "path": "README.md",
+          "reason": "Текст руководства либо новые сценарии теста без комментариев к коду."
+        },
+        {
+          "path": "hooks/README.md",
+          "reason": "Текст руководства либо новые сценарии теста без комментариев к коду."
+        },
+        {
+          "path": "hooks/pre-push",
+          "objects": [
+            "hooks/pre-push:69"
+          ]
+        },
+        {
+          "path": "hooks/pre_push_test.py",
+          "reason": "Текст руководства либо новые сценарии теста без комментариев к коду."
+        },
+        {
+          "path": "kit/skills/goal-loop/goal_run_test.py",
+          "reason": "Правка меняет выражение отбора файлов. Вспомогательный метод runs не содержит комментариев, а комментарии к сценариям описывают состояние записанных этапов.",
+          "objects": []
+        },
+        {
+          "path": "tools/devkitctl/codex_snap_test.py",
+          "reason": "Изменены строки документации функций. Текст сверён с режимами EOF и закрытого входа. Существующий комментарий к вставке JSON не менялся."
+        }
+      ],
+      "evidence": [
+        {
+          "object": "hooks/pre-push:69",
+          "location": "hooks/pre-push:70",
+          "observation": "Комментарий объясняет выбор деления справа. Настоящий Git передал HEAD^{/two words} одним исходным выражением.",
+          "result": "checked",
+          "comment_quote": "Git может передать в первом поле выражение ревизии с пробелами.",
+          "facts": {
+            "claim": [
+              {
+                "location": "hooks/pre-push:70",
+                "text": "Три правых разделителя оставляют выражение с пробелом в первом поле.",
+                "quote": "Git может передать в первом поле выражение ревизии с пробелами.",
+                "value": "rsplit",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "hooks/pre-push:70",
+                "text": "Разбор справа сохраняет выражение в начале записи."
+              }
+            ]
+          }
+        }
+      ],
+      "objects": [
+        "hooks/pre-push:69"
+      ]
+    },
+    {
+      "id": "common-style:STYLE-016",
+      "source": "common-style",
+      "text": "- **STYLE-016.** Описание публичной операции отражает её контракт: результат, существенные\n  ограничения и побочные эффекты. По примеру использования должно быть\n  понятно, как обработать успех и отказ.\n  Описание, таблицы и примеры должны согласовываться друг с другом и с\n  фактическим поведением операции при одинаковых условиях.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены перечисленные случаи из диффа и их штатные потребители.",
+      "evidence": [
+        {
+          "object": "hooks/README.md:191",
+          "location": "hooks/README.md:191",
+          "observation": "Shebang запускает Python 3.",
+          "result": "checked",
+          "facts": {
+            "statement": [
+              {
+                "location": "hooks/README.md:191",
+                "text": "Описание поведения в руководстве хука.",
+                "quote": "`pre-push` запускается через Python 3. Хук проверяет каждую ссылку,"
+              }
+            ],
+            "implementation": [
+              {
+                "location": "hooks/pre-push:1",
+                "text": "Shebang запускает Python 3.",
+                "quote": "#!/usr/bin/env python3"
+              }
+            ]
+          }
+        },
+        {
+          "object": "hooks/README.md:192",
+          "location": "hooks/README.md:192",
+          "observation": "Менее четырёх частей либо неверный формат OID ведут к отказу до классификации ссылки.",
+          "result": "checked",
+          "facts": {
+            "statement": [
+              {
+                "location": "hooks/README.md:192",
+                "text": "Описание поведения в руководстве хука.",
+                "quote": "которую передал Git, и отклоняет неполную запись."
+              }
+            ],
+            "implementation": [
+              {
+                "location": "hooks/pre-push:73",
+                "text": "Менее четырёх частей либо неверный формат OID ведут к отказу до классификации ссылки.",
+                "quote": "if len(fields) != 4 or not ("
+              },
+              {
+                "location": "hooks/pre-push:74",
+                "text": "Даже при четырёх частях оба поля OID должны пройти проверку.",
+                "quote": "OBJECT_ID.fullmatch(fields[1]) and OBJECT_ID.fullmatch(fields[3])"
+              }
+            ]
+          }
+        },
+        {
+          "object": "hooks/README.md:195",
+          "location": "hooks/README.md:195",
+          "observation": "Обе ненулевые ревизии обходятся при проверке истории.",
+          "result": "checked",
+          "facts": {
+            "statement": [
+              {
+                "location": "hooks/README.md:195",
+                "text": "Описание поведения в руководстве хука.",
+                "quote": "проверяет обе ревизии из Git. Признак доски проверяется и в истории."
+              }
+            ],
+            "implementation": [
+              {
+                "location": "hooks/pre-push:26",
+                "text": "Обе ненулевые ревизии обходятся при проверке истории.",
+                "quote": "history = git(\"rev-list\", \"-1\", sha, \"--\", \"docs/TASKS.md\")"
+              }
+            ]
+          }
+        }
+      ],
+      "objects": [
+        "hooks/README.md:191",
+        "hooks/README.md:192",
+        "hooks/README.md:195"
+      ]
+    },
+    {
+      "id": "common-tests:TEST-001",
+      "source": "common-tests",
+      "text": "- **TEST-001.** Любая правка кода едет вместе с тестами, отдельного «допишу потом» нет. Правка без тестов это незакрытая правка. Коммит, где код есть, а тестового файла нет, отбивает `pre-commit` из `devkit/hooks` (осознанный обход `DEVKIT_NO_TESTS=1`, разбор в `hooks/README.md`); проверка ловит отсутствие теста, а его красноту по-прежнему проверяет только `regcheck`.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены перечисленные случаи из диффа и их штатные потребители.",
+      "evidence": [
+        {
+          "object": "hooks/pre_push_test.py:42",
+          "location": "hooks/pre_push_test.py:42",
+          "observation": "Изменение отсечения входа проверено вместе с переносом.",
+          "result": "checked"
+        },
+        {
+          "object": "tools/devkitctl/codex_snap_test.py:231",
+          "location": "tools/devkitctl/codex_snap_test.py:231",
+          "observation": "Изменения стенда покрыты двумя сценариями и общим прогоном 15 тестов.",
+          "result": "checked"
+        },
+        {
+          "object": "kit/skills/goal-loop/goal_run_test.py:1742",
+          "location": "kit/skills/goal-loop/goal_run_test.py:1742",
+          "observation": "Суффикс записи проверен в цепочке --work, тест читает этап на диске.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-tests:TEST-002",
+      "source": "common-tests",
+      "text": "- **TEST-002.** Для исправления бага пишется регрессионный тест, который **падает на старом коде и проходит на исправленном**. Проверять это не на глаз, а реально: `regcheck -- <команда теста>` из devkit гоняет тест на текущем коде и на старом, рабочее дерево не трогая (правка закоммичена на ветке, значит `--base main`; тест и правка в одном файле, значит `--inline`, детали в `tools/regcheck/README.md`). Где regcheck не применим, проверять руками: временно вернуть баг и убедиться, что тест краснеет.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены перечисленные случаи из диффа и их штатные потребители.",
+      "evidence": [
+        {
+          "object": "kit/skills/goal-loop/goal_run_test.py:1797",
+          "location": "kit/skills/goal-loop/goal_run_test.py:1810",
+          "observation": "На fb00374cb запущен класс WorkKeyTests из прежнего тестового файла с тем же рабочим кодом. Проверка этапа доработки получила пустую строку. На 8d41010d0 прошли python3 -B kit/skills/goal-loop/goal_run_test.py WorkKeyTests -v и python3 -B kit/skills/goal-loop/goal_run_test.py. Тестовый помощник и сценарий находятся в одном файле, поэтому красный запуск сделан со старым исходником теста.",
+          "result": "checked"
+        },
+        {
+          "object": "hooks/pre_push_test.py:42",
+          "location": "hooks/pre_push_test.py:42",
+          "observation": "regcheck на de9dee1e3 воспроизводит отказ для имён с Unicode-пробелом.",
+          "result": "checked"
+        },
+        {
+          "object": "hooks/pre_push_test.py:50",
+          "location": "hooks/pre_push_test.py:50",
+          "observation": "regcheck на de9dee1e3 воспроизводит отказ для исходного выражения.",
+          "result": "checked"
+        },
+        {
+          "object": "hooks/pre_push_test.py:112",
+          "location": "hooks/pre_push_test.py:112",
+          "observation": "regcheck воспроизводит пропуск проверки после потери CR в пути доски.",
+          "result": "checked"
+        },
+        {
+          "object": "hooks/pre_push_test.py:59",
+          "location": "hooks/pre_push_test.py:59",
+          "observation": "Вход замечания №8 красный на 1847a128b и зелёный на a7979bc38.",
+          "result": "checked"
+        },
+        {
+          "object": "tools/devkitctl/codex_snap_test.py:231",
+          "location": "tools/devkitctl/codex_snap_test.py:231",
+          "observation": "Подмена старого поведения выхода до чтения запроса возвращает гонку. Мутации штатного вывода и кода независимо уронили оба сценария.",
+          "result": "checked"
+        },
+        {
+          "object": "tools/devkitctl/codex_snap_test.py:239",
+          "location": "tools/devkitctl/codex_snap_test.py:239",
+          "observation": "Закрытие входа перед ответом детерминированно вызывает Broken pipe. Успешный код и неверная причина уронили тест в отдельных прогонах.",
+          "result": "checked"
+        },
+        {
+          "object": "hooks/pre_push_test.py:55",
+          "location": "hooks/pre_push_test.py:55",
+          "observation": "regcheck --base main --tests hooks/pre_push_test.py -- devkitctl test hooks pre_push_test.TestPrePush.test_incomplete_ref_is_refused. База 35f3962f6 красная, 72120dee7 зелёный.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-tests:TEST-003",
+      "source": "common-tests",
+      "text": "- **TEST-003.** Для новой функциональности покрывать поведение по пирамиде: юнит на логику, интеграционный на стык компонентов.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены перечисленные случаи из диффа и их штатные потребители.",
+      "evidence": [
+        {
+          "object": "hooks/pre_push_test.py:55",
+          "location": "hooks/pre_push_test.py:55",
+          "observation": "Синтетическая запись проверяет границу разбора. Настоящий Git проверил передачу ссылок и применение к удалённым веткам.",
+          "result": "checked"
+        },
+        {
+          "object": "tools/devkitctl/codex_snap_test.py:231",
+          "location": "tools/devkitctl/codex_snap_test.py:231",
+          "observation": "На базе проверка EOF зависела от закрытия pipe во время отправки. В вершине оба пути проходят через тот же штатный съёмщик, а утверждения сохранены и усилены.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-tests:TEST-004",
+      "source": "common-tests",
+      "text": "- **TEST-004.** Тип теста определяется фактическими зависимостями и предметом проверки.\n  Юнит проверяет логику в изоляции и не требует реальной БД, сети или запуска\n  внешних процессов. Поднятая специально для теста БД, в том числе в памяти,\n  остаётся интеграционной зависимостью. Проверять бизнес-результат в\n  интеграционном тесте допустимо. Деление файлов, меток и команд задаёт проект.\n  Команда запуска юнитов должна выбирать только изолированные тесты. При\n  изменении теста, общей фикстуры или команды запуска проверяй, какие тесты\n  фактически выбирает каждая команда. Учитывай зависимости, которые\n  подключаются через фикстуры. Для интеграционного теста подтверди, что он\n  исключён из всех запусков юнитов и входит в отдельный интеграционный запуск.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены перечисленные случаи из диффа и их штатные потребители.",
+      "evidence": [
+        {
+          "object": "hooks/pre_push_test.py:42",
+          "location": "hooks/pre_push_test.py:42",
+          "observation": "Это запуск настоящего хука отдельным процессом.",
+          "result": "checked",
+          "facts": {
+            "test": [
+              {
+                "location": "hooks/pre_push_test.py:42",
+                "text": "Объявление сценария unittest."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "hooks/pre_push_test.py:24",
+                "text": "Хук запускается отдельным процессом. Сценарий worktree запускает настоящий Git."
+              }
+            ],
+            "unit_selection": [
+              {
+                "location": "hooks/pre_push_test.py:6",
+                "text": "Изолированных тестов функций pre-push нет. Селекторы unittest выбирают компонентные сценарии."
+              }
+            ],
+            "integration_selection": [
+              {
+                "location": "hooks/pre_push_test.py:1",
+                "text": "Запуск python3 -m unittest hooks.pre_push_test исполняет эти сценарии."
+              }
+            ]
+          }
+        },
+        {
+          "object": "hooks/pre_push_test.py:50",
+          "location": "hooks/pre_push_test.py:50",
+          "observation": "Это запуск настоящего хука отдельным процессом.",
+          "result": "checked",
+          "facts": {
+            "test": [
+              {
+                "location": "hooks/pre_push_test.py:50",
+                "text": "Объявление сценария unittest."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "hooks/pre_push_test.py:24",
+                "text": "Хук запускается отдельным процессом. Сценарий worktree запускает настоящий Git."
+              }
+            ],
+            "unit_selection": [
+              {
+                "location": "hooks/pre_push_test.py:6",
+                "text": "Изолированных тестов функций pre-push нет. Селекторы unittest выбирают компонентные сценарии."
+              }
+            ],
+            "integration_selection": [
+              {
+                "location": "hooks/pre_push_test.py:1",
+                "text": "Запуск python3 -m unittest hooks.pre_push_test исполняет эти сценарии."
+              }
+            ]
+          }
+        },
+        {
+          "object": "hooks/pre_push_test.py:55",
+          "location": "hooks/pre_push_test.py:55",
+          "observation": "Это запуск настоящего хука отдельным процессом.",
+          "result": "checked",
+          "facts": {
+            "test": [
+              {
+                "location": "hooks/pre_push_test.py:55",
+                "text": "Объявление сценария unittest."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "hooks/pre_push_test.py:24",
+                "text": "Хук запускается отдельным процессом. Сценарий worktree запускает настоящий Git."
+              }
+            ],
+            "unit_selection": [
+              {
+                "location": "hooks/pre_push_test.py:6",
+                "text": "Изолированных тестов функций pre-push нет. Селекторы unittest выбирают компонентные сценарии."
+              }
+            ],
+            "integration_selection": [
+              {
+                "location": "hooks/pre_push_test.py:1",
+                "text": "Запуск python3 -m unittest hooks.pre_push_test исполняет эти сценарии."
+              }
+            ]
+          }
+        },
+        {
+          "object": "hooks/pre_push_test.py:112",
+          "location": "hooks/pre_push_test.py:112",
+          "observation": "Это запуск настоящего хука отдельным процессом.",
+          "result": "checked",
+          "facts": {
+            "test": [
+              {
+                "location": "hooks/pre_push_test.py:112",
+                "text": "Объявление сценария unittest."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "hooks/pre_push_test.py:118",
+                "text": "Хук запускается отдельным процессом. Сценарий worktree запускает настоящий Git."
+              }
+            ],
+            "unit_selection": [
+              {
+                "location": "hooks/pre_push_test.py:6",
+                "text": "Изолированных тестов функций pre-push нет. Селекторы unittest выбирают компонентные сценарии."
+              }
+            ],
+            "integration_selection": [
+              {
+                "location": "hooks/pre_push_test.py:1",
+                "text": "Запуск python3 -m unittest hooks.pre_push_test исполняет эти сценарии."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/codex_snap_test.py:231",
+          "location": "tools/devkitctl/codex_snap_test.py:231",
+          "observation": "Компонентный запуск съёмщика через shell с дочерней заглушкой codex во временном PATH.",
+          "result": "checked",
+          "facts": {
+            "test": [
+              {
+                "location": "tools/devkitctl/codex_snap_test.py:231",
+                "text": "EOF после запроса квот"
+              }
+            ],
+            "dependency": [
+              {
+                "location": "tools/devkitctl/codex_snap_test.py:93",
+                "text": "Выполняются настоящий съёмщик и локальный процесс-заглушка."
+              }
+            ],
+            "unit_selection": [
+              {
+                "location": "tools/devkitctl/codex_snap_test.py:85",
+                "text": "В классе тестов съёмщика все проверки используют процесс. Изолированного юнит-селектора этих путей нет."
+              }
+            ],
+            "integration_selection": [
+              {
+                "location": "tools/devkitctl/codex_snap_test.py:231",
+                "text": "devkitctl test tools/devkitctl codex_snap_test.CodexSnapTest выбирает класс с обоими стыками."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/codex_snap_test.py:239",
+          "location": "tools/devkitctl/codex_snap_test.py:239",
+          "observation": "Компонентный запуск съёмщика через shell с дочерней заглушкой codex во временном PATH.",
+          "result": "checked",
+          "facts": {
+            "test": [
+              {
+                "location": "tools/devkitctl/codex_snap_test.py:239",
+                "text": "закрытие входа до initialize"
+              }
+            ],
+            "dependency": [
+              {
+                "location": "tools/devkitctl/codex_snap_test.py:93",
+                "text": "Выполняются настоящий съёмщик и локальный процесс-заглушка."
+              }
+            ],
+            "unit_selection": [
+              {
+                "location": "tools/devkitctl/codex_snap_test.py:85",
+                "text": "В классе тестов съёмщика все проверки используют процесс. Изолированного юнит-селектора этих путей нет."
+              }
+            ],
+            "integration_selection": [
+              {
+                "location": "tools/devkitctl/codex_snap_test.py:239",
+                "text": "devkitctl test tools/devkitctl codex_snap_test.CodexSnapTest выбирает класс с обоими стыками."
+              }
+            ]
+          }
+        },
+        {
+          "object": "kit/skills/goal-loop/goal_run_test.py:1797",
+          "location": "kit/skills/goal-loop/goal_run_test.py:1797",
+          "observation": "Компонентный запуск goal-run.py читает запись во временном HOME.",
+          "result": "checked",
+          "facts": {
+            "test": [
+              {
+                "location": "kit/skills/goal-loop/goal_run_test.py:1797",
+                "text": "Тест открытия доработки после ревью."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "kit/skills/goal-loop/goal_run_test.py:1807",
+                "text": "Фикстура создаёт дерево, затем вызывает goal-run.py --work в подпроцессе."
+              }
+            ],
+            "unit_selection": [
+              {
+                "location": "kit/skills/goal-loop/goal_run_test.py:1735",
+                "text": "Изолированного теста выбора файла нет. Чтение через helper вызывает тест цепочки --work."
+              }
+            ],
+            "integration_selection": [
+              {
+                "location": "kit/skills/goal-loop/goal_run_test.py:1797",
+                "text": "python3 -B -m unittest goal_run_test.WorkKeyTests включает нужный сценарий."
+              }
+            ]
+          }
+        }
+      ],
+      "objects": [
+        "hooks/pre_push_test.py:42",
+        "hooks/pre_push_test.py:50",
+        "hooks/pre_push_test.py:55",
+        "hooks/pre_push_test.py:112",
+        "tools/devkitctl/codex_snap_test.py:231",
+        "tools/devkitctl/codex_snap_test.py:239",
+        "kit/skills/goal-loop/goal_run_test.py:1797"
+      ]
+    },
+    {
+      "id": "common-tests:TEST-005",
+      "source": "common-tests",
+      "text": "- **TEST-005.** Тест ставится под конкретную поломку, а не ради покрытия: до его тела назвать правку кода, от которой он покраснеет. Ожидание выводится руками, посчитанное тем же кодом сойдётся при любом его поведении; образец чужого вывода (панель, ответ сервиса, чужой формат) снимается живьём в `testdata`, а сочинённый по памяти закрепляет наше представление и переживает настоящий дефект.\n  Проверяй каждое свойство на самом низком уровне, на котором его можно\n  проверить полностью. Повторяй проверку на другом уровне, если она\n  подтверждает дополнительную гарантию, например корректную передачу данных\n  между компонентами или соблюдение внешнего контракта. Если два теста\n  проверяют одно и то же свойство в одинаковых условиях и ловят один и тот же\n  дефект, оставь повторяющееся утверждение в одном тесте. Сохрани проверки,\n  которые дают отдельную гарантию.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены перечисленные случаи из диффа и их штатные потребители.",
+      "checks": [
+        "strength",
+        "overlap"
+      ],
+      "evidence": [
+        {
+          "object": "kit/skills/goal-loop/goal_run_test.py:1797",
+          "location": "kit/skills/goal-loop/goal_run_test.py:1810",
+          "observation": "Строка этапа задана в утверждении теста независимо от выбора файла.",
+          "result": "checked",
+          "check": "strength",
+          "facts": {
+            "assertion": [
+              {
+                "location": "kit/skills/goal-loop/goal_run_test.py:1810",
+                "text": "Команда после ревью записывает этап доработки.",
+                "quote": "self.assertIn(\"этап = доработка\", self.runs(root))"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "kit/skills/goal-loop/goal_run_test.py:1805",
+                "text": "Сценарий заранее сохраняет завершённое ревью через stagerun.put и читает файл после вызова --work."
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "kit/skills/goal-loop/goal_run_test.py:1742",
+                "text": "При проверке только префикса помощник может первым открыть пустой файл .run.lock."
+              }
+            ]
+          }
+        },
+        {
+          "object": "kit/skills/goal-loop/goal_run_test.py:1797",
+          "location": "kit/skills/goal-loop/goal_run_test.py:1797",
+          "observation": "Вход с завершённым ревью и проверка этапа доработки встречаются только в этом сценарии.",
+          "result": "checked",
+          "check": "overlap",
+          "kind": "single",
+          "facts": {
+            "first": [
+              {
+                "location": "kit/skills/goal-loop/goal_run_test.py:1810",
+                "text": "На диске появился этап доработки.",
+                "quote": "self.assertIn(\"этап = доработка\", self.runs(root))",
+                "related": "kit/skills/goal-loop/goal_run_test.py:1797"
+              }
+            ],
+            "first_level": [
+              {
+                "location": "kit/skills/goal-loop/goal_run_test.py:1797",
+                "text": "Запускается отдельный процесс goal-run.py и читается файл из временного HOME.",
+                "value": "integration"
+              }
+            ],
+            "search": [
+              {
+                "location": "kit/skills/goal-loop/goal_run_test.py:1832",
+                "text": "Поиск test_work_after_review_opens_rework и «этап = доработка» в Python-тестах goal-loop. В юнит-тестах такой проверки нет.",
+                "value": "unit"
+              }
+            ]
+          }
+        },
+        {
+          "object": "hooks/pre_push_test.py:42",
+          "location": "hooks/pre_push_test.py:42",
+          "observation": "Код завершения сравнивается с заданным вручную результатом.",
+          "result": "checked",
+          "check": "strength",
+          "facts": {
+            "assertion": [
+              {
+                "location": "hooks/pre_push_test.py:48",
+                "text": "Код завершения сравнивается с заданным вручную результатом.",
+                "quote": "self.assertEqual(result.returncode, 0, result.stderr)"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "hooks/pre_push_test.py:48",
+                "text": "Результат проверяется у процесса pre-push."
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "hooks/pre_push_test.py:42",
+                "text": "Текстовая разбивка ошибочно делит имя ветки по Unicode-пробелу."
+              }
+            ]
+          }
+        },
+        {
+          "object": "hooks/pre_push_test.py:42",
+          "location": "hooks/pre_push_test.py:42",
+          "observation": "Штатный тест проверяет отдельную ветвь входа Git.",
+          "result": "checked",
+          "check": "overlap",
+          "kind": "single",
+          "facts": {
+            "first": [
+              {
+                "location": "hooks/pre_push_test.py:48",
+                "text": "Код завершения сравнивается с заданным вручную результатом.",
+                "quote": "self.assertEqual(result.returncode, 0, result.stderr)",
+                "related": "hooks/pre_push_test.py:42"
+              }
+            ],
+            "first_level": [
+              {
+                "location": "hooks/pre_push_test.py:42",
+                "text": "Хук запускается отдельно через subprocess.",
+                "value": "component"
+              }
+            ],
+            "search": [
+              {
+                "location": "hooks/pre_push_test.py:10",
+                "text": "Среди тестов хуков нет изолированной проверки этой функции через импорт.",
+                "value": "unit"
+              }
+            ]
+          }
+        },
+        {
+          "object": "hooks/pre_push_test.py:50",
+          "location": "hooks/pre_push_test.py:50",
+          "observation": "Код завершения сравнивается с заданным вручную результатом.",
+          "result": "checked",
+          "check": "strength",
+          "facts": {
+            "assertion": [
+              {
+                "location": "hooks/pre_push_test.py:53",
+                "text": "Код завершения сравнивается с заданным вручную результатом.",
+                "quote": "self.assertEqual(result.returncode, 0, result.stderr)"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "hooks/pre_push_test.py:53",
+                "text": "Результат проверяется у процесса pre-push."
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "hooks/pre_push_test.py:50",
+                "text": "Разбивка слева считает часть выражения ревизии самостоятельным полем."
+              }
+            ]
+          }
+        },
+        {
+          "object": "hooks/pre_push_test.py:50",
+          "location": "hooks/pre_push_test.py:50",
+          "observation": "Штатный тест проверяет отдельную ветвь входа Git.",
+          "result": "checked",
+          "check": "overlap",
+          "kind": "single",
+          "facts": {
+            "first": [
+              {
+                "location": "hooks/pre_push_test.py:53",
+                "text": "Код завершения сравнивается с заданным вручную результатом.",
+                "quote": "self.assertEqual(result.returncode, 0, result.stderr)",
+                "related": "hooks/pre_push_test.py:50"
+              }
+            ],
+            "first_level": [
+              {
+                "location": "hooks/pre_push_test.py:50",
+                "text": "Хук запускается отдельно через subprocess.",
+                "value": "component"
+              }
+            ],
+            "search": [
+              {
+                "location": "hooks/pre_push_test.py:10",
+                "text": "Среди тестов хуков нет изолированной проверки этой функции через импорт.",
+                "value": "unit"
+              }
+            ]
+          }
+        },
+        {
+          "object": "hooks/pre_push_test.py:55",
+          "location": "hooks/pre_push_test.py:55",
+          "observation": "Код завершения сравнивается с заданным вручную результатом.",
+          "result": "checked",
+          "check": "strength",
+          "facts": {
+            "assertion": [
+              {
+                "location": "hooks/pre_push_test.py:64",
+                "text": "Код завершения сравнивается с заданным вручную результатом.",
+                "quote": "self.assertEqual(result.returncode, 1)"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "hooks/pre_push_test.py:64",
+                "text": "Результат проверяется у процесса pre-push."
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "hooks/pre_push_test.py:55",
+                "text": "Если проверка числа полей исчезнет, пустые части неполной записи попадут на обычный путь."
+              },
+              {
+                "location": "hooks/pre_push_test.py:59",
+                "text": "Если убрать проверку OID, пробел внутри исходного выражения даст четыре части и хук вернёт 0 при отсутствующем последнем поле."
+              }
+            ]
+          }
+        },
+        {
+          "object": "hooks/pre_push_test.py:55",
+          "location": "hooks/pre_push_test.py:55",
+          "observation": "Штатный тест проверяет отдельную ветвь входа Git.",
+          "result": "checked",
+          "check": "overlap",
+          "kind": "single",
+          "facts": {
+            "first": [
+              {
+                "location": "hooks/pre_push_test.py:64",
+                "text": "Код завершения сравнивается с заданным вручную результатом.",
+                "quote": "self.assertEqual(result.returncode, 1)",
+                "related": "hooks/pre_push_test.py:55"
+              }
+            ],
+            "first_level": [
+              {
+                "location": "hooks/pre_push_test.py:55",
+                "text": "Хук запускается отдельно через subprocess.",
+                "value": "component"
+              }
+            ],
+            "search": [
+              {
+                "location": "hooks/pre_push_test.py:10",
+                "text": "Среди тестов хуков нет изолированной проверки этой функции через импорт.",
+                "value": "unit"
+              }
+            ]
+          }
+        },
+        {
+          "object": "hooks/pre_push_test.py:112",
+          "location": "hooks/pre_push_test.py:112",
+          "observation": "Код завершения сравнивается с заданным вручную результатом.",
+          "result": "checked",
+          "check": "strength",
+          "facts": {
+            "assertion": [
+              {
+                "location": "hooks/pre_push_test.py:129",
+                "text": "Код завершения сравнивается с заданным вручную результатом.",
+                "quote": "self.assertEqual(result.returncode, 1)"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "hooks/pre_push_test.py:129",
+                "text": "Результат проверяется у процесса pre-push."
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "hooks/pre_push_test.py:112",
+                "text": "Конвертация CR в LF скрывает файл доски из общего git-каталога."
+              }
+            ]
+          }
+        },
+        {
+          "object": "hooks/pre_push_test.py:112",
+          "location": "hooks/pre_push_test.py:112",
+          "observation": "Штатный тест проверяет отдельную ветвь входа Git.",
+          "result": "checked",
+          "check": "overlap",
+          "kind": "single",
+          "facts": {
+            "first": [
+              {
+                "location": "hooks/pre_push_test.py:129",
+                "text": "Код завершения сравнивается с заданным вручную результатом.",
+                "quote": "self.assertEqual(result.returncode, 1)",
+                "related": "hooks/pre_push_test.py:112"
+              }
+            ],
+            "first_level": [
+              {
+                "location": "hooks/pre_push_test.py:112",
+                "text": "Хук запускается отдельно через subprocess.",
+                "value": "component"
+              }
+            ],
+            "search": [
+              {
+                "location": "hooks/pre_push_test.py:10",
+                "text": "Среди тестов хуков нет изолированной проверки этой функции через импорт.",
+                "value": "unit"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/codex_snap_test.py:231",
+          "location": "tools/devkitctl/codex_snap_test.py:231",
+          "observation": "Съёмщик теряет EOF-диагностику, завершает процесс кодом 0 или выдаёт снимок на отказе.",
+          "result": "checked",
+          "check": "strength",
+          "facts": {
+            "assertion": [
+              {
+                "location": "tools/devkitctl/codex_snap_test.py:235",
+                "text": "Причина отказа проверяется по выводу процесса.",
+                "quote": "self.assertIn(\"вышел\", out, out)"
+              },
+              {
+                "location": "tools/devkitctl/codex_snap_test.py:234",
+                "text": "Утверждается ненулевой код.",
+                "quote": "self.assertNotEqual(rc, 0, \"смерть процесса прошла молча: %s\" % out)"
+              },
+              {
+                "location": "tools/devkitctl/codex_snap_test.py:236",
+                "text": "Форматный заголовок подтверждает нежелательную печать снимка.",
+                "quote": "self.assertNotIn(\"taken =\", out, out)"
+              },
+              {
+                "location": "tools/devkitctl/codex_snap_test.py:237",
+                "text": "Недельное окно тоже проверяется отдельно.",
+                "quote": "self.assertNotIn(\"week_all\", out, out)"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/devkitctl/codex_snap_test.py:93",
+                "text": "Проверяются код, stdout и stderr процесса shell."
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "tools/devkitctl/codex_snap_test.py:231",
+                "text": "Съёмщик теряет EOF-диагностику, завершает процесс кодом 0 или выдаёт снимок на отказе."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/codex_snap_test.py:231",
+          "location": "tools/devkitctl/codex_snap_test.py:231",
+          "observation": "Оба этапа обмена проверяются на разных ответах заглушки. Изолированного теста соответствующего отказа в Python-съёмщике нет.",
+          "result": "checked",
+          "check": "overlap",
+          "kind": "single",
+          "facts": {
+            "first": [
+              {
+                "location": "tools/devkitctl/codex_snap_test.py:235",
+                "text": "Диагностика на выходе процесса.",
+                "quote": "self.assertIn(\"вышел\", out, out)",
+                "related": "tools/devkitctl/codex_snap_test.py:231"
+              }
+            ],
+            "first_level": [
+              {
+                "location": "tools/devkitctl/codex_snap_test.py:93",
+                "text": "Штатный съёмщик и тестовый дочерний процесс.",
+                "value": "component"
+              }
+            ],
+            "search": [
+              {
+                "location": "tools/devkitctl/codex_snap_test.py:85",
+                "text": "Селектор класса включает успешный обмен, EOF, отказ записи и повреждённый ответ. Для двух диагностик нет отдельной изолированной проверки.",
+                "value": "unit"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/codex_snap_test.py:239",
+          "location": "tools/devkitctl/codex_snap_test.py:239",
+          "observation": "Съёмщик теряет диагностику записи, завершает процесс кодом 0 или выдаёт снимок на отказе.",
+          "result": "checked",
+          "check": "strength",
+          "facts": {
+            "assertion": [
+              {
+                "location": "tools/devkitctl/codex_snap_test.py:243",
+                "text": "Причина отказа проверяется по выводу процесса.",
+                "quote": "self.assertIn(\"записать в app-server не вышло\", out, out)"
+              },
+              {
+                "location": "tools/devkitctl/codex_snap_test.py:242",
+                "text": "Утверждается ненулевой код.",
+                "quote": "self.assertNotEqual(rc, 0, out)"
+              },
+              {
+                "location": "tools/devkitctl/codex_snap_test.py:244",
+                "text": "Форматный заголовок подтверждает нежелательную печать снимка.",
+                "quote": "self.assertNotIn(\"taken =\", out, out)"
+              },
+              {
+                "location": "tools/devkitctl/codex_snap_test.py:245",
+                "text": "Недельное окно тоже проверяется отдельно.",
+                "quote": "self.assertNotIn(\"week_all\", out, out)"
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/devkitctl/codex_snap_test.py:93",
+                "text": "Проверяются код, stdout и stderr процесса shell."
+              }
+            ],
+            "failure_case": [
+              {
+                "location": "tools/devkitctl/codex_snap_test.py:239",
+                "text": "Съёмщик теряет диагностику записи, завершает процесс кодом 0 или выдаёт снимок на отказе."
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/devkitctl/codex_snap_test.py:239",
+          "location": "tools/devkitctl/codex_snap_test.py:239",
+          "observation": "Оба этапа обмена проверяются на разных ответах заглушки. Изолированного теста соответствующего отказа в Python-съёмщике нет.",
+          "result": "checked",
+          "check": "overlap",
+          "kind": "single",
+          "facts": {
+            "first": [
+              {
+                "location": "tools/devkitctl/codex_snap_test.py:243",
+                "text": "Диагностика на выходе процесса.",
+                "quote": "self.assertIn(\"записать в app-server не вышло\", out, out)",
+                "related": "tools/devkitctl/codex_snap_test.py:239"
+              }
+            ],
+            "first_level": [
+              {
+                "location": "tools/devkitctl/codex_snap_test.py:93",
+                "text": "Штатный съёмщик и тестовый дочерний процесс.",
+                "value": "component"
+              }
+            ],
+            "search": [
+              {
+                "location": "tools/devkitctl/codex_snap_test.py:85",
+                "text": "Селектор класса включает успешный обмен, EOF, отказ записи и повреждённый ответ. Для двух диагностик нет отдельной изолированной проверки.",
+                "value": "unit"
+              }
+            ]
+          }
+        }
+      ],
+      "objects": [
+        "kit/skills/goal-loop/goal_run_test.py:1797",
+        "hooks/pre_push_test.py:42",
+        "hooks/pre_push_test.py:50",
+        "hooks/pre_push_test.py:55",
+        "hooks/pre_push_test.py:112",
+        "tools/devkitctl/codex_snap_test.py:231",
+        "tools/devkitctl/codex_snap_test.py:239"
+      ]
+    },
+    {
+      "id": "common-tests:TEST-006",
+      "source": "common-tests",
+      "text": "- **TEST-006.** Перед тем как считать правку закрытой, прогнать по ней типовые мутации (не та константа, сдвинутая граница, не та ветка, пропавший побочный эффект, пустой возврат, снятая проверка на пустой ввод) и убедиться, что на каждой падает хоть один тест. Для новой функциональности это и есть замена краснеющему прогону, старого кода с багом у неё нет; разбор с примерами в `tools/regcheck/README.md`.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены перечисленные случаи из диффа и их штатные потребители.",
+      "evidence": [
+        {
+          "object": "hooks/pre_push_test.py:42",
+          "location": "hooks/pre_push_test.py:42",
+          "observation": "Снимок de9dee1e3 служит отрицательным контролем текстовой разбивки.",
+          "result": "checked"
+        },
+        {
+          "object": "hooks/pre_push_test.py:112",
+          "location": "hooks/pre_push_test.py:112",
+          "observation": "Снимок de9dee1e3 служит отрицательным контролем текстового чтения пути.",
+          "result": "checked"
+        },
+        {
+          "object": "hooks/pre_push_test.py:59",
+          "location": "hooks/pre_push_test.py:59",
+          "observation": "Прежняя проверка числа полей без OID подтверждена как отрицательный контроль.",
+          "result": "checked"
+        },
+        {
+          "object": "tools/devkitctl/codex_snap_test.py:231",
+          "location": "tools/devkitctl/codex_snap_test.py:231",
+          "observation": "При замене ненулевого кода нулём, обмене причинами и печати заголовка снимка тест падал на соответствующем утверждении.",
+          "result": "checked"
+        },
+        {
+          "object": "tools/devkitctl/codex_snap_test.py:239",
+          "location": "tools/devkitctl/codex_snap_test.py:239",
+          "observation": "При замене ненулевого кода нулём, обмене причинами и печати заголовка снимка тест падал на соответствующем утверждении.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-tests:TEST-007",
+      "source": "common-tests",
+      "text": "- **TEST-007.** Где поведение завязано на время, гонки или отмену, тест делать детерминированным (мок-часы вроде `tokio::time::pause`, каналы, барьеры, ручная прокрутка), а не `sleep` наугад: флаки-тест хуже отсутствия теста.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены перечисленные случаи из диффа и их штатные потребители.",
+      "evidence": [
+        {
+          "object": "tools/devkitctl/codex_snap_test.py:231",
+          "location": "tools/devkitctl/codex_snap_test.py:231",
+          "observation": "Порядок определяется ответом initialize и чтением запроса, поэтому задержка по таймеру не используется.",
+          "result": "checked"
+        },
+        {
+          "object": "tools/devkitctl/codex_snap_test.py:239",
+          "location": "tools/devkitctl/codex_snap_test.py:239",
+          "observation": "Порядок определяется ответом initialize и чтением запроса, поэтому задержка по таймеру не используется.",
+          "result": "checked"
+        },
+        {
+          "object": "kit/skills/goal-loop/goal_run_test.py:1742",
+          "location": "kit/skills/goal-loop/goal_run_test.py:1742",
+          "observation": "Запись и замок имеют разные суффиксы. Отбор не зависит от порядка перечисления файлов ОС.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-tests:TEST-008",
+      "source": "common-tests",
+      "text": "- **TEST-008.** Часть слоёв сознательно не покрывается юнитами (например, тонкий UI), если бизнес-логика вынесена и протестирована ниже. Такие исключения фиксируются в проектном `AGENTS.md`, а не подразумеваются по умолчанию.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Новых исключений из тестового покрытия нет. Затронутые границы проверяются процессами в штатных сюитах.",
+      "evidence": []
+    },
+    {
+      "id": "common-tests:TEST-009",
+      "source": "common-tests",
+      "text": "- **TEST-009.** Подмена дома (`HOME`) в общем `setup(t)` или `TestMain` защищает от одной беды. Прогон пишет фикстуры в боевой `~/.devkit/runs` машины вместо временного каталога теста (случай DK-818, `tools/taskctl` за сутки оставил там сотни файлов). Сюита с `TestMain` добавляет к своей подмене хоть один рубеж, а без `TestMain` заводит его этой же строкой: `os.Exit(runsguard.Guard(m))` из `internal/runsguard` считает файлы боевого каталога до и после `m.Run()`. Прогон валится, если новый файл всё же появился, а имена стоят в сообщении.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены перечисленные случаи из диффа и их штатные потребители.",
+      "evidence": [
+        {
+          "object": "tools/devkitctl/codex_snap_test.py:231",
+          "location": "tools/devkitctl/codex_snap_test.py:231",
+          "observation": "testenv заменяет HOME на пустой каталог. codex и PATH готовятся в отдельном временном дереве, снимаемом при очистке.",
+          "result": "checked"
+        },
+        {
+          "object": "tools/devkitctl/codex_snap_test.py:239",
+          "location": "tools/devkitctl/codex_snap_test.py:239",
+          "observation": "testenv заменяет HOME на пустой каталог. codex и PATH готовятся в отдельном временном дереве, снимаемом при очистке.",
+          "result": "checked"
+        },
+        {
+          "object": "kit/skills/goal-loop/goal_run_test.py:1736",
+          "location": "kit/skills/goal-loop/goal_run_test.py:1736",
+          "observation": "Helper читает каталог home стенда. Проверка завершения этапа не использует реальный HOME.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "project-architecture:block-0fc945667d2dd2f2",
+      "source": "project-architecture",
+      "text": "# Архитектура devkit",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок или вводный абзац с отсылкой к правилам. Проверка по конкретным пунктам этого раздела.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-0a6d5f937b6744cf",
+      "source": "project-architecture",
+      "text": "Проектные правила дополняют общий стандарт [RULES.architecture.md](../RULES.architecture.md).\nПри изменении кода проверяются оба уровня.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок или вводный абзац с отсылкой к правилам. Проверка по конкретным пунктам этого раздела.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-927d754447cbe51a",
+      "source": "project-architecture",
+      "text": "## Границы",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок или вводный абзац с отсылкой к правилам. Проверка по конкретным пунктам этого раздела.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-bd4bce11068e7b08",
+      "source": "project-architecture",
+      "text": "- Пять каталогов верхнего уровня и граница языков go/python/sh расписаны\n  в [README.md](../README.md), раздел «Раскладка». Текст живёт в одном\n  месте, здесь не дублируется.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены перечисленные случаи из диффа и их штатные потребители.",
+      "evidence": [
+        {
+          "object": "hooks/pre-push:1",
+          "location": "hooks/pre-push:1",
+          "observation": "Python-точка входа подходит границе README, doctor --layout зелёный.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "project-architecture:block-76ff3ff8f504faa3",
+      "source": "project-architecture",
+      "text": "- Устройство дашборда это пакеты по доменам (chats, board, sessions, runs,\n  quota и другие), решено человеком 2026-10-06 в развилке DK-1265. Домен\n  ходит в домен через явные точки входа, внутренности с маленькой буквы\n  наружу не видны. До конца переезда старые семьи файлов живут в корне\n  каталога, переезд идёт задачами DK-1265 и DK-1266. Карта кластеров держит\n  [docs/map.md](map.md).",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Пункт регулирует дашборд. Затронутые входы запускаются Git, стендом goal-loop и съёмщиком квот вне дашборда.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-1086535d7c6e2d47",
+      "source": "project-architecture",
+      "text": "- Маршруты HTTP дашборда собраны в одном месте, handler() в\n  `tools/dashboard/server.go`. Хендлеры лежат в доменных файлах с именами\n  handle*, логика живёт рядом с хендлером в том же пакете. Сервер считает,\n  клиент только рисует, разбор в LLD DK-112.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Пункт регулирует дашборд. Затронутые входы запускаются Git, стендом goal-loop и съёмщиком квот вне дашборда.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-3795ec1243732caa",
+      "source": "project-architecture",
+      "text": "- Строки доски дашборд сам не правит. Доску он читает, двигает строку\n  поднятый им конвейер. Своей базы у дашборда нет, источник правды это\n  доска и утилиты (LLD DK-112).",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Пункт регулирует дашборд. Затронутые входы запускаются Git, стендом goal-loop и съёмщиком квот вне дашборда.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-21a8892967ce47cf",
+      "source": "project-architecture",
+      "text": "- Общий каркас `internal` дашборд импортирует: sessions, chat, taskhead,\n  works и другие. Локальная копия при живом пакете в `internal` это\n  находка ревью. Сейчас это прямой вызов git при готовом `internal/gitrun`,\n  собрано в DK-1268.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Пункт регулирует дашборд. Затронутые входы запускаются Git, стендом goal-loop и съёмщиком квот вне дашборда.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-7257b758a71b0e0f",
+      "source": "project-architecture",
+      "text": "- Замены известных прежних моделей для нового выбора чата лежат в\n  `internal/modelcatalog`. Дашборд применяет их к списку моделей чата,\n  сохраняя ярус, подписку и глубину. Назначения фоновых агентов остаются\n  прежними. Новые запросы выбора и продолжения чата проверяются по той же замене.\n  Исторический ID хранится в записи чата до явной смены модели; подпись\n  прежней версии не становится вариантом меню (DK-1736).",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Пункт регулирует дашборд. Затронутые входы запускаются Git, стендом goal-loop и съёмщиком квот вне дашборда.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-feefa59680bc01df",
+      "source": "project-architecture",
+      "text": "## Инварианты",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок или вводный абзац с отсылкой к правилам. Проверка по конкретным пунктам этого раздела.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-df103c9ebbc1dbc2",
+      "source": "project-architecture",
+      "text": "- Ответы API дашборда идут через единственный writeJSON\n  (`tools/dashboard/server.go`), транскрипты разбираются единственным\n  parseReplies (`tools/dashboard/sessions.go`), обращения к taskctl\n  сходятся в воронку taskctlDo -> runProc (`tools/dashboard/tasks.go`).",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Пункт регулирует дашборд. Затронутые входы запускаются Git, стендом goal-loop и съёмщиком квот вне дашборда.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-b9d12cba420d16a2",
+      "source": "project-architecture",
+      "text": "- Вставка текстовой разметки вызова в реплике агента сворачивается карточкой\n  хода там же, в parseReplies (DK-1378): внешний шлюз модели отдаёт вызов\n  текстом, а лента показывает его как настоящий tool_use. Слова вокруг\n  остаются репликой, текст человека и выводы инструментов не трогаются.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Пункт регулирует дашборд. Затронутые входы запускаются Git, стендом goal-loop и съёмщиком квот вне дашборда.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-746f66466c253955",
+      "source": "project-architecture",
+      "text": "- Поверхность чата дашборда несёт только разговор: реплики, их оформление и\n  одно поле ввода. Взаимодействие с человеком живёт внутри реплик (галочки\n  вопросов, DK-864) либо на экране записи, служебные ручки вроде решения цели\n  задачам и строки диспетчеру цели кнопок и плашек в чате не получают. Шапка\n  чата называет одну запись, состав задач цели виден на экране цели (DK-1484).",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Пункт регулирует дашборд. Затронутые входы запускаются Git, стендом goal-loop и съёмщиком квот вне дашборда.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-0dbd06239e17144d",
+      "source": "project-architecture",
+      "text": "- Ожидание согласия на груминг проверяется по показанному PreparedQuestion\n  командой `taskctl draft prepared check-ask`. Вместе с ним проверяются состояние\n  сессии и отсутствие других выполняющихся вызовов инструментов и дочерних\n  работ. Одного `waiting` или наличия старого Ask недостаточно. В этом состоянии доступно\n  подтверждение с формы, а анимация вычисления и «Стоп» не показываются.\n  Одновременные проверки используют общий лимит taskctl и один запрос по ключу;\n  готовый ответ для следующего опроса не сохраняется. После фактического\n  согласия связь со старым вопросом клиента проверяется по ID вызова и квитанции.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Пункт регулирует дашборд. Затронутые входы запускаются Git, стендом goal-loop и съёмщиком квот вне дашборда.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-5de64d5a648b5902",
+      "source": "project-architecture",
+      "text": "- Для обычной и подготовленной задачи используется общая полная форма taskForm\n  (`tools/dashboard/static/app.js`). Подготовленная задача отличается\n  возможностями запуска и чата, адаптером сохранения и ссылкой на исходник.\n  Удаление, приписка и отсрочка входят во внутренний план разбора и видны\n  в тексте заключения на форме исходника. Отдельных форм задач для них нет.\n  Агент создаёт подготовленные задачи при сохранении плана. Пользователь\n  может править существующие описания. «Состав разбора» вычисляется из всех\n  структурированных действий и показан отдельно от сохранённого текста агента.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Пункт регулирует дашборд. Затронутые входы запускаются Git, стендом goal-loop и съёмщиком квот вне дашборда.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-0bf4f9875e4b3d7e",
+      "source": "project-architecture",
+      "text": "- Разделы содержимого формы черновика используют общий `formContentBlock`\n  на основе `dfield` с подписью `legend` на границе рамки. Порядок разделов,\n  состояния с результатами и без них, отступы и правила расширения описаны\n  в [README дашборда](../tools/dashboard/README.md#единые-блоки-формы-черновика).\n  Новые разделы этой формы добавляются через тот же компонент.\n  В поле мысли разные пользователи оставляют замечания до появления результата.\n  После сохранения результата новые замечания идут через тот же «Чат разбора».\n  Прежние мысли остаются в исходнике. Общий признак `draftproposal.HasGroomResult`\n  используется формой и командой записи мысли; готовность комплекта и согласие\n  проверяются отдельно. При пустом prepared-файле и после первой ошибки без\n  результата поле остаётся доступным. Запись мысли из устаревшей формы после\n  появления результата завершается отказом.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Пункт регулирует дашборд. Затронутые входы запускаются Git, стендом goal-loop и съёмщиком квот вне дашборда.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-476dd1b8dd952be1",
+      "source": "project-architecture",
+      "text": "- Новая память процесса дашборда получает свой замок или ложится под\n  s.mu сервера. Порядок замков прокомментирован у объявления в\n  `tools/dashboard/server.go`. Приём memo-кэша не пишется руками заново,\n  сведение мест в общий тип собрано в DK-1268.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Пункт регулирует дашборд. Затронутые входы запускаются Git, стендом goal-loop и съёмщиком квот вне дашборда.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-c8be7a833c89c0e8",
+      "source": "project-architecture",
+      "text": "- Чаты всех подписок, включая подписку по умолчанию, поднимаются обёрткой\n  `agentctl exec` (DK-1271): путь клиента не зависит от окружения serve и\n  сохраняется после рестарта launchd-агента. Генератор plist кладёт ту же обёртку,\n  при пустом машинном слое команда завершается отказом с подсказкой `devkitctl doctor --fix`.\n  Источник профилей сообщает сама `agentctl harness --json` абсолютным полем\n  `profile_dir`. Общая `launchEnv` закрепляет его корень через `DEVKIT_HOME`\n  из кэша раскладки. Рабочее дерево задачи сохраняет cwd и проектный слой,\n  но его старый каталог профилей не подменяет источник предварительной проверки.\n  Харнес чужого протокола поднимается той же обёрткой без пар окружения: его\n  клиент ходит штатным входом из собственного каталога, и пустая машинная секция\n  для него штатна.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Пункт регулирует дашборд. Затронутые входы запускаются Git, стендом goal-loop и съёмщиком квот вне дашборда.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-5498fb31c267de6c",
+      "source": "project-architecture",
+      "text": "- Подписка чужого протокола (ключ protocol профиля харнеса) идёт в чате дорогой\n  app-server, а не tmux (`tools/dashboard/appserver.go` и `appchat.go`, DK-1695).\n  Клиент поднимается процессом с обменом JSONL той же обёрткой `agentctl exec`,\n  лента разговора живёт файлом на стороне дашборда, и tmux-механика её не\n  касается. Ход помечается занятым до отправки реплики. Уведомление о его\n  завершении снимает занятость. Смерть процесса записывается в ленту.\n  Уточнение в обычном чате передаётся через `turn/steer` с ID текущего хода.\n  Если прежний ход завершился, уточнение передаётся следующим ходом той же\n  нити. После отказа `turn/steer` завершение подтверждает уведомление\n  о ходе или состояние `idle` нити.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Пункт регулирует дашборд. Затронутые входы запускаются Git, стендом goal-loop и съёмщиком квот вне дашборда.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-cb2e71352723d930",
+      "source": "project-architecture",
+      "text": "- Финальный ответ обычного чата Codex передаёт дашборду текст для ленты\n  и исход хода через `turn/start.outputSchema`. Только подтверждённое\n  ожидание операции сохраняет билет. Ход и поколение билета сверяются\n  с историей исходной нити при восстановлении или повторной доставке.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Пункт регулирует дашборд. Затронутые входы запускаются Git, стендом goal-loop и съёмщиком квот вне дашборда.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-e1cbb364be7ea5ec",
+      "source": "project-architecture",
+      "text": "- Кнопка «Выполнить» у задачи на Codex использует app-server как носитель\n  проходов штатной `task-run.py` (`tools/dashboard/apptask.go`). Общие\n  `taskhead` и `taskstate` сохраняют замок и состояние запуска. Частный Unix-сокет\n  передаёт заказ и результат прохода; JSONL клиента и история остаются в\n  существующих `appSpawn`, `appNote` и ленте чата. Результат основного хода\n  принимается только при совпадении ID нити и хода. Через 30 минут без\n  событий работы дашборд сверяет состояние нити через `thread/read`.\n  Активный статус даёт ещё одно окно до 60 минут от последнего события\n  работы. Подтверждение уточнения не сдвигает этот срок. Обе сверки\n  принимают подтверждённый исход хода. Если ход активен и при второй\n  сверке, дашборд записывает причину в ленту и завершает процесс Codex.\n  Затем он передаёт оболочке код 75. После выхода оболочки штатное\n  восстановление может продолжить работу в прежней нити. Квитанции\n  принятых уточнений остаются в очереди доставки. Дашборд использует этот\n  носитель для профиля `protocol=codex`. Остальные запуски идут через `[head]`.\n  Все новые и возобновлённые чаты Codex используют `workspace-write`,\n  `on-request` и `auto_review`. Принятые настройки проверяются до отправки хода.\n  Права рабочего запуска проверяются отдельно от политики доступа.\n  Реплика в его прежний чат незакрытой задачи поднимает\n  однопроходное продолжение через тот же `taskhead.Raise` и общий замок.\n  Происхождение чата сверяется с `taskstate` и сохранёнными корнем, ID запуска\n  и ID чата. Для старых записей нужны совпадающие PID, модель, подписка и\n  назначение чата от запуска работы. Обычный и вручную привязанный чат\n  работает без токена замка. Закрытая задача продолжает обычный разговор\n  с той же политикой доступа и без токена. Недоступная задача и сменившийся\n  запуск приводят\n  к видимому отказу.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Пункт регулирует дашборд. Затронутые входы запускаются Git, стендом goal-loop и съёмщиком квот вне дашборда.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-71784a34afa7d0ad",
+      "source": "project-architecture",
+      "text": "- Сеть в дашборде знают два места. Это пуш правки доски (commitDocs в\n  `tools/dashboard/board.go`) и фоновый догон чекаутов проектов из origin\n  (`tools/dashboard/catchup.go`, DK-1414). Догон делает только fetch и\n  fast-forward, гарды чистого дерева и главного ствола держат местную работу.\n  Чтение доски через taskctl сети не ходит, позиция записана у самой утилиты.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Пункт регулирует дашборд. Затронутые входы запускаются Git, стендом goal-loop и съёмщиком квот вне дашборда.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-9c814a6998496b37",
+      "source": "project-architecture",
+      "text": "- Всякий подъём процесса в дереве дашборда называет рабочий каталог (DK-1373):\n  без него процесс под launchd наследует корень файловой системы, обходит\n  защищённые папки macOS и поднимает диалоги доступа на имя дашборда. Каталогом\n  служит служебный пустой каталог `internal/clientdir`, каталог команды у\n  `agentctl exec`, «-c» у tmux-сессий и WorkingDirectory у launchd-агентов.\n  Новую дорогу запуска без каталога ловит сторож TestLaunchSitesNameDir\n  (`tools/dashboard/launchdir_test.go`) прогоном, а не диалогами на машине.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Пункт регулирует дашборд. Затронутые входы запускаются Git, стендом goal-loop и съёмщиком квот вне дашборда.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-3fe8e64fa2671774",
+      "source": "project-architecture",
+      "text": "## Куда кладётся новое",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок или вводный абзац с отсылкой к правилам. Проверка по конкретным пунктам этого раздела.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-e81a11204b6858d1",
+      "source": "project-architecture",
+      "text": "- Место для нового файла, каталога или команды держит [README.md](../README.md),\n  раздел «Раскладка», с белым списком каталогов и границей языков.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены перечисленные случаи из диффа и их штатные потребители.",
+      "evidence": [
+        {
+          "object": "hooks/pre-push:1",
+          "location": "hooks/pre-push:1",
+          "observation": "Сохранён путь хуков из README. Python используется до сборки Go-утилит.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "project-architecture:block-20ac10a7a0b37556",
+      "source": "project-architecture",
+      "text": "- Новый домен дашборда заводится пакетом в `tools/dashboard/<домен>/`, файлы\n  домена лежат в нём. Правки старых семей до переезда остаются в их файлах.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Пункт регулирует дашборд. Затронутые входы запускаются Git, стендом goal-loop и съёмщиком квот вне дашборда.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-ff0f6ffb10430dcc",
+      "source": "project-architecture",
+      "text": "## Восстановление исчезнувшего конвейера",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок или вводный абзац с отсылкой к правилам. Проверка по конкретным пунктам этого раздела.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-414cfee6ece27659",
+      "source": "project-architecture",
+      "text": "`taskhead.Raise` создаёт ID нового запуска до подъёма клиента. Оболочка\nподтверждает ID своим PID после принятия замка. Состояние остановки и запуска\nхранится вне временного замка задачи. Ключ состоит из канонического корня\nи ID задачи, запись атомарна и синхронизирована на диск вместе с каталогом.\nОстановка из дашборда и новый запуск используют общий замок этого состояния.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Пункт описывает восстановление исчезнувшего конвейера. Правка goal-loop меняет только чтение этапа в тесте, без изменения восстановления.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-2896dde8774e1968",
+      "source": "project-architecture",
+      "text": "`recovery.py` восстанавливает только подтверждённо погибшего владельца.\nОбщий замок машины ограничивает одновременные попытки, отдельный журнал\nсохраняет расход до внешнего действия. Повреждённый журнал, неизвестная\nидентичность и недоступная квота запрещают запуск. Модель и подписка\nпередаются явно из исходного запуска.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Пункт описывает восстановление исчезнувшего конвейера. Правка goal-loop меняет только чтение этапа в тесте, без изменения восстановления.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-94b25098e47c91a3",
+      "source": "project-architecture",
+      "text": "Старый журнал оболочки содержит время с точностью до секунды. При совпадении\nсекунды записи и старта дашборд сообщает о неопределённости в исходном чате.\nВосстановление, общий подъём и дежурный ждут подтверждения поколения.\nЖурнал разбирает `taskstate.py`. Дашборд и общий Go-подъём вызывают этот\nразбор через `recovery.py app-legacy`. Python-сторожок вызывает его напрямую.\nВ сохранённом времени старта `Z` и `+00:00` означают UTC. Оба варианта\nчитаются на системном Python 3.9.\nВремя изменения файла сравнивается со стартом в целых наносекундах.\nОшибка чтения удерживает только эту задачу и сообщает причину.\nЗапись о подъёме в более позднюю секунду подтверждает проход, а запись о его\nзавершении снимает удержание. Для неоднозначного подъёма одной записи\nо завершении недостаточно.\nПереход нужен для рабочих запусков, которые начались до сохранения поля\nAppChat. Совместимый разбор можно удалить после того, как такие запуски\nбудут перенесены в машинное состояние, завершены или разобраны вручную.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Пункт описывает восстановление исчезнувшего конвейера. Правка goal-loop меняет только чтение этапа в тесте, без изменения восстановления.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-2ec33a7fa97caf04",
+      "source": "project-architecture",
+      "text": "Подтверждение содержит корень, задачу, попытку, новый ID запуска и PID.\nЕго пишет рабочая оболочка по новому действию собственной сессии. Закрытие\nинцидента повторно сверяет подтверждение под замком состояния задачи.\nОперационный вход и изолированный прогон описаны в\n[документации дежурного](../tools/devkitctl/README.md#первый-запуск-восстановления).",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Пункт описывает восстановление исчезнувшего конвейера. Правка goal-loop меняет только чтение этапа в тесте, без изменения восстановления.",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-8bfebc193cc45790",
+      "source": "project-style",
+      "text": "# Стиль devkit",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок или вводный абзац с отсылкой к правилам. Проверка по конкретным пунктам этого раздела.",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-2f21840e1463a01e",
+      "source": "project-style",
+      "text": "Проектные правила дополняют общий стандарт [RULES.style.md](../RULES.style.md).\nПри изменении кода проверяются оба уровня.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок или вводный абзац с отсылкой к правилам. Проверка по конкретным пунктам этого раздела.",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-9c4dd47968139c01",
+      "source": "project-style",
+      "text": "## Ошибки и отказы",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок или вводный абзац с отсылкой к правилам. Проверка по конкретным пунктам этого раздела.",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-88e50c4f780c246c",
+      "source": "project-style",
+      "text": "- Проверочная утилита печатает находки построчно в stdout. Код выхода\n  разделяет три исхода: 0 чисто, 1 находки, 2 ошибка запуска. Образец\n  `tools/devkitctl/describe.py`.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Правило относится к отчёту диагностической утилиты с тремя исходами. Хук возвращает допуск либо отказ по отдельному правилу.",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-2212761035e243fb",
+      "source": "project-style",
+      "text": "- Рубеж hook-а отказывает строкой в stderr. Строка называет симптом и несёт\n  готовую замену команды. Образец `hooks/check-cd-compound.py`.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены перечисленные случаи из диффа и их штатные потребители.",
+      "evidence": [
+        {
+          "object": "hooks/pre-push:98",
+          "location": "hooks/pre-push:98",
+          "observation": "При отказе строка в stderr указывает публикацию через shipctl и отправку доски через taskctl.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "project-style:block-41b95475184c2aef",
+      "source": "project-style",
+      "text": "## Раскладка тестов",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок или вводный абзац с отсылкой к правилам. Проверка по конкретным пунктам этого раздела.",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-519646d7d9f951be",
+      "source": "project-style",
+      "text": "- Тест лежит рядом с модулем. Имя `<модуль>_test.py` у python,\n  `_test.go` у go. Общего файла тестов на несколько модулей нет.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены перечисленные случаи из диффа и их штатные потребители.",
+      "evidence": [
+        {
+          "object": "hooks/pre_push_test.py:1",
+          "location": "hooks/pre_push_test.py:1",
+          "observation": "Тест лежит у одноимённого хука и найден unittest.",
+          "result": "checked"
+        },
+        {
+          "object": "tools/devkitctl/codex_snap_test.py:1",
+          "location": "tools/devkitctl/codex_snap_test.py:1",
+          "observation": "Сценарии добавлены в существующий файл тестов съёмщика в tools/devkitctl.",
+          "result": "checked"
+        },
+        {
+          "object": "kit/skills/goal-loop/goal_run_test.py:1742",
+          "location": "kit/skills/goal-loop/goal_run_test.py:1742",
+          "observation": "Исправление находится в существующей сюите рядом с goal-run.py.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "project-style:block-9573ef33db114342",
+      "source": "project-style",
+      "text": "- Синтетика собирается во временном каталоге: `tempfile.mkdtemp` у python,\n  `t.TempDir()` у go. Боевое дерево devkit тест не трогает.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены перечисленные случаи из диффа и их штатные потребители.",
+      "evidence": [
+        {
+          "object": "hooks/pre_push_test.py:112",
+          "location": "hooks/pre_push_test.py:112",
+          "observation": "Временное связанное рабочее дерево и основной checkout создаются внутри каталога unittest.",
+          "result": "checked"
+        },
+        {
+          "object": "tools/devkitctl/codex_snap_test.py:88",
+          "location": "tools/devkitctl/codex_snap_test.py:88",
+          "observation": "Процесс-заглушка создаётся во временном каталоге с последующей уборкой.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "project-style:block-f4f0c16e8ec594dc",
+      "source": "project-style",
+      "text": "- Тест бага падает на старом коде и проходит на исправленном. Прогон\n  `regcheck` это подтверждает, взгляд на дифф нет. Порядок запуска в\n  `RULES.md`, раздел «Тесты обязательны», и в скилле `test-standard`.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены перечисленные случаи из диффа и их штатные потребители.",
+      "evidence": [
+        {
+          "object": "tools/devkitctl/codex_snap_test.py:231",
+          "location": "tools/devkitctl/codex_snap_test.py:231",
+          "observation": "Три отрицательных прогона во временном дереве воспроизвели обнаружение неверного исхода, неверной причины и лишнего вывода.",
+          "result": "checked"
+        },
+        {
+          "object": "kit/skills/goal-loop/goal_run_test.py:1797",
+          "location": "kit/skills/goal-loop/goal_run_test.py:1797",
+          "observation": "Красный прогон на fb00374cb и зелёный на 8d41010d0 перенесены для идентичного тестового файла.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "project-style:block-7af95a66ad4ad21b",
+      "source": "project-style",
+      "text": "- Стенд пакета подменяет окружение целиком. У дашборда TestMain уводит\n  дома в запасной каталог и гасит переменные сессии, newTestEnv кладёт\n  фикстуры утилит в PATH. Образец `tools/dashboard/tasks_test.go` и\n  `tools/dashboard/server_test.go`.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены перечисленные случаи из диффа и их штатные потребители.",
+      "evidence": [
+        {
+          "object": "tools/devkitctl/codex_snap_test.py:88",
+          "location": "tools/devkitctl/codex_snap_test.py:88",
+          "observation": "HOME заменён testenv. В PATH на первом месте временный bin с заглушкой.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "project-style:block-b03ef741121d44a0",
+      "source": "project-style",
+      "text": "- Живьём у дашборда гоняется только браузер стенда. Он лежит в кеше\n  playwright настоящего дома, заход описан в самом тесте.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "В задаче нет браузера или теста дашборда. Съёмщик и хук гоняются локальными процессами.",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-a969903cd6ddc137",
+      "source": "project-style",
+      "text": "## Имена",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Заголовок или вводный абзац с отсылкой к правилам. Проверка по конкретным пунктам этого раздела.",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-c785ad31965daade",
+      "source": "project-style",
+      "text": "- Внутри инструмента файл зовётся по домену префиксом семьи (chat*,\n  goal*, quota* у дашборда). Хендлеры HTTP зовутся handle*, шаги обкатки\n  step*. Образец `tools/dashboard`.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "В правке нет новых семейств файлов, HTTP-обработчиков или шагов обкатки. Затронуты существующие файлы тестов и хук.",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-b3298c360a523f07",
+      "source": "project-style",
+      "text": "- Символы, порядок слов, запрет на англицизмы и одушевление кода расписаны\n  в `RULES.md`, раздел «Код и тексты». Текст здесь не дублируется.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверены перечисленные случаи из диффа и их штатные потребители.",
+      "evidence": [
+        {
+          "object": "tools/devkitctl/codex_snap_test.py:239",
+          "location": "tools/devkitctl/codex_snap_test.py:239",
+          "observation": "Имя сценария соответствует действию и причине отказа, диагностика теста написана словами штатного съёмщика.",
+          "result": "checked"
+        }
+      ]
+    }
+  ]
+}

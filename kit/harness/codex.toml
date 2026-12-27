@@ -39,7 +39,7 @@ map_base = "gpt-6.1-terra"
 map_pro = "gpt-6.1-sol"
 map_max = "gpt-6-astra"
 
-# taskctl wake запускает по одному процессу на проход. Дашборд выбирает
+# taskctl wake запускает по одному процессу на проход. Оболочка выбирает
 # app-server по [hooks] protocol и передаёт свою команду.
 [head]
 client = ["codex", "exec", "--sandbox", "workspace-write"]

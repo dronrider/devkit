@@ -2,8 +2,8 @@
   "version": 1,
   "id": "DK-1884",
   "base_sha": "e6fd00e3c94bc26d1a72b6dfe9e2441356227508",
-  "head_sha": "e52400a21c94a39e50006492afa834dad7ff7732",
-  "code_hash": "329008b07b7f59e8432988eac404467a5c85ca990416099e9eede1b9eff8e985",
+  "head_sha": "c810757b031927cfbce051460a484dbdb0db1be0",
+  "code_hash": "61fff647932945a13cac257524bac6878abfd4cd3877418f01057bdbb62c36e6",
   "task_hash": "8e26d9b429919fcb6c461a364e3a11f8de3ecaa44323dd8d52f62df6d0b81eaa",
   "sources": [
     {
@@ -42,7 +42,7 @@
     "decision": "Использовать штатный профиль head, передавать заказ после -- и проверять общий замок до перевода строки.",
     "boundaries": "wakeRow управляет секцией, taskhead владеет pid и запуском, Pipeline формирует argv. На базе app-server передавал собственную команду через сокет, этот приоритет сохранён.",
     "alternative": "Отдельный запуск exec в wake обошёл бы выбор модели и общий замок.",
-    "justification": "Базовый preflight не находил команду профиля. Только добавление head оставило бы -p, который у Codex выбирает профиль. Busy позволяет отложить перевод, Take остаётся точкой захвата.",
+    "justification": "Базовый preflight не находил команду профиля. Только добавление head оставило бы -p, который у Codex выбирает профиль. Busy позволяет отложить перевод, Take остаётся точкой захвата. На c810757b0 изменено одно слово комментария в codex.toml:42. Настройки совпадают с e52400a21. Обкатка ZX-001 подтвердила один запуск с gpt-6.1-sol и заказом после --.",
     "result": "checked",
     "evidence": [
       "kit/harness/codex.toml:45",
@@ -4392,12 +4392,125 @@
   "static_review": {
     "checker": "3a177f8aebbabcadc76cce0f0e4b637e5e20cf2b1a31b3a61ed4f95f4a3304ba",
     "config": "c1bd071ca69efc4c8b3864d9958e131eade850f493ae98b4f464a0be548545aa",
-    "head": "e52400a21c94a39e50006492afa834dad7ff7732",
-    "code": "329008b07b7f59e8432988eac404467a5c85ca990416099e9eede1b9eff8e985",
+    "head": "c810757b031927cfbce051460a484dbdb0db1be0",
+    "code": "61fff647932945a13cac257524bac6878abfd4cd3877418f01057bdbb62c36e6",
     "packages": {
       "internal/taskhead": "",
       "tools/agentctl": "",
       "tools/taskctl": ""
     }
+  },
+  "refresh": {
+    "previous_sha": "e52400a21c94a39e50006492afa834dad7ff7732",
+    "checks": [
+      {
+        "object": "internal/taskhead/lock.go:131#Take",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились файлы вне Go-исходников."
+      },
+      {
+        "object": "internal/taskhead/lock.go:131#Take",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились файлы вне Go-исходников."
+      },
+      {
+        "object": "internal/taskhead/lock.go:131#Take",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились файлы вне Go-исходников."
+      },
+      {
+        "object": "internal/taskhead/lock.go:155#Busy",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились файлы вне Go-исходников."
+      },
+      {
+        "object": "internal/taskhead/lock.go:155#Busy",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились файлы вне Go-исходников."
+      },
+      {
+        "object": "internal/taskhead/lock.go:155#Busy",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились файлы вне Go-исходников."
+      },
+      {
+        "object": "internal/taskhead/lock.go:159#busy",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились файлы вне Go-исходников."
+      },
+      {
+        "object": "internal/taskhead/lock.go:159#busy",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились файлы вне Go-исходников."
+      },
+      {
+        "object": "internal/taskhead/lock.go:159#busy",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились файлы вне Go-исходников."
+      },
+      {
+        "object": "tools/agentctl/harness_test.go:96#TestProfileCodex",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились файлы вне Go-исходников."
+      },
+      {
+        "object": "tools/agentctl/harness_test.go:96#TestProfileCodex",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились файлы вне Go-исходников."
+      },
+      {
+        "object": "tools/agentctl/harness_test.go:96#TestProfileCodex",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились файлы вне Go-исходников."
+      },
+      {
+        "object": "tools/taskctl/wake.go:244#wakeRow",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились файлы вне Go-исходников."
+      },
+      {
+        "object": "tools/taskctl/wake.go:244#wakeRow",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились файлы вне Go-исходников."
+      },
+      {
+        "object": "tools/taskctl/wake.go:244#wakeRow",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились файлы вне Go-исходников."
+      },
+      {
+        "object": "tools/taskctl/wake_test.go:462#TestWakeCodexProfile",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились файлы вне Go-исходников."
+      },
+      {
+        "object": "tools/taskctl/wake_test.go:462#TestWakeCodexProfile",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились файлы вне Go-исходников."
+      },
+      {
+        "object": "tools/taskctl/wake_test.go:462#TestWakeCodexProfile",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились файлы вне Go-исходников."
+      }
+    ]
   }
 }

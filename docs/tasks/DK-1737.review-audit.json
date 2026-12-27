@@ -1,9 +1,9 @@
 {
   "version": 1,
   "id": "DK-1737",
-  "base_sha": "35f3962f6b04e80f5cd670453da079698f74f528",
-  "head_sha": "72120dee7b6b8f8be0b0594e2d125b8d818e30f2",
-  "code_hash": "fe3f4654b7da52a8c18eaef154347a9bd1fc52ae70caccc6cb8a522e4536609b",
+  "base_sha": "e6fd00e3c94bc26d1a72b6dfe9e2441356227508",
+  "head_sha": "00fe8a180785eae9f5ad5c7acbbecad5a7ddbf93",
+  "code_hash": "4824d75bc2082ac7ed63d332e2e272bc59b40196df351573174caa48065c56e2",
   "task_hash": "5338fe9246a06390c2c670d9ea540619c6405c735e80efeefa9e0fb76372f552",
   "sources": [
     {
@@ -50,7 +50,8 @@
       "Запись и замок создаются отдельно (hooks/stagerun.py:89, hooks/stagerun.py:180). Стенд читает запись после --work (kit/skills/goal-loop/goal_run_test.py:1742, kit/skills/goal-loop/goal_run_test.py:1810).",
       "Git запускает hooks/pre-push с прежним исполняемым битом. Python принимает список записей с форматом двух OID (hooks/pre-push:68) и передаёт диапазон прежним проверкам (hooks/pre-push:40, hooks/pre-push:48).",
       "Натурный push у DK-1778 проверил прохождение Unicode-ссылок и выражения с пробелом, отказ всей отправки при второй запрещённой ссылке и точные аргументы shipctl. Идентичность пяти файлов с DK-1778 проверена по обеим вершинам.",
-      "doctor --layout и локальные прогоны 15, 39 и 7 тестов прошли на 72120dee7."
+      "doctor --layout и локальные прогоны 15, 39 и 7 тестов прошли на 72120dee7.",
+      "После ребейза на e6fd00e3c вершина 00fe8a180 отличается от ca292b8c7 только доской и планом DK-1884. Все файлы инвентаря и ссылки на исходники сверены побайтно. Правила и текст постановки совпали."
     ]
   },
   "rules": [
@@ -3989,5 +3990,262 @@
         }
       ]
     }
-  ]
+  ],
+  "refresh": {
+    "previous_sha": "72120dee7b6b8f8be0b0594e2d125b8d818e30f2",
+    "checks": [
+      {
+        "object": "hooks/pre-push:15#git",
+        "check": "meaning",
+        "result": "reused",
+        "reason": "Доказательство сверено вручную. Исходник, зависимость и текст правила совпадают с прежним снимком."
+      },
+      {
+        "object": "hooks/pre-push:15#git",
+        "check": "result",
+        "result": "reused",
+        "reason": "Доказательство сверено вручную. Исходник, зависимость и текст правила совпадают с прежним снимком."
+      },
+      {
+        "object": "hooks/pre-push:15#git",
+        "check": "writes",
+        "result": "reused",
+        "reason": "Доказательство сверено вручную. Исходник, зависимость и текст правила совпадают с прежним снимком."
+      },
+      {
+        "object": "hooks/pre-push:21#managed_release",
+        "check": "meaning",
+        "result": "reused",
+        "reason": "Доказательство сверено вручную. Исходник, зависимость и текст правила совпадают с прежним снимком."
+      },
+      {
+        "object": "hooks/pre-push:21#managed_release",
+        "check": "result",
+        "result": "reused",
+        "reason": "Доказательство сверено вручную. Исходник, зависимость и текст правила совпадают с прежним снимком."
+      },
+      {
+        "object": "hooks/pre-push:21#managed_release",
+        "check": "writes",
+        "result": "reused",
+        "reason": "Доказательство сверено вручную. Исходник, зависимость и текст правила совпадают с прежним снимком."
+      },
+      {
+        "object": "hooks/pre-push:32#check_ref",
+        "check": "meaning",
+        "result": "reused",
+        "reason": "Доказательство сверено вручную. Исходник, зависимость и текст правила совпадают с прежним снимком."
+      },
+      {
+        "object": "hooks/pre-push:32#check_ref",
+        "check": "result",
+        "result": "reused",
+        "reason": "Доказательство сверено вручную. Исходник, зависимость и текст правила совпадают с прежним снимком."
+      },
+      {
+        "object": "hooks/pre-push:32#check_ref",
+        "check": "writes",
+        "result": "reused",
+        "reason": "Доказательство сверено вручную. Исходник, зависимость и текст правила совпадают с прежним снимком."
+      },
+      {
+        "object": "hooks/pre-push:54#push_allowed",
+        "check": "meaning",
+        "result": "reused",
+        "reason": "Доказательство сверено вручную. Исходник, зависимость и текст правила совпадают с прежним снимком."
+      },
+      {
+        "object": "hooks/pre-push:54#push_allowed",
+        "check": "result",
+        "result": "reused",
+        "reason": "Доказательство сверено вручную. Исходник, зависимость и текст правила совпадают с прежним снимком."
+      },
+      {
+        "object": "hooks/pre-push:54#push_allowed",
+        "check": "writes",
+        "result": "reused",
+        "reason": "Доказательство сверено вручную. Исходник, зависимость и текст правила совпадают с прежним снимком."
+      },
+      {
+        "object": "hooks/pre_push_test.py:42#test_git_ref_keeps_unicode_whitespace",
+        "check": "meaning",
+        "result": "reused",
+        "reason": "Доказательство сверено вручную. Исходник, зависимость и текст правила совпадают с прежним снимком."
+      },
+      {
+        "object": "hooks/pre_push_test.py:42#test_git_ref_keeps_unicode_whitespace",
+        "check": "result",
+        "result": "reused",
+        "reason": "Доказательство сверено вручную. Исходник, зависимость и текст правила совпадают с прежним снимком."
+      },
+      {
+        "object": "hooks/pre_push_test.py:42#test_git_ref_keeps_unicode_whitespace",
+        "check": "writes",
+        "result": "reused",
+        "reason": "Доказательство сверено вручную. Исходник, зависимость и текст правила совпадают с прежним снимком."
+      },
+      {
+        "object": "hooks/pre_push_test.py:50#test_git_accepts_revision_expression_with_space",
+        "check": "meaning",
+        "result": "reused",
+        "reason": "Доказательство сверено вручную. Исходник, зависимость и текст правила совпадают с прежним снимком."
+      },
+      {
+        "object": "hooks/pre_push_test.py:50#test_git_accepts_revision_expression_with_space",
+        "check": "result",
+        "result": "reused",
+        "reason": "Доказательство сверено вручную. Исходник, зависимость и текст правила совпадают с прежним снимком."
+      },
+      {
+        "object": "hooks/pre_push_test.py:50#test_git_accepts_revision_expression_with_space",
+        "check": "writes",
+        "result": "reused",
+        "reason": "Доказательство сверено вручную. Исходник, зависимость и текст правила совпадают с прежним снимком."
+      },
+      {
+        "object": "hooks/pre_push_test.py:55#test_incomplete_ref_is_refused",
+        "check": "meaning",
+        "result": "reused",
+        "reason": "Доказательство сверено вручную. Исходник, зависимость и текст правила совпадают с прежним снимком."
+      },
+      {
+        "object": "hooks/pre_push_test.py:55#test_incomplete_ref_is_refused",
+        "check": "result",
+        "result": "reused",
+        "reason": "Доказательство сверено вручную. Исходник, зависимость и текст правила совпадают с прежним снимком."
+      },
+      {
+        "object": "hooks/pre_push_test.py:55#test_incomplete_ref_is_refused",
+        "check": "writes",
+        "result": "reused",
+        "reason": "Доказательство сверено вручную. Исходник, зависимость и текст правила совпадают с прежним снимком."
+      },
+      {
+        "object": "hooks/pre_push_test.py:112#test_linked_worktree_finds_board_through_raw_git_path",
+        "check": "meaning",
+        "result": "reused",
+        "reason": "Доказательство сверено вручную. Исходник, зависимость и текст правила совпадают с прежним снимком."
+      },
+      {
+        "object": "hooks/pre_push_test.py:112#test_linked_worktree_finds_board_through_raw_git_path",
+        "check": "result",
+        "result": "reused",
+        "reason": "Доказательство сверено вручную. Исходник, зависимость и текст правила совпадают с прежним снимком."
+      },
+      {
+        "object": "hooks/pre_push_test.py:112#test_linked_worktree_finds_board_through_raw_git_path",
+        "check": "writes",
+        "result": "reused",
+        "reason": "Доказательство сверено вручную. Исходник, зависимость и текст правила совпадают с прежним снимком."
+      },
+      {
+        "object": "hooks/pre-push:12#OBJECT_ID",
+        "check": "meaning",
+        "result": "reused",
+        "reason": "Доказательство сверено вручную. Исходник, зависимость и текст правила совпадают с прежним снимком."
+      },
+      {
+        "object": "hooks/pre-push:12#OBJECT_ID",
+        "check": "result",
+        "result": "reused",
+        "reason": "Доказательство сверено вручную. Исходник, зависимость и текст правила совпадают с прежним снимком."
+      },
+      {
+        "object": "hooks/pre-push:12#OBJECT_ID",
+        "check": "writes",
+        "result": "reused",
+        "reason": "Доказательство сверено вручную. Исходник, зависимость и текст правила совпадают с прежним снимком."
+      },
+      {
+        "object": "tools/devkitctl/codex_snap_test.py:49#stub_body",
+        "check": "meaning",
+        "result": "reused",
+        "reason": "Доказательство сверено вручную. Исходник, зависимость и текст правила совпадают с прежним снимком."
+      },
+      {
+        "object": "tools/devkitctl/codex_snap_test.py:49#stub_body",
+        "check": "result",
+        "result": "reused",
+        "reason": "Доказательство сверено вручную. Исходник, зависимость и текст правила совпадают с прежним снимком."
+      },
+      {
+        "object": "tools/devkitctl/codex_snap_test.py:49#stub_body",
+        "check": "writes",
+        "result": "reused",
+        "reason": "Доказательство сверено вручную. Исходник, зависимость и текст правила совпадают с прежним снимком."
+      },
+      {
+        "object": "tools/devkitctl/codex_snap_test.py:49#death",
+        "check": "meaning",
+        "result": "reused",
+        "reason": "Доказательство сверено вручную. Исходник, зависимость и текст правила совпадают с прежним снимком."
+      },
+      {
+        "object": "tools/devkitctl/codex_snap_test.py:49#death",
+        "check": "result",
+        "result": "reused",
+        "reason": "Доказательство сверено вручную. Исходник, зависимость и текст правила совпадают с прежним снимком."
+      },
+      {
+        "object": "tools/devkitctl/codex_snap_test.py:49#death",
+        "check": "writes",
+        "result": "reused",
+        "reason": "Доказательство сверено вручную. Исходник, зависимость и текст правила совпадают с прежним снимком."
+      },
+      {
+        "object": "tools/devkitctl/codex_snap_test.py:231#test_process_death_after_initialize",
+        "check": "meaning",
+        "result": "reused",
+        "reason": "Доказательство сверено вручную. Исходник, зависимость и текст правила совпадают с прежним снимком."
+      },
+      {
+        "object": "tools/devkitctl/codex_snap_test.py:231#test_process_death_after_initialize",
+        "check": "result",
+        "result": "reused",
+        "reason": "Доказательство сверено вручную. Исходник, зависимость и текст правила совпадают с прежним снимком."
+      },
+      {
+        "object": "tools/devkitctl/codex_snap_test.py:231#test_process_death_after_initialize",
+        "check": "writes",
+        "result": "reused",
+        "reason": "Доказательство сверено вручную. Исходник, зависимость и текст правила совпадают с прежним снимком."
+      },
+      {
+        "object": "tools/devkitctl/codex_snap_test.py:239#test_write_to_dead_server",
+        "check": "meaning",
+        "result": "reused",
+        "reason": "Доказательство сверено вручную. Исходник, зависимость и текст правила совпадают с прежним снимком."
+      },
+      {
+        "object": "tools/devkitctl/codex_snap_test.py:239#test_write_to_dead_server",
+        "check": "result",
+        "result": "reused",
+        "reason": "Доказательство сверено вручную. Исходник, зависимость и текст правила совпадают с прежним снимком."
+      },
+      {
+        "object": "tools/devkitctl/codex_snap_test.py:239#test_write_to_dead_server",
+        "check": "writes",
+        "result": "reused",
+        "reason": "Доказательство сверено вручную. Исходник, зависимость и текст правила совпадают с прежним снимком."
+      },
+      {
+        "object": "kit/skills/goal-loop/goal_run_test.py:1735#runs",
+        "check": "meaning",
+        "result": "reused",
+        "reason": "Доказательство сверено вручную. Исходник, зависимость и текст правила совпадают с прежним снимком."
+      },
+      {
+        "object": "kit/skills/goal-loop/goal_run_test.py:1735#runs",
+        "check": "result",
+        "result": "reused",
+        "reason": "Доказательство сверено вручную. Исходник, зависимость и текст правила совпадают с прежним снимком."
+      },
+      {
+        "object": "kit/skills/goal-loop/goal_run_test.py:1735#runs",
+        "check": "writes",
+        "result": "reused",
+        "reason": "Доказательство сверено вручную. Исходник, зависимость и текст правила совпадают с прежним снимком."
+      }
+    ]
+  }
 }

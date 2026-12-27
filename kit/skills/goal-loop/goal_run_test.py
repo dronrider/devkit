@@ -1739,7 +1739,7 @@ class WorkKeyTests(Stand, unittest.TestCase):
         except OSError:
             return ""
         for name in names:
-            if name.startswith("DK-101-"):
+            if name.startswith("DK-101-") and name.endswith(".run"):
                 with open(os.path.join(runs, name), encoding="utf-8") as f:
                     return f.read()
         return ""

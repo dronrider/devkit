@@ -1,78 +1,102 @@
-#!/bin/sh
-# Проверяем каждую отправляемую ссылку. Разрешение старых утилит для
-# обычных веток не даёт разрешения публиковать main проекта с доской.
-here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-primary=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
-project_board=
-if [ -f docs/TASKS.md ] || { [ -n "$primary" ] && [ -f "$primary/../docs/TASKS.md" ]; }; then
-    project_board=y
-fi
+#!/usr/bin/env python3
+"""Проверка отправляемых ссылок перед публикацией Git."""
 
-managed_release() {
-    [ -n "$project_board" ] && return 0
-    [ "$(git rev-parse --is-shallow-repository 2>/dev/null)" = false ] || return 0
-    for sha in "$@"; do
-        case "$sha" in
-            *[!0]*)
-                history=$(git rev-list -1 "$sha" -- docs/TASKS.md 2>/dev/null) || return 0
-                [ -z "$history" ] || return 0
-                ;;
-        esac
-    done
-    return 1
-}
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
 
-board_range() {
-    [ "$(git rev-parse --is-shallow-repository 2>/dev/null)" = false ] || return 1
-    python3 "$here/check-board-files.py" --range "$1" "$2"
-}
 
-deny() {
-    echo 'Отправка остановлена. Для кода в main используйте shipctl push, для правок чистой доски taskctl.' >&2
-    exit 1
-}
+OBJECT_ID = re.compile(rb"(?:[0-9a-f]{40}|[0-9a-f]{64})")
 
-seen=
-while read -r local_ref local_sha remote_ref remote_sha; do
-    [ -n "$local_ref" ] || continue
-    seen=y
-    case "$remote_ref" in
-        main|master) remote_ref="refs/heads/$remote_ref" ;;
-    esac
-    release=
-    case "$remote_ref" in
-        refs/heads/main|refs/heads/master)
-            if managed_release "$local_sha" "$remote_sha"; then
-                release=y
-            fi
-            ;;
-    esac
-    if [ -z "$release" ]; then
-        [ -n "$DEVKIT_PUSH_OK" ] && continue
-        [ -n "$CLAUDECODE$CLAUDE_CODE_ENTRYPOINT$CURSOR_AGENT" ] || continue
-    fi
-    case "$local_sha" in
-        *[!0]*) ;;
-        *) deny ;;
-    esac
-    case "$remote_sha" in
-        *[!0]*)
-            git cat-file -e "$remote_sha" 2>/dev/null || deny
-            git merge-base --is-ancestor "$remote_sha" "$local_sha" 2>/dev/null || deny
-            ;;
-    esac
-    if command -v shipctl >/dev/null 2>&1; then
-        if [ -n "$release" ]; then
-            shipctl push --check-only --hook-remote "$2" "$remote_sha" "$local_sha" "$remote_ref" >/dev/null || deny
-        else
-            shipctl push --check-only "$remote_sha" "$local_sha" "$remote_ref" >/dev/null || deny
-        fi
-    elif ! board_range "$remote_sha" "$local_sha"; then
-        deny
-    fi
-done
 
-if [ -z "$seen" ] && [ -z "$DEVKIT_PUSH_OK" ] &&
-    [ -n "$CLAUDECODE$CLAUDE_CODE_ENTRYPOINT$CURSOR_AGENT" ]; then
-    deny
-fi
+def git(*args):
+    return subprocess.run(
+        ["git", *args], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL
+    )
+
+
+def managed_release(has_board, shallow, local_sha, remote_sha):
+    if has_board or shallow:
+        return True
+    for sha in (local_sha, remote_sha):
+        if sha.strip("0"):
+            history = git("rev-list", "-1", sha, "--", "docs/TASKS.md")
+            if history.returncode or history.stdout.strip():
+                return True
+    return False
+
+
+def check_ref(local_sha, remote_ref, remote_sha, remote, release, shallow, shipctl):
+    if not local_sha.strip("0"):
+        return False
+    if remote_sha.strip("0"):
+        if git("cat-file", "-e", remote_sha).returncode:
+            return False
+        if git("merge-base", "--is-ancestor", remote_sha, local_sha).returncode:
+            return False
+    if shipctl:
+        args = [shipctl, "push", "--check-only"]
+        if release:
+            args.extend(("--hook-remote", remote))
+        args.extend((remote_sha, local_sha, remote_ref))
+        return subprocess.run(args, stdout=subprocess.DEVNULL).returncode == 0
+    if shallow:
+        return False
+    board_check = Path(__file__).absolute().with_name("check-board-files.py")
+    return subprocess.run(
+        [sys.executable, str(board_check), "--range", remote_sha, local_sha]
+    ).returncode == 0
+
+
+def push_allowed(remote):
+    primary = git("rev-parse", "--path-format=absolute", "--git-common-dir")
+    common_dir = os.fsdecode(primary.stdout.rstrip(b"\n"))
+    has_board = Path("docs/TASKS.md").is_file() or bool(
+        common_dir and (Path(common_dir) / "../docs/TASKS.md").is_file()
+    )
+    shallow = git("rev-parse", "--is-shallow-repository").stdout.strip() != b"false"
+    shipctl = shutil.which("shipctl")
+    permitted = bool(os.environ.get("DEVKIT_PUSH_OK"))
+    agent = any(os.environ.get(name) for name in (
+        "CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CURSOR_AGENT"
+    ))
+
+    seen = False
+    for line in sys.stdin.buffer:
+        # Git может передать в первом поле выражение ревизии с пробелами.
+        fields = line.rsplit(None, 3)
+        if not fields:
+            continue
+        if len(fields) != 4 or not (
+            OBJECT_ID.fullmatch(fields[1]) and OBJECT_ID.fullmatch(fields[3])
+        ):
+            return False
+        seen = True
+        _, local_sha, remote_ref, remote_sha = map(os.fsdecode, fields)
+        if remote_ref in ("main", "master"):
+            remote_ref = "refs/heads/" + remote_ref
+        release = remote_ref in ("refs/heads/main", "refs/heads/master") and managed_release(
+            has_board, shallow, local_sha, remote_sha
+        )
+        if not release and (permitted or not agent):
+            continue
+        if not check_ref(local_sha, remote_ref, remote_sha, remote, release, shallow, shipctl):
+            return False
+    return seen or permitted or not agent
+
+
+if __name__ == "__main__":
+    try:
+        allowed = push_allowed(sys.argv[2] if len(sys.argv) > 2 else "")
+    except OSError:
+        allowed = False
+    if not allowed:
+        print(
+            "Отправка остановлена. Для кода в main используйте shipctl push, "
+            "для правок чистой доски taskctl.",
+            file=sys.stderr,
+        )
+        sys.exit(1)

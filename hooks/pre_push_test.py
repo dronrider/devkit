@@ -39,6 +39,31 @@ class TestPrePush(unittest.TestCase):
         self.assertNotIn("DEVKIT_PUSH_OK", r.stderr)
         self.assertNotIn("--no-verify", r.stderr)
 
+    def test_git_ref_keeps_unicode_whitespace(self):
+        for character in ("\u00a0", "\u2028"):
+            with self.subTest(character=character):
+                ref = "refs/heads/local" + character + "branch"
+                head = "1" * 40
+                result = run(stdin=f"{ref} {head} {ref} {ZERO}\n")
+                self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_git_accepts_revision_expression_with_space(self):
+        head = "1" * 40
+        result = run(stdin=f"HEAD^{{/two words}} {head} refs/heads/ordinary {ZERO}\n")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_incomplete_ref_is_refused(self):
+        head = "1" * 40
+        records = (
+            "refs/heads/main\n",
+            f"HEAD^{{/two words}} {head} refs/heads/main\n",
+        )
+        for record in records:
+            with self.subTest(record=record):
+                result = run(stdin=record)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("shipctl push", result.stderr)
+
     def test_devkit_permission_passes(self):
         self.assertEqual(run(CLAUDECODE="1", DEVKIT_PUSH_OK="1").returncode, 0)
 
@@ -83,6 +108,26 @@ class TestBoardGate(unittest.TestCase):
     def push(self, local, remote, extra="", **env):
         line = "refs/heads/main %s refs/heads/main %s\n" % (local, remote)
         return run(stdin=line + extra, cwd=self.repo, **env)
+
+    def test_linked_worktree_finds_board_through_raw_git_path(self):
+        primary = os.path.join(self.repo, "primary\rcheckout")
+        linked = os.path.join(self.repo, "linked")
+        self.git("init", "-q", "-b", "main", primary)
+        self.git("-C", primary, "commit", "-qm", "base", "--allow-empty")
+        base = self.git("-C", primary, "rev-parse", "HEAD").stdout.strip()
+        self.git("-C", primary, "worktree", "add", "-q", "--detach", linked, base)
+        os.makedirs(os.path.join(primary, "docs"))
+        with open(os.path.join(primary, "docs", "TASKS.md"), "w") as board:
+            board.write("# Доска\n")
+        with open(os.path.join(linked, "app.txt"), "w") as app:
+            app.write("code\n")
+        self.git("-C", linked, "add", "app.txt")
+        self.git("-C", linked, "commit", "-qm", "code")
+        head = self.git("-C", linked, "rev-parse", "HEAD").stdout.strip()
+        refs = f"HEAD {head} refs/heads/main {base}\n"
+        result = run(stdin=refs, cwd=linked)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("shipctl push", result.stderr)
 
     def test_board_only_commit_passes(self):
         head = self.commit("правка задачи", {"docs/tasks/DK-001.md": "# DK-001\nход\n"})

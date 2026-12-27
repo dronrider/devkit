@@ -150,21 +150,21 @@ func reserveClone(a, b, id, session string) (tasklink.Link, error) {
 		first, second = second, first
 	}
 	for _, root := range []string{first, second} {
-		release, err := tasklink.BoardFence(root)
+		release, err := tasklink.TryBoardFence(root)
 		if err != nil {
-			return tasklink.Link{}, err
+			return tasklink.Link{}, fmt.Errorf("повторите старт после завершения записи доски %s: %w", root, err)
 		}
 		defer release()
 	}
 	for _, root := range []string{first, second} {
-		guard, err := taskstate.Acquire(stage.Home(), root, id)
+		guard, err := taskstate.TryAcquire(stage.Home(), root, id)
 		if err != nil {
 			return tasklink.Link{}, err
 		}
 		defer guard.Close()
 	}
 	for _, root := range []string{first, second} {
-		board, err := drafttx.Acquire(root)
+		board, err := drafttx.TryAcquireSnapshot(root)
 		if err != nil {
 			return tasklink.Link{}, err
 		}
@@ -204,7 +204,7 @@ func handback(chat, from, id string) (string, error) {
 		return "", err
 	}
 	defer release()
-	guard, err := taskstate.Acquire(stage.Home(), a, id)
+	guard, err := taskstate.TryAcquire(stage.Home(), a, id)
 	if err != nil {
 		return "", err
 	}

@@ -338,6 +338,7 @@ func (e Engine) Handle(root, id string, q Request) (Response, error) {
 	if link != nil && q.Op == "resume" && r.Delivery != nil && (r.Turn == nil || !r.Turn.Completed) {
 		return r.view(d), nil
 	}
+	newLocalOwner := link == nil && r.RunID == "" && q.Op == "bind" && q.Source.Adapter == "codex"
 	res, err := e.apply(root, id, q, d, &r, guard)
 	if link != nil && r.RunID != "" && r.Launch == "" {
 		if q.Op == "bind" {
@@ -355,6 +356,11 @@ func (e Engine) Handle(root, id string, q Request) (Response, error) {
 		r.Delivery.ClaimRequired = true
 	}
 	if r.RunID != "" && res.Outcome != "ignored" {
+		if newLocalOwner {
+			if err := tasklink.RememberOrigin(root, id, r.Owner.SessionID, r.RunID); err != nil {
+				return Response{}, err
+			}
+		}
 		err = write(path, r)
 	}
 	return res, err

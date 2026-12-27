@@ -13,7 +13,13 @@ import (
 	"github.com/dronrider/devkit/internal/taskstate"
 )
 
+const preserveManualStop = true
+
 func CheckFree(home, root, id string) error {
+	return checkFree(home, root, id, !preserveManualStop)
+}
+
+func checkFree(home, root, id string, allowStopped bool) error {
 	path, err := location(root, id)
 	if err != nil {
 		return err
@@ -22,7 +28,7 @@ func CheckFree(home, root, id string) error {
 	if err != nil {
 		return err
 	}
-	if state.Run != nil || state.Stopped || state.Handoff != nil || state.Review != nil {
+	if state.Run != nil || state.Stopped && !allowStopped || state.Handoff != nil || state.Review != nil {
 		return fmt.Errorf("сверьте запуск и остановку %s в %s", id, root)
 	}
 	common, err := drafttx.ServiceDir(root)
@@ -42,8 +48,10 @@ func CheckFree(home, root, id string) error {
 		}
 	}
 	for _, name := range []string{path, ask, stage.Path(home, root, id), filepath.Join(common, "plan-progress", id+".json")} {
-		if _, err := os.Lstat(name); !os.IsNotExist(err) {
+		if _, err := os.Lstat(name); err == nil {
 			return fmt.Errorf("у %s в %s есть собственные записи. Сверьте владельца и запуск до передачи", id, root)
+		} else if !os.IsNotExist(err) {
+			return fmt.Errorf("не удалось сверить запись %s: %w", name, err)
 		}
 	}
 	return nil

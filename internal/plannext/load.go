@@ -57,7 +57,14 @@ func Advice(root, id string) (string, bool) {
 	return "следующий шаг: " + strings.Join(strings.Fields(d.Text()), " ") + " Команда: agentctl plan next " + id, true
 }
 
+// ProjectID names a canonical main checkout in the continuation binding.
+func ProjectID(root string) string { return digest(root) }
+
 func load(root, id string) (*task, error) {
+	return loadWithBoardLock(root, id, drafttx.AcquireSnapshot)
+}
+
+func loadWithBoardLock(root, id string, lockBoard func(string) (*drafttx.Lock, error)) (*task, error) {
 	id = strings.ToUpper(strings.TrimSpace(id))
 	if _, err := plans.TaskPath(id); err != nil {
 		return nil, err
@@ -70,7 +77,7 @@ func load(root, id string) (*task, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &task{root: root, authority: root, id: id, project: digest(root)}
+	s := &task{root: root, authority: root, id: id, project: ProjectID(root)}
 	link, err := tasklink.Lookup(root, id)
 	if err != nil {
 		return nil, err
@@ -78,10 +85,10 @@ func load(root, id string) (*task, error) {
 	if link != nil {
 		s.authority = link.Chat.Root
 		s.root, root = link.Work(), link.Work()
-		s.project = digest(s.authority)
+		s.project = ProjectID(s.authority)
 		s.scope = link.Token
 	}
-	if err := s.readBoard(); err != nil {
+	if err := s.readBoard(lockBoard); err != nil {
 		return nil, err
 	}
 	if s.section == "archive" || s.fatal.state != "" {
@@ -111,8 +118,8 @@ func (s *task) stop(code string, err error) {
 	s.fatal = transition(Stopped, code, err.Error(), "Устранить указанную причину и повторить agentctl plan next "+s.id+".")
 }
 
-func (s *task) readBoard() error {
-	lock, err := drafttx.AcquireSnapshot(s.root)
+func (s *task) readBoard(lockBoard func(string) (*drafttx.Lock, error)) error {
+	lock, err := lockBoard(s.root)
 	if err != nil {
 		s.stop("board_unavailable", err)
 		return nil

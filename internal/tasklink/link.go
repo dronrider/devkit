@@ -27,6 +27,7 @@ type Link struct {
 	ID, Token, Session, RunID, Snapshot string
 	Chat, Clone                         Copy
 	Returned                            bool
+	Recovered                           bool
 }
 
 func (l Link) Work() string {
@@ -172,7 +173,10 @@ func Lookup(root, id string) (*Link, error) {
 	if err != nil {
 		return nil, err
 	}
-	if master == nil || master.Token != l.Token || master.Chat != l.Chat || master.Clone != l.Clone {
+	if master == nil && l.Recovered {
+		return nil, fmt.Errorf("связь %s записана частично. Повторите agentctl codex recover %s --from %q в исходном чате", id, id, l.Clone.Root)
+	}
+	if master == nil || master.Recovered != l.Recovered || master.Token != l.Token || master.Chat != l.Chat || master.Clone != l.Clone {
 		return nil, fmt.Errorf("передача %s не завершена. Повторите start с исходным --from %s", id, l.Chat.Root)
 	}
 	for _, c := range []Copy{master.Chat, master.Clone} {
@@ -228,7 +232,7 @@ func Prepare(a, b, id, session string) (Link, error) {
 		if previous == nil {
 			continue
 		}
-		if previous.Chat != chat || previous.Clone != clone || previous.Session != session || previous.Returned {
+		if previous.Recovered || previous.Chat != chat || previous.Clone != clone || previous.Session != session || previous.Returned {
 			return Link{}, fmt.Errorf("у %s уже есть привязка. Сверьте владельца и исходные копии", id)
 		}
 		if root == a && l.Token != previous.Token {
@@ -295,10 +299,36 @@ func RequireActive(root, id string) error {
 	return l.CheckWriter(root)
 }
 
-func Writer(root, id string) (func(), error) {
+// LockWriter locks the task while its current executor saves a result.
+func LockWriter(root, id string) (func(), error) {
+	// A stage journal may be closed after its checkout has gone away.
+	// A missing root cannot participate in a recovery.
+	if _, err := os.Lstat(root); os.IsNotExist(err) {
+		return func() {}, nil
+	}
 	l, err := Lookup(root, id)
-	if err != nil || l == nil {
-		return func() {}, err
+	if err != nil {
+		return nil, err
+	}
+	// A recovery can claim a previously standalone run while a result is
+	// being saved. Fence both the pre-link and linked write paths.
+	if l == nil {
+		if !taskID.MatchString(id) || root == "" {
+			return func() {}, nil
+		}
+		release, err := Acquire(root, id)
+		if err != nil {
+			return nil, err
+		}
+		current, err := Lookup(root, id)
+		if err != nil || current != nil {
+			release()
+			if err != nil {
+				return nil, err
+			}
+			return nil, fmt.Errorf("у %s изменился владелец. Сверьте результат в исходном чате", id)
+		}
+		return release, nil
 	}
 	unlock, err := Acquire(l.Chat.Root, l.ID)
 	if err != nil {
@@ -377,11 +407,21 @@ func (l Link) CheckStart() error {
 // interval where UI checks temporarily release the draft transaction. The
 // checkout directory is stable across atomic board and ref replacements.
 func BoardFence(root string) (func(), error) {
+	return boardFence(root, syscall.LOCK_EX)
+}
+
+// TryBoardFence lets start and recovery stop when a board move already holds the
+// directory and can need the task lock to finish.
+func TryBoardFence(root string) (func(), error) {
+	return boardFence(root, syscall.LOCK_EX|syscall.LOCK_NB)
+}
+
+func boardFence(root string, mode int) (func(), error) {
 	f, err := os.Open(root)
 	if err != nil {
 		return nil, err
 	}
-	if err = syscall.Flock(int(f.Fd()), syscall.LOCK_EX); err != nil {
+	if err = syscall.Flock(int(f.Fd()), mode); err != nil {
 		f.Close()
 		return nil, err
 	}

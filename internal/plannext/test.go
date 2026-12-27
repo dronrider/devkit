@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/dronrider/devkit/internal/drafttx"
 	"github.com/dronrider/devkit/internal/plans"
 	"github.com/dronrider/devkit/internal/tasklink"
 	"github.com/dronrider/devkit/internal/trace"
@@ -62,13 +63,17 @@ func RunTests(root, id, key string, argv []string, out, stderr io.Writer) error 
 	if runErr != nil {
 		result = trace.RunFailed
 	}
-	release, err := tasklink.Writer(plans.BoardRoot(root), id)
+	release, err := tasklink.LockWriter(plans.BoardRoot(root), id)
 	if err != nil {
 		return err
 	}
 	defer release()
-	if s.scope != "" {
-		current, err := load(root, id)
+	if s.scope == "" {
+		if linked, err := tasklink.Exists(s.root, id); err != nil || linked {
+			return fmt.Errorf("владелец изменился во время прогона. Повторите проверку в рабочей копии %s", id)
+		}
+	} else {
+		current, err := loadWithBoardLock(root, id, drafttx.TryAcquireSnapshot)
 		if err != nil {
 			return err
 		}

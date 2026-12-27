@@ -89,6 +89,13 @@ func AcquireSnapshot(root string) (*Lock, error) {
 	return lockPrepared(root, syscall.LOCK_SH, true)
 }
 
+// TryAcquireSnapshot protects board reads while the caller owns another lock.
+// Create the shared lock file for a fresh checkout so the first board writer
+// must use it too. Leave any pending transaction for the board writer.
+func TryAcquireSnapshot(root string) (*Lock, error) {
+	return lockPrepared(root, syscall.LOCK_SH|syscall.LOCK_NB, true)
+}
+
 func lockPrepared(root string, mode int, readonly bool) (*Lock, error) {
 	canonical, err := filepath.EvalSymlinks(root)
 	if err != nil {
@@ -101,8 +108,15 @@ func lockPrepared(root string, mode int, readonly bool) (*Lock, error) {
 	common := serviceDir(canonical)
 	digest := sha256.Sum256([]byte(canonical))
 	dir := filepath.Join(common, fmt.Sprintf("%x", digest))
-	f, err := os.Open(filepath.Join(common, "lock"))
-	if os.IsNotExist(err) {
+	flags := os.O_RDONLY
+	if mode&syscall.LOCK_NB != 0 {
+		if err := os.MkdirAll(common, 0700); err != nil {
+			return nil, serviceAccessError(common, err)
+		}
+		flags |= os.O_CREATE | syscall.O_NOFOLLOW
+	}
+	f, err := os.OpenFile(filepath.Join(common, "lock"), flags, 0600)
+	if os.IsNotExist(err) && mode&syscall.LOCK_NB == 0 {
 		if readonly {
 			return nil, nil
 		}
@@ -113,6 +127,9 @@ func lockPrepared(root string, mode int, readonly bool) (*Lock, error) {
 	}
 	if err := syscall.Flock(int(f.Fd()), mode); err != nil {
 		f.Close()
+		if errors.Is(err, syscall.EWOULDBLOCK) || errors.Is(err, syscall.EAGAIN) {
+			return nil, fmt.Errorf("доска %s меняется. Повторите после завершения записи: %w", canonical, err)
+		}
 		return nil, serviceAccessError(common, err)
 	}
 	l := &Lock{file: f, dir: dir, common: common, root: canonical}

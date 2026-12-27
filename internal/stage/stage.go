@@ -703,7 +703,7 @@ func OpenWork(home, root, id, kind, note, work string, now time.Time) error {
 // не назвал. Слова прежнего словаря не принимаются: старые записи читаются, а
 // новые пишутся нынешними словами.
 func Put(home, root, id string, s Stage) error {
-	release, err := tasklink.Writer(root, id)
+	release, err := tasklink.LockWriter(root, id)
 	if err != nil {
 		return err
 	}
@@ -726,7 +726,7 @@ func acquireRecordLock(path string) (*os.File, error) {
 	return file, nil
 }
 
-// PutUnderTaskLock пишет этап при уже взятом tasklink.Writer. Предикат
+// PutUnderTaskLock пишет этап при уже взятом tasklink.LockWriter. Предикат
 // проверяет допустимость добавления под общим с хуком замком журнала.
 func PutUnderTaskLock(home, root, id string, s Stage, allowAppend func() (bool, error)) error {
 	if home == "" {
@@ -781,7 +781,7 @@ func Close(home, root, id, kind string, now time.Time, extra string) (bool, erro
 }
 
 func CloseWork(home, root, id, kind, work string, now time.Time, extra string) (bool, error) {
-	release, err := tasklink.Writer(root, id)
+	release, err := tasklink.LockWriter(root, id)
 	if err != nil {
 		return false, err
 	}
@@ -972,7 +972,7 @@ func Flush(home, root, id string) ([]Stage, error) {
 // Sealing freezes the prefix at the status change. New entries can still open
 // and close if saving the card or removing the sealed batch has to be retried.
 func FlushTo(home, root, id string, persist func(Record) error) ([]Stage, error) {
-	release, err := tasklink.Writer(root, id)
+	release, err := tasklink.LockWriter(root, id)
 	if err != nil {
 		return nil, err
 	}

@@ -42,7 +42,7 @@ func TestReviewRelayDelivery(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, part := range []string{"1\t# Задача", "SHA-256", job.Review.Attempt, `"факт"`, `"пробел"`} {
+	for _, part := range []string{"1\t# Задача", "SHA-256", job.Review.Attempt, `"факт"`, `"пробел"`, `"code.go"`} {
 		if strings.Count(packet, part) != 1 {
 			t.Fatalf("нет единственного %q в %s", part, packet)
 		}

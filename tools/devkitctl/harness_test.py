@@ -251,7 +251,7 @@ class CodexProfileTest(unittest.TestCase):
                          "скан каталога навыков у клиента автоматический, указатель не нужен")
         self.assertEqual(self.prof.str_of("skills", "format"), "claude-code")
 
-    def test_machine_axes_are_empty(self):
+    def test_codex_protocol_quota_and_head(self):
         # Секция [hooks] у Codex называет чужой протокол и пуста сверх него:
         # настроек хуков формата claude-code у клиента нет, и по ключу дашборд
         # узнаёт дорогу чата. Квоту снимает съёмщик из snap/codex.sh, и её

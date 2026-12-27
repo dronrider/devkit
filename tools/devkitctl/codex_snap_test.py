@@ -46,17 +46,18 @@ def window(used, mins, reset):
     return {"usedPercent": used, "windowDurationMins": mins, "resetsAt": reset}
 
 
-def stub_body(result=None, error=None, die_after_init=False, pid_file=None):
+def stub_body(result=None, error=None, death=None, pid_file=None):
     """Тело заглушки codex: initialize, затем ответ на чтение квот.
 
-    Умирание после initialize отдельной веткой: имитирует смерть app-server
-    до ответа, которую съёмщик обязан назвать, а не пересидеть. pid_file это
+    death выбирает закрытие входа до ответа или выход после запроса квот.
+    pid_file это
     путь, куда заглушка кладёт свой pid: так тест видит, убил ли её съёмщик.
     """
     pid_note = ""
     if pid_file is not None:
         pid_note = "import os\nopen(%r, \"w\").write(str(os.getpid()))\n" % str(pid_file)
-    after = "        sys.exit(0)\n" if die_after_init else ""
+    close_input = "        os.close(0)\n" if death == "write" else ""
+    before_answer = "        sys.exit(0)\n" if death == "eof" else ""
     # Ответ вставляется в исходник заглушки строкой-литералом и разбирается
     # json.loads на месте: вставка готового JSON словом null или true была бы
     # синтаксической ошибкой python, и заглушка умирала бы до ответа.
@@ -67,17 +68,17 @@ def stub_body(result=None, error=None, die_after_init=False, pid_file=None):
         answer = ('        print(json.dumps({"jsonrpc": "2.0", "id": 2, '
                   '"result": json.loads(%r)}), flush=True)\n' % json.dumps(result))
     return ('#!/usr/bin/env python3\n'
-            'import json, sys\n'
+            'import json, os, sys\n'
             + pid_note +
             'for line in sys.stdin:\n'
             '    msg = json.loads(line)\n'
             '    if msg.get("id") == 1:\n'
+            + close_input +
             '        print(json.dumps({"jsonrpc": "2.0", "id": 1, '
             '"result": {}}), flush=True)\n'
-            + after +
             '        continue\n'
             '    if msg.get("id") == 2:\n'
-            + answer +
+            + before_answer + answer +
             '        break\n')
 
 
@@ -229,9 +230,19 @@ class CodexSnapTest(unittest.TestCase):
 
     def test_process_death_after_initialize(self):
         """Смерть app-server до ответа называется причиной, а не тишиной."""
-        rc, out = self.snap(die_after_init=True)
+        rc, out = self.snap(death="eof")
         self.assertNotEqual(rc, 0, "смерть процесса прошла молча: %s" % out)
         self.assertIn("вышел", out, out)
+        self.assertNotIn("taken =", out, out)
+        self.assertNotIn("week_all", out, out)
+
+    def test_write_to_dead_server(self):
+        """Закрытый вход app-server даёт отдельную причину отказа записи."""
+        rc, out = self.snap(death="write")
+        self.assertNotEqual(rc, 0, out)
+        self.assertIn("записать в app-server не вышло", out, out)
+        self.assertNotIn("taken =", out, out)
+        self.assertNotIn("week_all", out, out)
 
     def test_damaged_answer_refuses_and_kills_server(self):
         """Повреждённый ответ отказывает съёмщика и убивает app-server.

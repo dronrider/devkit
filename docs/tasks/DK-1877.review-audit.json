@@ -20,86 +20,86 @@
     "reason": "Ожидание рабочего хода хранится в объекте одного прохода и меняется только под c.mu; HTTP снимок отдаёт его панели отдельно от права прервать ход.",
     "result": "checked"
   },
-  "base_sha": "0cdcc4c8422abe300fa11cd895435a144dc57e5b",
-  "code_hash": "aece9ed5c02f93bbe0c5f47310272bcfa55537376df6b702551546fb65eb0d2e",
-  "head_sha": "5fb08f5e11f029e0e7976a5f83246dcf8906ec3f",
+  "base_sha": "fa03263e0864cf277307756091f63dcebe7551e2",
+  "code_hash": "c3420aab73cb20230c501cbcfd0556781171b72fc68996f2ff74770854b8f208",
+  "head_sha": "7470ac5953682d25e105e7cd6dd1d1b718ca1566",
   "id": "DK-1877",
   "refresh": {
     "checks": [
       {
         "check": "meaning",
         "object": "tools/dashboard/appchat.go:1738#server.appStatus",
-        "reason": "Изменились файлы вне Go-исходников.",
+        "reason": "Изменились база, постановка или правила.",
         "result": "recheck"
       },
       {
         "check": "result",
         "object": "tools/dashboard/appchat.go:1738#server.appStatus",
-        "reason": "Изменились файлы вне Go-исходников.",
+        "reason": "Изменились база, постановка или правила.",
         "result": "recheck"
       },
       {
         "check": "writes",
         "object": "tools/dashboard/appchat.go:1738#server.appStatus",
-        "reason": "Изменились файлы вне Go-исходников.",
+        "reason": "Изменились база, постановка или правила.",
         "result": "recheck"
       },
       {
         "check": "meaning",
         "object": "tools/dashboard/appchat_recovery.go:195#server.appConversationNotice",
-        "reason": "Изменились файлы вне Go-исходников.",
+        "reason": "Изменились база, постановка или правила.",
         "result": "recheck"
       },
       {
         "check": "result",
         "object": "tools/dashboard/appchat_recovery.go:195#server.appConversationNotice",
-        "reason": "Изменились файлы вне Go-исходников.",
+        "reason": "Изменились база, постановка или правила.",
         "result": "recheck"
       },
       {
         "check": "writes",
         "object": "tools/dashboard/appchat_recovery.go:195#server.appConversationNotice",
-        "reason": "Изменились файлы вне Go-исходников.",
+        "reason": "Изменились база, постановка или правила.",
         "result": "recheck"
       },
       {
         "check": "meaning",
         "object": "tools/dashboard/appchatactivitybrowser_test.go:17#TestAppChatActivityBrowser",
-        "reason": "Изменились файлы вне Go-исходников.",
+        "reason": "Изменились база, постановка или правила.",
         "result": "recheck"
       },
       {
         "check": "result",
         "object": "tools/dashboard/appchatactivitybrowser_test.go:17#TestAppChatActivityBrowser",
-        "reason": "Изменились файлы вне Go-исходников.",
+        "reason": "Изменились база, постановка или правила.",
         "result": "recheck"
       },
       {
         "check": "writes",
         "object": "tools/dashboard/appchatactivitybrowser_test.go:17#TestAppChatActivityBrowser",
-        "reason": "Изменились файлы вне Go-исходников.",
+        "reason": "Изменились база, постановка или правила.",
         "result": "recheck"
       },
       {
         "check": "meaning",
         "object": "tools/dashboard/apptaskactivitybrowser_test.go:15#TestAppTaskActivityBrowser",
-        "reason": "Изменились файлы вне Go-исходников.",
+        "reason": "Изменились база, постановка или правила.",
         "result": "recheck"
       },
       {
         "check": "result",
         "object": "tools/dashboard/apptaskactivitybrowser_test.go:15#TestAppTaskActivityBrowser",
-        "reason": "Изменились файлы вне Go-исходников.",
+        "reason": "Изменились база, постановка или правила.",
         "result": "recheck"
       },
       {
         "check": "writes",
         "object": "tools/dashboard/apptaskactivitybrowser_test.go:15#TestAppTaskActivityBrowser",
-        "reason": "Изменились файлы вне Go-исходников.",
+        "reason": "Изменились база, постановка или правила.",
         "result": "recheck"
       }
     ],
-    "previous_sha": "3b02db543aae96dcc5e0b9a482238aa890201722"
+    "previous_sha": "5fb08f5e11f029e0e7976a5f83246dcf8906ec3f"
   },
   "rules": [
     {
@@ -2081,12 +2081,12 @@
         {
           "location": "tools/dashboard/apptaskactivitybrowser_test.go:15",
           "object": "Оба вида чатов Codex",
-          "observation": "Журнал .devkit/cmdout/DK-1877-checks5.log, строка 93: regcheck красный на базе 0cdcc4c84 и зелёный на коде 5f156bce7, который совпадает с HEAD. В списке оба Go-входа и сценария Chromium.",
+          "observation": "Журнал .devkit/cmdout/DK-1877-rebased3.log:1: с временным HOME regcheck красный на 90bdbf326 и зелёный на перебазированном коде. В прогон вошли обе пары Go/Chromium и appchat_test.go.",
           "result": "checked"
         }
       ],
       "id": "common-tests:TEST-002",
-      "reason": "DK-1877-checks5.log:93: regcheck на 0cdcc4c84 и исправленном коде; включены обе браузерные пары тестов.",
+      "reason": "Журнал .devkit/cmdout/DK-1877-rebased3.log:1: с временным HOME regcheck красный на 90bdbf326 и зелёный на перебазированном коде. В прогон вошли обе пары Go/Chromium и appchat_test.go.",
       "result": "checked",
       "source": "common-tests",
       "text": "- **TEST-002.** Для исправления бага пишется регрессионный тест, который **падает на старом коде и проходит на исправленном**. Проверять это не на глаз, а реально: `regcheck -- <команда теста>` из devkit гоняет тест на текущем коде и на старом, рабочее дерево не трогая (правка закоммичена на ветке, значит `--base main`; тест и правка в одном файле, значит `--inline`, детали в `tools/regcheck/README.md`). Где regcheck не применим, проверять руками: временно вернуть баг и убедиться, что тест краснеет."
@@ -2793,12 +2793,12 @@
         {
           "location": "tools/dashboard/tasks_test.go:125",
           "object": "tools/dashboard/tasks_test.go:125",
-          "observation": "TestMain гасит идентификаторы живых сессий, подменяет машинный дом, зовёт runsguard. Первый соседний прогон обнаружил добавление файла общего каталога, повтор выполняется с временным HOME.",
+          "observation": "TestMain гасит идентификаторы живых сессий, подменяет машинный дом, зовёт runsguard. Первый regcheck после ребейза остановлен runsguard вслед за записью соседней сессии в общий каталог. Повтор с временным HOME прошёл (.devkit/cmdout/DK-1877-rebased3.log).",
           "result": "checked"
         }
       ],
       "id": "common-tests:TEST-009",
-      "reason": "TestMain гасит идентификаторы живых сессий, подменяет машинный дом, зовёт runsguard. Первый соседний прогон обнаружил добавление файла общего каталога, повтор выполняется с временным HOME.",
+      "reason": "TestMain гасит идентификаторы живых сессий, подменяет машинный дом, зовёт runsguard. Первый regcheck после ребейза остановлен runsguard вслед за записью соседней сессии в общий каталог. Повтор с временным HOME прошёл (.devkit/cmdout/DK-1877-rebased3.log).",
       "result": "checked",
       "source": "common-tests",
       "text": "- **TEST-009.** Подмена дома (`HOME`) в общем `setup(t)` или `TestMain` защищает от одной беды. Прогон пишет фикстуры в боевой `~/.devkit/runs` машины вместо временного каталога теста (случай DK-818, `tools/taskctl` за сутки оставил там сотни файлов). Сюита с `TestMain` добавляет к своей подмене хоть один рубеж, а без `TestMain` заводит его этой же строкой: `os.Exit(runsguard.Guard(m))` из `internal/runsguard` считает файлы боевого каталога до и после `m.Run()`. Прогон валится, если новый файл всё же появился, а имена стоят в сообщении."
@@ -3244,12 +3244,12 @@
         {
           "location": "tools/dashboard/appchatactivitybrowser_test.go:17",
           "object": "Chromium на базе и вершине",
-          "observation": "regcheck с appchat_test.go, appchatactivitybrowser_test.go и testdata/appchat_activity_browser.mjs красный на 0cdcc4c8422abe300fa11cd895435a144dc57e5b и зелёный на проверяемой версии.",
+          "observation": "Журнал .devkit/cmdout/DK-1877-rebased3.log:1: с временным HOME regcheck красный на 90bdbf326 и зелёный на перебазированном коде. В прогон вошли обе пары Go/Chromium и appchat_test.go.",
           "result": "checked"
         }
       ],
       "id": "project-style:block-f4f0c16e8ec594dc",
-      "reason": "regcheck с appchat_test.go, appchatactivitybrowser_test.go и testdata/appchat_activity_browser.mjs красный на 0cdcc4c8422abe300fa11cd895435a144dc57e5b и зелёный на проверяемой версии.",
+      "reason": "Журнал .devkit/cmdout/DK-1877-rebased3.log:1: с временным HOME regcheck красный на 90bdbf326 и зелёный на перебазированном коде. В прогон вошли обе пары Go/Chromium и appchat_test.go.",
       "result": "checked",
       "source": "project-style",
       "text": "- Тест бага падает на старом коде и проходит на исправленном. Прогон\n  `regcheck` это подтверждает, взгляд на дифф нет. Порядок запуска в\n  `RULES.md`, раздел «Тесты обязательны», и в скилле `test-standard`."
@@ -3362,9 +3362,9 @@
   ],
   "static_review": {
     "checker": "3a177f8aebbabcadc76cce0f0e4b637e5e20cf2b1a31b3a61ed4f95f4a3304ba",
-    "code": "aece9ed5c02f93bbe0c5f47310272bcfa55537376df6b702551546fb65eb0d2e",
+    "code": "c3420aab73cb20230c501cbcfd0556781171b72fc68996f2ff74770854b8f208",
     "config": "c1bd071ca69efc4c8b3864d9958e131eade850f493ae98b4f464a0be548545aa",
-    "head": "5fb08f5e11f029e0e7976a5f83246dcf8906ec3f",
+    "head": "7470ac5953682d25e105e7cd6dd1d1b718ca1566",
     "packages": {
       "tools/dashboard": ""
     }

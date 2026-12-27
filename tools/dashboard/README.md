@@ -563,7 +563,7 @@ tmux не меняют источник профиля после успешно
 
 ```sh
 GOWORK=off devkitctl test tools/dashboard -run '^TestChatComposerBrowser$' -count=1 -v
-GOWORK=off devkitctl test tools/dashboard -run '^(TestPulseAppPlanSources|TestAppPlanBrowser|TestAppChatActivityBrowser)$' -count=1 -v
+GOWORK=off devkitctl test tools/dashboard -run '^(TestPulseAppPlanSources|TestAppPlanBrowser|TestAppChatActivityBrowser|TestAppTaskActivityBrowser)$' -count=1 -v
 DASHBOARD_REAL_CODEX=1 GOWORK=off devkitctl test tools/dashboard -tags=dashboard_live_acceptance -run '^(TestChatComposerRealCodex|TestAppPlanRealCodex)$' -count=1 -v
 ```
 
@@ -4147,9 +4147,11 @@ DK-920).
 обязательным шагом там, где хватало и так поднимающей разговор первой реплики.
 Кнопки больше нет, поднимать разговор руками не надо.
 
-Плашку поднимает состояние чата (DK-893). Панель спрашивает
-`GET .../chats/<sid>/status` с открытия разговора и держит плашку, пока ответ
-говорит `busy`. Ход, начатый до открытия панели, в чужом окне или до
+С открытия разговора панель опрашивает `GET .../chats/<sid>/status`
+и показывает плашку при `busy: true` (DK-893). Пока Codex ждёт ответа
+пользователя, ход остаётся занят, но при `waitingForUser: true` панель
+скрывает плашку и останавливает анимацию кружка. Когда работа продолжается,
+плашка возвращается. Ход, начатый до открытия панели, в чужом окне или до
 перезагрузки страницы, виден так же, как свой. Прежде плашку поднимало одно
 нажатие «Отправить» в этой же панели, и все шесть минут размышления человек
 смотрел на пустую ленту (разбор чата 9 сентября 2026).

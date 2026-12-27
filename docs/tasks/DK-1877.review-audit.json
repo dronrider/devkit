@@ -1,11 +1,8 @@
 {
   "architecture": {
-    "goal": "Текущее действие и состояние кружка видны при чтении ленты Codex. Ввод и открытие плана доступны.",
-    "decision": "Используется существующий /status для состояния и ID хода, лента для текста, стабильная SVG-дуга для анимации. Строка живёт в компоновке поля ввода.",
-    "boundaries": "appConversationNotice проверяет нить и ход, taskTurn хранит только состояние текущего прохода под c.mu, appStatus выбирает состояние рабочего или обычного хода, makeBusy гасит индикацию ожидания. /pulse по-прежнему источник этапов. Сроки прохода и вход обычного разговора сохранены.",
     "alternative": "Связать существующие опрос и ленту идентичностью хода. В пределах одного чата разделить поколение опроса с поколением локального старта.",
-    "justification": "План и состояние разговора имеют разные жизненные циклы. Новый маршрут или независимый таймер не требуются.",
-    "result": "checked",
+    "boundaries": "appConversationNotice проверяет нить и ход, taskTurn хранит только состояние текущего прохода под c.mu, appStatus выбирает состояние рабочего или обычного хода, makeBusy гасит индикацию ожидания. /pulse по-прежнему источник этапов. Сроки прохода и вход обычного разговора сохранены.",
+    "decision": "Используется существующий /status для состояния и ID хода, лента для текста, стабильная SVG-дуга для анимации. Строка живёт в компоновке поля ввода.",
     "evidence": [
       "tools/dashboard/appchat_recovery.go:216",
       "tools/dashboard/appchat_recovery.go:236",
@@ -17,73 +14,112 @@
       "tools/dashboard/testdata/apptask_activity_browser.mjs:49",
       "tools/dashboard/testdata/apptask_activity_browser.mjs:57"
     ],
+    "goal": "Текущее действие и состояние кружка видны при чтении ленты Codex. Ввод и открытие плана доступны.",
+    "heading": "",
+    "justification": "План и состояние разговора имеют разные жизненные циклы. Новый маршрут или независимый таймер не требуются.",
     "reason": "Ожидание рабочего хода хранится в объекте одного прохода и меняется только под c.mu; HTTP снимок отдаёт его панели отдельно от права прервать ход.",
-    "heading": ""
+    "result": "checked"
   },
   "base_sha": "0cdcc4c8422abe300fa11cd895435a144dc57e5b",
-  "code_hash": "cb1cd50f4acae91fee49175ae1de766c5f57d3bb0d41b628561e7cd3f2058793",
-  "head_sha": "3b02db543aae96dcc5e0b9a482238aa890201722",
+  "code_hash": "aece9ed5c02f93bbe0c5f47310272bcfa55537376df6b702551546fb65eb0d2e",
+  "head_sha": "5fb08f5e11f029e0e7976a5f83246dcf8906ec3f",
   "id": "DK-1877",
   "refresh": {
-    "previous_sha": "f8615aa16e6b5cdddad1a94daa2804c9a432797c",
     "checks": [
       {
-        "object": "tools/dashboard/appchat.go:1738#server.appStatus",
         "check": "meaning",
-        "result": "recheck",
-        "reason": "Изменились база, постановка или правила."
+        "object": "tools/dashboard/appchat.go:1738#server.appStatus",
+        "reason": "Изменились файлы вне Go-исходников.",
+        "result": "recheck"
       },
       {
-        "object": "tools/dashboard/appchat.go:1738#server.appStatus",
         "check": "result",
-        "result": "recheck",
-        "reason": "Изменились база, постановка или правила."
-      },
-      {
         "object": "tools/dashboard/appchat.go:1738#server.appStatus",
-        "check": "writes",
-        "result": "recheck",
-        "reason": "Изменились база, постановка или правила."
+        "reason": "Изменились файлы вне Go-исходников.",
+        "result": "recheck"
       },
       {
-        "object": "tools/dashboard/appchatactivitybrowser_test.go:17#TestAppChatActivityBrowser",
+        "check": "writes",
+        "object": "tools/dashboard/appchat.go:1738#server.appStatus",
+        "reason": "Изменились файлы вне Go-исходников.",
+        "result": "recheck"
+      },
+      {
         "check": "meaning",
-        "result": "recheck",
-        "reason": "Изменились база, постановка или правила."
+        "object": "tools/dashboard/appchat_recovery.go:195#server.appConversationNotice",
+        "reason": "Изменились файлы вне Go-исходников.",
+        "result": "recheck"
       },
       {
-        "object": "tools/dashboard/appchatactivitybrowser_test.go:17#TestAppChatActivityBrowser",
         "check": "result",
-        "result": "recheck",
-        "reason": "Изменились база, постановка или правила."
+        "object": "tools/dashboard/appchat_recovery.go:195#server.appConversationNotice",
+        "reason": "Изменились файлы вне Go-исходников.",
+        "result": "recheck"
       },
       {
-        "object": "tools/dashboard/appchatactivitybrowser_test.go:17#TestAppChatActivityBrowser",
         "check": "writes",
-        "result": "recheck",
-        "reason": "Изменились база, постановка или правила."
+        "object": "tools/dashboard/appchat_recovery.go:195#server.appConversationNotice",
+        "reason": "Изменились файлы вне Go-исходников.",
+        "result": "recheck"
+      },
+      {
+        "check": "meaning",
+        "object": "tools/dashboard/appchatactivitybrowser_test.go:17#TestAppChatActivityBrowser",
+        "reason": "Изменились файлы вне Go-исходников.",
+        "result": "recheck"
+      },
+      {
+        "check": "result",
+        "object": "tools/dashboard/appchatactivitybrowser_test.go:17#TestAppChatActivityBrowser",
+        "reason": "Изменились файлы вне Go-исходников.",
+        "result": "recheck"
+      },
+      {
+        "check": "writes",
+        "object": "tools/dashboard/appchatactivitybrowser_test.go:17#TestAppChatActivityBrowser",
+        "reason": "Изменились файлы вне Go-исходников.",
+        "result": "recheck"
+      },
+      {
+        "check": "meaning",
+        "object": "tools/dashboard/apptaskactivitybrowser_test.go:15#TestAppTaskActivityBrowser",
+        "reason": "Изменились файлы вне Go-исходников.",
+        "result": "recheck"
+      },
+      {
+        "check": "result",
+        "object": "tools/dashboard/apptaskactivitybrowser_test.go:15#TestAppTaskActivityBrowser",
+        "reason": "Изменились файлы вне Go-исходников.",
+        "result": "recheck"
+      },
+      {
+        "check": "writes",
+        "object": "tools/dashboard/apptaskactivitybrowser_test.go:15#TestAppTaskActivityBrowser",
+        "reason": "Изменились файлы вне Go-исходников.",
+        "result": "recheck"
       }
-    ]
+    ],
+    "previous_sha": "3b02db543aae96dcc5e0b9a482238aa890201722"
   },
   "rules": [
     {
       "applicability": "applicable",
       "evidence": [
         {
-          "object": "tools/dashboard/static/app.js:12578",
           "location": "tools/dashboard/static/app.js:12578",
+          "object": "tools/dashboard/static/app.js:12578",
           "observation": "Шапка связывает булев статус и класс.",
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/static/app.js:15165",
           "location": "tools/dashboard/static/app.js:15165",
+          "object": "tools/dashboard/static/app.js:15165",
           "observation": "Панель размещает поле и строку активности вместе.",
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/appchat.go:1745",
           "location": "tools/dashboard/appchat.go:1745",
+          "object": "tools/dashboard/appchat.go:1745",
           "observation": "Сервер отдаёт снимок транспортного состояния под c.mu.",
           "result": "checked"
         }
@@ -98,14 +134,14 @@
       "applicability": "applicable",
       "evidence": [
         {
-          "object": "tools/dashboard/static/app.js:13938",
           "location": "tools/dashboard/static/app.js:13938",
+          "object": "tools/dashboard/static/app.js:13938",
           "observation": "Панель потребляет поля /status; сведения об этапах поступают через прежний /pulse.",
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/static/app.js:12579",
           "location": "tools/dashboard/static/app.js:12579",
+          "object": "tools/dashboard/static/app.js:12579",
           "observation": "Публичная операция шапки принимает булев рабочий режим.",
           "result": "checked"
         }
@@ -120,23 +156,17 @@
       "applicability": "applicable",
       "evidence": [
         {
-          "object": "appConversationNotice",
-          "location": "tools/dashboard/appchat_recovery.go:195",
-          "observation": "Уведомление относится к предметной модели чата Codex, задача и обычный разговор делят проверку нити.",
-          "result": "checked",
-          "symbol": "appConversationNotice",
           "facts": {
-            "implementation": [
-              {
-                "location": "tools/dashboard/appchat_recovery.go:195",
-                "text": "Диспетчер уведомлений разговора.",
-                "quote": "func (s *server) appConversationNotice(c *appChat, method string, raw json.RawMessage)"
-              }
-            ],
             "caller": [
               {
                 "location": "tools/dashboard/appchat.go:1093",
                 "text": "Штатный приём appNote."
+              }
+            ],
+            "change": [
+              {
+                "location": "tools/dashboard/appchat_recovery.go:240",
+                "text": "Отделённое состояние ожидания рабочего хода."
               }
             ],
             "dependency": [
@@ -146,10 +176,11 @@
                 "verdict": "domain"
               }
             ],
-            "change": [
+            "implementation": [
               {
-                "location": "tools/dashboard/appchat_recovery.go:240",
-                "text": "Отделённое состояние ожидания рабочего хода."
+                "location": "tools/dashboard/appchat_recovery.go:195",
+                "quote": "func (s *server) appConversationNotice(c *appChat, method string, raw json.RawMessage)",
+                "text": "Диспетчер уведомлений разговора."
               }
             ],
             "placement": [
@@ -159,7 +190,12 @@
                 "value": "appchat_recovery.go"
               }
             ]
-          }
+          },
+          "location": "tools/dashboard/appchat_recovery.go:195",
+          "object": "appConversationNotice",
+          "observation": "Уведомление относится к предметной модели чата Codex, задача и обычный разговор делят проверку нити.",
+          "result": "checked",
+          "symbol": "appConversationNotice"
         }
       ],
       "id": "common-architecture:ARCH-003",
@@ -175,8 +211,8 @@
       "applicability": "applicable",
       "evidence": [
         {
-          "object": "tools/dashboard/static/app.js:15165",
           "location": "tools/dashboard/static/app.js:15165",
+          "object": "tools/dashboard/static/app.js:15165",
           "observation": "В DOM добавляется контейнер компоновки для прежних элементов. Клиентские зависимости не добавлены.",
           "result": "checked"
         }
@@ -196,95 +232,95 @@
       ],
       "evidence": [
         {
-          "object": "waitingForUser в /status",
-          "location": "tools/dashboard/appchat.go:1771",
-          "observation": "Ключ выдаётся только при активном ожидании.",
-          "result": "checked",
           "check": "schema",
           "facts": {
             "schema": [
               {
-                "location": "tools/dashboard/appchat.go:1772",
-                "text": "Условный булев ключ объекта HTTP.",
                 "case": "пауза",
-                "quote": "out[\"waitingForUser\"] = true",
                 "forms": [
                   "true"
-                ]
+                ],
+                "location": "tools/dashboard/appchat.go:1772",
+                "quote": "out[\"waitingForUser\"] = true",
+                "text": "Условный булев ключ объекта HTTP."
               },
               {
-                "location": "tools/dashboard/appchat.go:1771",
-                "text": "Условный булев ключ объекта HTTP.",
                 "case": "работа",
-                "quote": "if waitingForUser {",
                 "forms": [
                   "отсутствует"
-                ]
+                ],
+                "location": "tools/dashboard/appchat.go:1771",
+                "quote": "if waitingForUser {",
+                "text": "Условный булев ключ объекта HTTP."
               }
             ]
-          }
+          },
+          "location": "tools/dashboard/appchat.go:1771",
+          "object": "waitingForUser в /status",
+          "observation": "Ключ выдаётся только при активном ожидании.",
+          "result": "checked"
         },
         {
-          "object": "waitingForUser в /status",
-          "location": "tools/dashboard/testdata/apptask_activity_browser.mjs:25",
-          "observation": "Рабочий чат: ожидание, очистка, чужая нить и чужой ход проверены в HTTP.",
-          "result": "checked",
           "check": "output",
           "facts": {
             "input": [
               {
+                "case": "пауза",
                 "location": "tools/dashboard/testdata/apptask_activity_browser.mjs:47",
-                "text": "Свой статус active с waitingOnUserInput",
-                "case": "пауза"
+                "text": "Свой статус active с waitingOnUserInput"
               },
               {
+                "case": "работа",
                 "location": "tools/dashboard/testdata/apptask_activity_browser.mjs:54",
-                "text": "Статус active со снятым флагом ожидания",
-                "case": "работа"
+                "text": "Статус active со снятым флагом ожидания"
               }
             ],
             "output": [
               {
-                "location": "tools/dashboard/testdata/apptask_activity_browser.mjs:25",
-                "text": "Проверен JSON /status к одному sid.",
                 "case": "пауза",
                 "forms": [
                   "true"
-                ]
+                ],
+                "location": "tools/dashboard/testdata/apptask_activity_browser.mjs:25",
+                "text": "Проверен JSON /status к одному sid."
               },
               {
-                "location": "tools/dashboard/testdata/apptask_activity_browser.mjs:25",
-                "text": "Проверен JSON /status к одному sid.",
                 "case": "работа",
                 "forms": [
                   "отсутствует"
-                ]
+                ],
+                "location": "tools/dashboard/testdata/apptask_activity_browser.mjs:25",
+                "text": "Проверен JSON /status к одному sid."
               }
             ]
-          }
+          },
+          "location": "tools/dashboard/testdata/apptask_activity_browser.mjs:25",
+          "object": "waitingForUser в /status",
+          "observation": "Рабочий чат: ожидание, очистка, чужая нить и чужой ход проверены в HTTP.",
+          "result": "checked"
         },
         {
-          "object": "waitingForUser в /status",
-          "location": "tools/dashboard/static/app.js:13912",
-          "observation": "Клиент при ожидании гасит дугу и строку, при работе по-прежнему поднимает их.",
-          "result": "checked",
           "check": "consumer",
           "facts": {
             "contract": [
               {
-                "location": "task:13",
-                "text": "Для читающего назначение текущего действия связано с деятельностью агента.",
                 "case": "пауза",
-                "quote": "видит, что агент работает и чем занят"
+                "location": "task:13",
+                "quote": "видит, что агент работает и чем занят",
+                "text": "Для читающего назначение текущего действия связано с деятельностью агента."
               },
               {
-                "location": "task:13",
-                "text": "Для читающего назначение текущего действия связано с деятельностью агента.",
                 "case": "работа",
-                "quote": "видит, что агент работает и чем занят"
+                "location": "task:13",
+                "quote": "видит, что агент работает и чем занят",
+                "text": "Для читающего назначение текущего действия связано с деятельностью агента."
               }
             ]
-          }
+          },
+          "location": "tools/dashboard/static/app.js:13912",
+          "object": "waitingForUser в /status",
+          "observation": "Клиент при ожидании гасит дугу и строку, при работе по-прежнему поднимает их.",
+          "result": "checked"
         }
       ],
       "id": "common-architecture:ARCH-005",
@@ -300,8 +336,8 @@
       "applicability": "applicable",
       "evidence": [
         {
-          "object": "tools/dashboard/static/app.js:13962",
           "location": "tools/dashboard/static/app.js:13962",
+          "object": "tools/dashboard/static/app.js:13962",
           "observation": "tick сверяет номер запроса до применения результата. on и shut инвалидируют ответы, полученные с предыдущего запуска или панели.",
           "result": "checked"
         }
@@ -316,14 +352,14 @@
       "applicability": "applicable",
       "evidence": [
         {
-          "object": "tools/dashboard/appchat.go:1753",
           "location": "tools/dashboard/appchat.go:1753",
+          "object": "tools/dashboard/appchat.go:1753",
           "observation": "Старые live, busy, canInterrupt, since и sec сохраняются. Два условных ключа добавлены. Idle возвращается прежней веткой.",
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/static/app.js:13932",
           "location": "tools/dashboard/static/app.js:13932",
+          "object": "tools/dashboard/static/app.js:13932",
           "observation": "Терминальный клиент берёт sec, режим Codex предпочитает since, отсутствие turnId даёт нейтральное действие.",
           "result": "checked"
         }
@@ -338,8 +374,8 @@
       "applicability": "applicable",
       "evidence": [
         {
-          "object": "tools/dashboard/static/app.js:13860",
           "location": "tools/dashboard/static/app.js:13860",
+          "object": "tools/dashboard/static/app.js:13860",
           "observation": "lift меняет контекст от turnId и since, сбрасывает слово, читает только событие нового ID. Кэш ограничен тремя ходами и просроченный снимок больше не выбирает прежний ID.",
           "result": "checked"
         }
@@ -354,20 +390,20 @@
       "applicability": "applicable",
       "evidence": [
         {
-          "object": "tools/dashboard/static/app.js:13825",
           "location": "tools/dashboard/static/app.js:13825",
+          "object": "tools/dashboard/static/app.js:13825",
           "observation": "shut отменяет таймер и снимает наблюдение; смена панели увеличивает chatGen.",
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/static/app.js:14054",
           "location": "tools/dashboard/static/app.js:14054",
+          "object": "tools/dashboard/static/app.js:14054",
           "observation": "Карта записей ограничена тремя ID.",
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/appchatactivitybrowser_test.go:100",
           "location": "tools/dashboard/appchatactivitybrowser_test.go:100",
+          "object": "tools/dashboard/appchatactivitybrowser_test.go:100",
           "observation": "Стенд и процесс Chromium ограничены временем через CommandContext, сервер закрывается defer.",
           "result": "checked"
         }
@@ -382,8 +418,8 @@
       "applicability": "applicable",
       "evidence": [
         {
-          "object": "tools/dashboard/static/app.js:13973",
           "location": "tools/dashboard/static/app.js:13973",
+          "object": "tools/dashboard/static/app.js:13973",
           "observation": "Просроченный запрос не меняет текст и не заводит следующий таймер. on планирует новый опрос, watch вызывает tick, shut отменяет таймер. Проверено в Chromium, включая возврат к панели.",
           "result": "checked"
         }
@@ -398,20 +434,20 @@
       "applicability": "applicable",
       "evidence": [
         {
-          "object": "tools/dashboard/static/app.js:13784",
           "location": "tools/dashboard/static/app.js:13784",
+          "object": "tools/dashboard/static/app.js:13784",
           "observation": "Команда отображается посредством textContent и title.",
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/static/app.js:13836",
           "location": "tools/dashboard/static/app.js:13836",
+          "object": "tools/dashboard/static/app.js:13836",
           "observation": "События других ходов отфильтрованы.",
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/appchat.go:1745",
           "location": "tools/dashboard/appchat.go:1745",
+          "object": "tools/dashboard/appchat.go:1745",
           "observation": "Снимок относится к одному sid по штатному авторизованному маршруту.",
           "result": "checked"
         }
@@ -426,8 +462,8 @@
       "applicability": "applicable",
       "evidence": [
         {
-          "object": "tools/dashboard/static/app.js:13960",
           "location": "tools/dashboard/static/app.js:13960",
+          "object": "tools/dashboard/static/app.js:13960",
           "observation": "Ошибка опроса не принимается за успешное завершение агента. Если связь пропала, состояние сбрасывается по LIMIT.",
           "result": "checked"
         }
@@ -442,8 +478,8 @@
       "applicability": "applicable",
       "evidence": [
         {
-          "object": "tools/dashboard/static/app.js:13957",
           "location": "tools/dashboard/static/app.js:13957",
+          "object": "tools/dashboard/static/app.js:13957",
           "observation": "Повторяется чтение /status, лимит ограничивает устаревший индикатор, пауза через pollOnce.",
           "result": "checked"
         }
@@ -458,33 +494,7 @@
       "applicability": "applicable",
       "evidence": [
         {
-          "object": "tools/dashboard/appchat_recovery.go:216",
-          "location": "tools/dashboard/appchat_recovery.go:216",
-          "observation": "Невалидный JSON отбрасывается до записи флага.",
-          "result": "checked",
           "facts": {
-            "origin": [
-              {
-                "location": "tools/dashboard/appchat_recovery.go:216",
-                "text": "Невалидный JSON отбрасывается до записи флага."
-              }
-            ],
-            "classification": [
-              {
-                "location": "tools/dashboard/appchat_recovery.go:216",
-                "text": "На первой границе сбой не классифицируется как успешное изменение состояния.",
-                "quote": "json.Unmarshal(raw, &event) != nil",
-                "value": "невалидное уведомление",
-                "verdict": "forwarded"
-              }
-            ],
-            "classification_definition": [
-              {
-                "location": "tools/dashboard/appchat_recovery.go:195",
-                "text": "Условие отказа или источник ошибки.",
-                "quote": "raw json.RawMessage"
-              }
-            ],
             "boundary": [
               {
                 "location": "tools/dashboard/appchat_recovery.go:217",
@@ -499,43 +509,43 @@
                 "verdict": "absent"
               }
             ],
+            "classification": [
+              {
+                "location": "tools/dashboard/appchat_recovery.go:216",
+                "quote": "json.Unmarshal(raw, &event) != nil",
+                "text": "На первой границе сбой не классифицируется как успешное изменение состояния.",
+                "value": "невалидное уведомление",
+                "verdict": "forwarded"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "tools/dashboard/appchat_recovery.go:195",
+                "quote": "raw json.RawMessage",
+                "text": "Условие отказа или источник ошибки."
+              }
+            ],
             "message": [
               {
                 "location": "tools/dashboard/appchat_recovery.go:217",
                 "text": "Текст не добавляется.",
                 "verdict": "once"
               }
-            ]
-          }
-        },
-        {
-          "object": "tools/dashboard/static/app.js:13963",
-          "location": "tools/dashboard/static/app.js:13963",
-          "observation": "Недоступный /status не объявляет ход завершённым.",
-          "result": "checked",
-          "facts": {
+            ],
             "origin": [
               {
-                "location": "tools/dashboard/static/app.js:13963",
-                "text": "Недоступный /status не объявляет ход завершённым."
+                "location": "tools/dashboard/appchat_recovery.go:216",
+                "text": "Невалидный JSON отбрасывается до записи флага."
               }
-            ],
-            "classification": [
-              {
-                "location": "tools/dashboard/static/app.js:13971",
-                "text": "На первой границе сбой не классифицируется как успешное изменение состояния.",
-                "quote": "catch (err)",
-                "value": "обрыв сети",
-                "verdict": "forwarded"
-              }
-            ],
-            "classification_definition": [
-              {
-                "location": "tools/dashboard/static/app.js:13971",
-                "text": "Условие отказа или источник ошибки.",
-                "quote": "catch (err)"
-              }
-            ],
+            ]
+          },
+          "location": "tools/dashboard/appchat_recovery.go:216",
+          "object": "tools/dashboard/appchat_recovery.go:216",
+          "observation": "Невалидный JSON отбрасывается до записи флага.",
+          "result": "checked"
+        },
+        {
+          "facts": {
             "boundary": [
               {
                 "location": "tools/dashboard/static/app.js:13976",
@@ -550,14 +560,40 @@
                 "verdict": "absent"
               }
             ],
+            "classification": [
+              {
+                "location": "tools/dashboard/static/app.js:13971",
+                "quote": "catch (err)",
+                "text": "На первой границе сбой не классифицируется как успешное изменение состояния.",
+                "value": "обрыв сети",
+                "verdict": "forwarded"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "tools/dashboard/static/app.js:13971",
+                "quote": "catch (err)",
+                "text": "Условие отказа или источник ошибки."
+              }
+            ],
             "message": [
               {
                 "location": "tools/dashboard/static/app.js:13976",
                 "text": "Текст не добавляется.",
                 "verdict": "once"
               }
+            ],
+            "origin": [
+              {
+                "location": "tools/dashboard/static/app.js:13963",
+                "text": "Недоступный /status не объявляет ход завершённым."
+              }
             ]
-          }
+          },
+          "location": "tools/dashboard/static/app.js:13963",
+          "object": "tools/dashboard/static/app.js:13963",
+          "observation": "Недоступный /status не объявляет ход завершённым.",
+          "result": "checked"
         }
       ],
       "id": "common-architecture:ARCH-014",
@@ -697,8 +733,8 @@
       "applicability": "applicable",
       "evidence": [
         {
-          "object": "tools/dashboard/appchat.go:1745",
           "location": "tools/dashboard/appchat.go:1745",
+          "object": "tools/dashboard/appchat.go:1745",
           "observation": "Нужен только дополнительный статус на штатном пути приложения; терминальная ветка прежняя.",
           "result": "checked"
         }
@@ -713,8 +749,8 @@
       "applicability": "applicable",
       "evidence": [
         {
-          "object": "tools/dashboard/static/style.css:1883",
           "location": "tools/dashboard/static/style.css:1883",
+          "object": "tools/dashboard/static/style.css:1883",
           "observation": "CSS читает prefers-reduced-motion. Chromium на двух ширинах проверяет no-preference и reduce без смены действия.",
           "result": "checked"
         }
@@ -795,270 +831,270 @@
       ],
       "evidence": [
         {
-          "object": "tools/dashboard/appchat.go:1738#server.appStatus",
+          "check": "meaning",
           "location": "tools/dashboard/appchat.go:1738",
+          "object": "tools/dashboard/appchat.go:1738#server.appStatus",
           "observation": "HTTP JSON через w, живой busy/idle либо отсутствующий процесс.",
           "result": "checked",
-          "check": "meaning",
           "symbol": "appStatus",
           "word_checks": [
             {
-              "word": "app",
-              "meaning": "Протокол приложения",
               "fact": "Маршрут выбирает app-чат по st.Protocol.",
               "location": "tools/dashboard/chats.go:4916",
-              "result": "checked"
+              "meaning": "Протокол приложения",
+              "result": "checked",
+              "word": "app"
             },
             {
-              "word": "Status",
-              "meaning": "Снимок состояния",
               "fact": "busy, turnId и waitingForUser относятся к одному sid.",
               "location": "tools/dashboard/appchat.go:1753",
-              "result": "checked"
+              "meaning": "Снимок состояния",
+              "result": "checked",
+              "word": "Status"
             }
           ]
         },
         {
-          "object": "tools/dashboard/appchat.go:1738#server.appStatus",
+          "check": "result",
           "location": "tools/dashboard/appchat.go:1738",
+          "object": "tools/dashboard/appchat.go:1738#server.appStatus",
           "observation": "Функция Go без возвращаемого значения. Результат наблюдается как ответ HTTP.",
-          "result": "not_applicable",
-          "check": "result"
+          "result": "not_applicable"
         },
         {
-          "object": "tools/dashboard/appchat.go:1738#server.appStatus",
-          "location": "tools/dashboard/appchat.go:1779",
-          "observation": "HTTP JSON через w, живой busy/idle либо отсутствующий процесс.",
-          "result": "checked",
           "check": "writes",
+          "location": "tools/dashboard/appchat.go:1779",
+          "object": "tools/dashboard/appchat.go:1738#server.appStatus",
           "object_comparison": {
+            "actual": "w",
+            "actual_at": "tools/dashboard/appchat.go:1738",
+            "equivalent_at": "tools/dashboard/appchat.go:1738",
             "expected": [
               "app",
               "Status"
-            ],
-            "actual": "w",
-            "actual_at": "tools/dashboard/appchat.go:1738",
-            "equivalent_at": "tools/dashboard/appchat.go:1738"
+            ]
           },
+          "observation": "HTTP JSON через w, живой busy/idle либо отсутствующий процесс.",
+          "result": "checked",
           "write_evidence": {
-            "word": "Status",
             "target": "w",
             "value": "out",
+            "word": "Status",
             "write_at": "tools/dashboard/appchat.go:1779"
           }
         },
         {
-          "object": "tools/dashboard/appchat_recovery.go:195#server.appConversationNotice",
+          "check": "meaning",
           "location": "tools/dashboard/appchat_recovery.go:195",
+          "object": "tools/dashboard/appchat_recovery.go:195#server.appConversationNotice",
           "observation": "Обработчик уведомления меняет поле хода, принадлежащего c, обычный разговор пользуется собственной веткой.",
           "result": "checked",
-          "check": "meaning",
           "symbol": "appConversationNotice",
           "word_checks": [
             {
-              "word": "app",
-              "meaning": "Событие app-server",
               "fact": "appNote передаёт method и параметры процесса.",
               "location": "tools/dashboard/appchat.go:1093",
-              "result": "checked"
+              "meaning": "Событие app-server",
+              "result": "checked",
+              "word": "app"
             },
             {
-              "word": "Conversation",
-              "meaning": "Разговор",
               "fact": "Сверяется threadId разговора.",
               "location": "tools/dashboard/appchat_recovery.go:216",
-              "result": "checked"
+              "meaning": "Разговор",
+              "result": "checked",
+              "word": "Conversation"
             },
             {
-              "word": "Notice",
-              "meaning": "Уведомление",
               "fact": "Событие рабочего хода меняет конкретное состояние ожидания.",
               "location": "tools/dashboard/appchat_recovery.go:240",
-              "result": "checked"
+              "meaning": "Уведомление",
+              "result": "checked",
+              "word": "Notice"
             }
           ]
         },
         {
-          "object": "tools/dashboard/appchat_recovery.go:195#server.appConversationNotice",
+          "check": "result",
           "location": "tools/dashboard/appchat_recovery.go:195",
+          "object": "tools/dashboard/appchat_recovery.go:195#server.appConversationNotice",
           "observation": "Функция Go без возвращаемого значения. Результат наблюдается как обработка события или завершение теста.",
-          "result": "not_applicable",
-          "check": "result"
+          "result": "not_applicable"
         },
         {
-          "object": "tools/dashboard/appchat_recovery.go:195#server.appConversationNotice",
-          "location": "tools/dashboard/appchat_recovery.go:240",
-          "observation": "Обработчик уведомления меняет поле хода, принадлежащего c, обычный разговор пользуется собственной веткой.",
-          "result": "checked",
           "check": "writes",
+          "location": "tools/dashboard/appchat_recovery.go:240",
+          "object": "tools/dashboard/appchat_recovery.go:195#server.appConversationNotice",
           "object_comparison": {
+            "actual": "c",
+            "actual_at": "tools/dashboard/appchat_recovery.go:195",
+            "equivalent_at": "tools/dashboard/appchat_recovery.go:195",
             "expected": [
               "app",
               "Conversation",
               "Notice"
-            ],
-            "actual": "c",
-            "actual_at": "tools/dashboard/appchat_recovery.go:195",
-            "equivalent_at": "tools/dashboard/appchat_recovery.go:195"
+            ]
           },
+          "observation": "Обработчик уведомления меняет поле хода, принадлежащего c, обычный разговор пользуется собственной веткой.",
+          "result": "checked",
           "write_evidence": {
-            "word": "Notice",
             "target": "c",
             "value": "event.Status.needsUser()",
+            "word": "Notice",
             "write_at": "tools/dashboard/appchat_recovery.go:240"
           }
         },
         {
-          "object": "tools/dashboard/appchatactivitybrowser_test.go:17#TestAppChatActivityBrowser",
+          "check": "meaning",
           "location": "tools/dashboard/appchatactivitybrowser_test.go:17",
+          "object": "tools/dashboard/appchatactivitybrowser_test.go:17#TestAppChatActivityBrowser",
           "observation": "Результат браузерного сценария фиксируется в экземпляре t; временные данные фикстуры обслуживают только этот прогон.",
           "result": "checked",
-          "check": "meaning",
           "symbol": "TestAppChatActivityBrowser",
           "word_checks": [
             {
-              "word": "Test",
-              "meaning": "Go-тест",
               "fact": "Проверка завершает тест при ошибке Node.",
               "location": "tools/dashboard/appchatactivitybrowser_test.go:106",
-              "result": "checked"
+              "meaning": "Go-тест",
+              "result": "checked",
+              "word": "Test"
             },
             {
-              "word": "App",
-              "meaning": "Подписка Codex",
               "fact": "Фикстура запускает подменный app-server.",
               "location": "tools/dashboard/appchatactivitybrowser_test.go:31",
-              "result": "checked"
+              "meaning": "Подписка Codex",
+              "result": "checked",
+              "word": "App"
             },
             {
-              "word": "Chat",
-              "meaning": "Панель чата",
               "fact": "Проверяется UI открытого разговора.",
               "location": "tools/dashboard/testdata/appchat_activity_browser.mjs:93",
-              "result": "checked"
+              "meaning": "Панель чата",
+              "result": "checked",
+              "word": "Chat"
             },
             {
-              "word": "Activity",
-              "meaning": "Активность",
               "fact": "Утверждение измеряет вращение, положение, ожидание и смену хода.",
               "location": "tools/dashboard/testdata/appchat_activity_browser.mjs:99",
-              "result": "checked"
+              "meaning": "Активность",
+              "result": "checked",
+              "word": "Activity"
             },
             {
-              "word": "Browser",
-              "meaning": "Браузер",
               "fact": "Команда запускает сценарий Playwright с Chromium.",
               "location": "tools/dashboard/appchatactivitybrowser_test.go:103",
-              "result": "checked"
+              "meaning": "Браузер",
+              "result": "checked",
+              "word": "Browser"
             }
           ]
         },
         {
-          "object": "tools/dashboard/appchatactivitybrowser_test.go:17#TestAppChatActivityBrowser",
+          "check": "result",
           "location": "tools/dashboard/appchatactivitybrowser_test.go:17",
+          "object": "tools/dashboard/appchatactivitybrowser_test.go:17#TestAppChatActivityBrowser",
           "observation": "Функция Go без возвращаемого значения. Результат наблюдается как обработка события или завершение теста.",
-          "result": "not_applicable",
-          "check": "result"
+          "result": "not_applicable"
         },
         {
-          "object": "tools/dashboard/appchatactivitybrowser_test.go:17#TestAppChatActivityBrowser",
-          "location": "tools/dashboard/appchatactivitybrowser_test.go:109",
-          "observation": "Результат браузерного сценария фиксируется в экземпляре t; временные данные фикстуры обслуживают только этот прогон.",
-          "result": "checked",
           "check": "writes",
+          "location": "tools/dashboard/appchatactivitybrowser_test.go:109",
+          "object": "tools/dashboard/appchatactivitybrowser_test.go:17#TestAppChatActivityBrowser",
           "object_comparison": {
+            "actual": "t",
+            "actual_at": "tools/dashboard/appchatactivitybrowser_test.go:17",
+            "equivalent_at": "tools/dashboard/appchatactivitybrowser_test.go:17",
             "expected": [
               "Test",
               "App",
               "Chat",
               "Activity",
               "Browser"
-            ],
-            "actual": "t",
-            "actual_at": "tools/dashboard/appchatactivitybrowser_test.go:17",
-            "equivalent_at": "tools/dashboard/appchatactivitybrowser_test.go:17"
+            ]
           },
+          "observation": "Результат браузерного сценария фиксируется в экземпляре t; временные данные фикстуры обслуживают только этот прогон.",
+          "result": "checked",
           "write_evidence": {
-            "word": "Browser",
             "target": "t",
             "value": "strings.TrimSpace(string(out))",
+            "word": "Browser",
             "write_at": "tools/dashboard/appchatactivitybrowser_test.go:109"
           }
         },
         {
-          "object": "tools/dashboard/apptaskactivitybrowser_test.go:15#TestAppTaskActivityBrowser",
+          "check": "meaning",
           "location": "tools/dashboard/apptaskactivitybrowser_test.go:15",
+          "object": "tools/dashboard/apptaskactivitybrowser_test.go:15#TestAppTaskActivityBrowser",
           "observation": "Результат наблюдения Chromium фиксируется в t; appTaskEnv создаёт отдельное временное дерево и имитирует app-server.",
           "result": "checked",
-          "check": "meaning",
           "symbol": "TestAppTaskActivityBrowser",
           "word_checks": [
             {
-              "word": "Test",
-              "meaning": "Go-тест",
               "fact": "Проверка завершает тест при отказе сценария.",
               "location": "tools/dashboard/apptaskactivitybrowser_test.go:75",
-              "result": "checked"
+              "meaning": "Go-тест",
+              "result": "checked",
+              "word": "Test"
             },
             {
-              "word": "App",
-              "meaning": "Подписка Codex",
               "fact": "Тест поднимает рабочий процесс разговора.",
               "location": "tools/dashboard/apptaskactivitybrowser_test.go:31",
-              "result": "checked"
+              "meaning": "Подписка Codex",
+              "result": "checked",
+              "word": "App"
             },
             {
-              "word": "Task",
-              "meaning": "Задача",
               "fact": "Проход запускается через appTaskStart.",
               "location": "tools/dashboard/apptaskactivitybrowser_test.go:29",
-              "result": "checked"
+              "meaning": "Задача",
+              "result": "checked",
+              "word": "Task"
             },
             {
-              "word": "Activity",
-              "meaning": "Активность",
               "fact": "Ожидание скрывает строку, возобновление возвращает её.",
               "location": "tools/dashboard/testdata/apptask_activity_browser.mjs:49",
-              "result": "checked"
+              "meaning": "Активность",
+              "result": "checked",
+              "word": "Activity"
             },
             {
-              "word": "Browser",
-              "meaning": "Браузер",
               "fact": "Сценарий запускает Node, Playwright и Chromium.",
               "location": "tools/dashboard/apptaskactivitybrowser_test.go:72",
-              "result": "checked"
+              "meaning": "Браузер",
+              "result": "checked",
+              "word": "Browser"
             }
           ]
         },
         {
-          "object": "tools/dashboard/apptaskactivitybrowser_test.go:15#TestAppTaskActivityBrowser",
+          "check": "result",
           "location": "tools/dashboard/apptaskactivitybrowser_test.go:15",
+          "object": "tools/dashboard/apptaskactivitybrowser_test.go:15#TestAppTaskActivityBrowser",
           "observation": "Функция Go без возвращаемого значения. Результат наблюдается как обработка события или завершение теста.",
-          "result": "not_applicable",
-          "check": "result"
+          "result": "not_applicable"
         },
         {
-          "object": "tools/dashboard/apptaskactivitybrowser_test.go:15#TestAppTaskActivityBrowser",
-          "location": "tools/dashboard/apptaskactivitybrowser_test.go:77",
-          "observation": "Результат наблюдения Chromium фиксируется в t; appTaskEnv создаёт отдельное временное дерево и имитирует app-server.",
-          "result": "checked",
           "check": "writes",
+          "location": "tools/dashboard/apptaskactivitybrowser_test.go:77",
+          "object": "tools/dashboard/apptaskactivitybrowser_test.go:15#TestAppTaskActivityBrowser",
           "object_comparison": {
+            "actual": "t",
+            "actual_at": "tools/dashboard/apptaskactivitybrowser_test.go:15",
+            "equivalent_at": "tools/dashboard/apptaskactivitybrowser_test.go:15",
             "expected": [
               "Test",
               "App",
               "Task",
               "Activity",
               "Browser"
-            ],
-            "actual": "t",
-            "actual_at": "tools/dashboard/apptaskactivitybrowser_test.go:15",
-            "equivalent_at": "tools/dashboard/apptaskactivitybrowser_test.go:15"
+            ]
           },
+          "observation": "Результат наблюдения Chromium фиксируется в t; appTaskEnv создаёт отдельное временное дерево и имитирует app-server.",
+          "result": "checked",
           "write_evidence": {
-            "word": "Browser",
             "target": "t",
             "value": "strings.TrimSpace(string(out))",
+            "word": "Browser",
             "write_at": "tools/dashboard/apptaskactivitybrowser_test.go:77"
           }
         }
@@ -1069,36 +1105,36 @@
           "reason": "Пользовательская справка, в изменённых строках нет объявлений программных объектов."
         },
         {
-          "path": "tools/dashboard/appchat.go",
           "objects": [
             "tools/dashboard/appchat.go:1738#server.appStatus"
-          ]
+          ],
+          "path": "tools/dashboard/appchat.go"
         },
         {
-          "path": "tools/dashboard/appchat_recovery.go",
           "objects": [
             "tools/dashboard/appchat_recovery.go:195#server.appConversationNotice"
-          ]
+          ],
+          "path": "tools/dashboard/appchat_recovery.go"
         },
         {
           "path": "tools/dashboard/appchat_test.go",
           "reason": "Метка activity задаёт уникальные ID ходов внутри существующей строковой фикстуры. Новых функций Go нет."
         },
         {
-          "path": "tools/dashboard/appchatactivitybrowser_test.go",
           "objects": [
             "tools/dashboard/appchatactivitybrowser_test.go:17#TestAppChatActivityBrowser"
-          ]
+          ],
+          "path": "tools/dashboard/appchatactivitybrowser_test.go"
         },
         {
           "path": "tools/dashboard/apptask.go",
           "reason": "В appTaskTurn новое waitingForUser обозначает ожидание этого рабочего хода. Запись под c.mu в appConversationNotice; чтение в appStatus. Имя совпадает с семантикой обычного ожидания по данным API."
         },
         {
-          "path": "tools/dashboard/apptaskactivitybrowser_test.go",
           "objects": [
             "tools/dashboard/apptaskactivitybrowser_test.go:15#TestAppTaskActivityBrowser"
-          ]
+          ],
+          "path": "tools/dashboard/apptaskactivitybrowser_test.go"
         },
         {
           "path": "tools/dashboard/static/app.js",
@@ -1133,24 +1169,24 @@
       "source": "common-style",
       "targets": [
         {
+          "location": "tools/dashboard/appchat.go:1738",
           "object": "tools/dashboard/appchat.go:1738#server.appStatus",
-          "symbol": "appStatus",
-          "location": "tools/dashboard/appchat.go:1738"
+          "symbol": "appStatus"
         },
         {
+          "location": "tools/dashboard/appchat_recovery.go:195",
           "object": "tools/dashboard/appchat_recovery.go:195#server.appConversationNotice",
-          "symbol": "appConversationNotice",
-          "location": "tools/dashboard/appchat_recovery.go:195"
+          "symbol": "appConversationNotice"
         },
         {
+          "location": "tools/dashboard/appchatactivitybrowser_test.go:17",
           "object": "tools/dashboard/appchatactivitybrowser_test.go:17#TestAppChatActivityBrowser",
-          "symbol": "TestAppChatActivityBrowser",
-          "location": "tools/dashboard/appchatactivitybrowser_test.go:17"
+          "symbol": "TestAppChatActivityBrowser"
         },
         {
+          "location": "tools/dashboard/apptaskactivitybrowser_test.go:15",
           "object": "tools/dashboard/apptaskactivitybrowser_test.go:15#TestAppTaskActivityBrowser",
-          "symbol": "TestAppTaskActivityBrowser",
-          "location": "tools/dashboard/apptaskactivitybrowser_test.go:15"
+          "symbol": "TestAppTaskActivityBrowser"
         }
       ],
       "text": "- **STYLE-001.** Название модуля, функции, переменной или типа соответствует его\n  назначению. По имени видно, за что отвечает модуль, что делает функция\n  и что содержит значение. При изменении назначения пересмотри имя.\n  Для каждого имени проверь смысл. Сопоставь с кодом результат и изменение\n  данных, которые обещаны именем или контрактом. Для неприменимой\n  подпроверки укажи основание в коде. Неожиданные побочные эффекты\n  проверь по STYLE-002."
@@ -1159,14 +1195,14 @@
       "applicability": "applicable",
       "evidence": [
         {
-          "object": "tools/dashboard/static/app.js:13855",
           "location": "tools/dashboard/static/app.js:13855",
+          "object": "tools/dashboard/static/app.js:13855",
           "observation": "lift поднимает строку и кольцо; off скрывает оба, shut также прекращает опрос.",
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/static/app.js:12077",
           "location": "tools/dashboard/static/app.js:12077",
+          "object": "tools/dashboard/static/app.js:12077",
           "observation": "pulseRing создаёт узел и назначает обновление данных, состояние раскрытия хранит wrapper.",
           "result": "checked"
         }
@@ -1181,14 +1217,14 @@
       "applicability": "applicable",
       "evidence": [
         {
-          "object": "tools/dashboard/appchat.go:1758",
           "location": "tools/dashboard/appchat.go:1758",
+          "object": "tools/dashboard/appchat.go:1758",
           "observation": "turnId соответствует app.turnId в событиях ленты.",
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/static/app.js:13837",
           "location": "tools/dashboard/static/app.js:13837",
+          "object": "tools/dashboard/static/app.js:13837",
           "observation": "Сравниваются ID одного предметного объекта.",
           "result": "checked"
         }
@@ -1203,14 +1239,14 @@
       "applicability": "applicable",
       "evidence": [
         {
-          "object": "tools/dashboard/appchat.go:1765",
           "location": "tools/dashboard/appchat.go:1765",
+          "object": "tools/dashboard/appchat.go:1765",
           "observation": "since вычисляется UnixMilli, sec передаёт целые секунды.",
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/static/app.js:13937",
           "location": "tools/dashboard/static/app.js:13937",
+          "object": "tools/dashboard/static/app.js:13937",
           "observation": "Производный возраст из sec приводится к миллисекундам перед сравнениями.",
           "result": "checked"
         }
@@ -1225,14 +1261,14 @@
       "applicability": "applicable",
       "evidence": [
         {
-          "object": "tools/dashboard/static/app.js:13855",
           "location": "tools/dashboard/static/app.js:13855",
+          "object": "tools/dashboard/static/app.js:13855",
           "observation": "nextTurn и appActions описывают ход и его действия в пределах локального замыкания.",
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/appchat.go:1745",
           "location": "tools/dashboard/appchat.go:1745",
+          "object": "tools/dashboard/appchat.go:1745",
           "observation": "at и turn локальны одному снимку состояния.",
           "result": "checked"
         }
@@ -1247,14 +1283,14 @@
       "applicability": "applicable",
       "evidence": [
         {
-          "object": "tools/dashboard/static/app.js:15164",
           "location": "tools/dashboard/static/app.js:15164",
+          "object": "tools/dashboard/static/app.js:15164",
           "observation": "ringWorking передаётся индикации и вызывается при lift/off/said.",
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/appchatactivitybrowser_test.go:54",
           "location": "tools/dashboard/appchatactivitybrowser_test.go:54",
+          "object": "tools/dashboard/appchatactivitybrowser_test.go:54",
           "observation": "Аргументы action дают ID хода, ID карточки и её команду, каждый нужен событию.",
           "result": "checked"
         }
@@ -1269,14 +1305,14 @@
       "applicability": "applicable",
       "evidence": [
         {
-          "object": "tools/dashboard/static/app.js:17105",
           "location": "tools/dashboard/static/app.js:17105",
+          "object": "tools/dashboard/static/app.js:17105",
           "observation": "chatHead и chatPanel возвращают узлы слота.",
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/static/app.js:15167",
           "location": "tools/dashboard/static/app.js:15167",
+          "object": "tools/dashboard/static/app.js:15167",
           "observation": "makeBusy возвращает интерфейс, используемый для опроса, событий и локальной отправки.",
           "result": "checked"
         }
@@ -1300,14 +1336,14 @@
       "applicability": "applicable",
       "evidence": [
         {
-          "object": "tools/dashboard/static/app.js:13833",
           "location": "tools/dashboard/static/app.js:13833",
+          "object": "tools/dashboard/static/app.js:13833",
           "observation": "readAction объединяет определение роли и текста, apply применяет состояние, draw обновляет потребителя.",
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/appchat.go:1745",
           "location": "tools/dashboard/appchat.go:1745",
+          "object": "tools/dashboard/appchat.go:1745",
           "observation": "HTTP-операция читает один снимок, формирует ответ и не меняет состояние хода.",
           "result": "checked"
         }
@@ -1322,14 +1358,14 @@
       "applicability": "applicable",
       "evidence": [
         {
-          "object": "tools/dashboard/static/style.css:1883",
           "location": "tools/dashboard/static/style.css:1883",
+          "object": "tools/dashboard/static/style.css:1883",
           "observation": "Режим работы выражен классом working, настройка движения CSS-медиафункцией.",
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/static/app.js:13855",
           "location": "tools/dashboard/static/app.js:13855",
+          "object": "tools/dashboard/static/app.js:13855",
           "observation": "nextTurn пуст до подтверждения хода. Порог 3 для кэша остаётся локален.",
           "result": "checked"
         }
@@ -1344,49 +1380,23 @@
       "applicability": "applicable",
       "evidence": [
         {
-          "object": "Приём статуса рабочего хода",
-          "location": "tools/dashboard/appchat_recovery.go:195",
-          "observation": "Вход, ветвление и потребители результатов сверены.",
-          "result": "checked",
           "facts": {
-            "entry": [
-              {
-                "location": "tools/dashboard/appchat_recovery.go:195",
-                "text": "Штатный вход операции."
-              }
-            ],
             "condition": [
               {
                 "location": "tools/dashboard/appchat_recovery.go:236",
                 "text": "Ветка рабочего хода с владельцем."
               }
             ],
-            "step": [
+            "control": [
               {
-                "location": "tools/dashboard/appchat_recovery.go:216",
-                "text": "Разбор JSON и проверка нити.",
-                "failure": true
-              },
-              {
-                "location": "tools/dashboard/appchat_recovery.go:240",
-                "text": "Признак ожидания записывается в объект хода.",
-                "failure": false
+                "location": "tools/dashboard/appchat_recovery.go:231",
+                "text": "Чужой ход или незанятый чат ничего не меняет."
               }
             ],
-            "use": [
+            "entry": [
               {
-                "location": "tools/dashboard/appchat_recovery.go:217",
-                "text": "Разбор JSON и проверка нити.",
-                "related": "tools/dashboard/appchat_recovery.go:216",
-                "value": "валидное уведомление своей нити",
-                "verdict": "used"
-              },
-              {
-                "location": "tools/dashboard/appchat.go:1750",
-                "text": "Признак ожидания записывается в объект хода.",
-                "related": "tools/dashboard/appchat_recovery.go:240",
-                "value": "task.waitingForUser",
-                "verdict": "used"
+                "location": "tools/dashboard/appchat_recovery.go:195",
+                "text": "Штатный вход операции."
               }
             ],
             "outcome": [
@@ -1395,10 +1405,11 @@
                 "text": "Следующий опрос получает флаг."
               }
             ],
-            "control": [
+            "return_error": [
               {
-                "location": "tools/dashboard/appchat_recovery.go:231",
-                "text": "Чужой ход или незанятый чат ничего не меняет."
+                "location": "tools/dashboard/appchat_recovery.go:217",
+                "text": "Некорректное уведомление отбрасывается.",
+                "value": "ранний возврат"
               }
             ],
             "return_value": [
@@ -1408,71 +1419,58 @@
                 "value": "void"
               }
             ],
-            "return_error": [
+            "step": [
               {
-                "location": "tools/dashboard/appchat_recovery.go:217",
-                "text": "Некорректное уведомление отбрасывается.",
-                "value": "ранний возврат"
-              }
-            ]
-          }
-        },
-        {
-          "object": "Чтение /status",
-          "location": "tools/dashboard/appchat.go:1738",
-          "observation": "Вход, ветвление и потребители результатов сверены.",
-          "result": "checked",
-          "facts": {
-            "entry": [
+                "failure": true,
+                "location": "tools/dashboard/appchat_recovery.go:216",
+                "text": "Разбор JSON и проверка нити."
+              },
               {
-                "location": "tools/dashboard/appchat.go:1738",
-                "text": "Штатный вход операции."
+                "failure": false,
+                "location": "tools/dashboard/appchat_recovery.go:240",
+                "text": "Признак ожидания записывается в объект хода."
               }
             ],
+            "use": [
+              {
+                "location": "tools/dashboard/appchat_recovery.go:217",
+                "related": "tools/dashboard/appchat_recovery.go:216",
+                "text": "Разбор JSON и проверка нити.",
+                "value": "валидное уведомление своей нити",
+                "verdict": "used"
+              },
+              {
+                "location": "tools/dashboard/appchat.go:1750",
+                "related": "tools/dashboard/appchat_recovery.go:240",
+                "text": "Признак ожидания записывается в объект хода.",
+                "value": "task.waitingForUser",
+                "verdict": "used"
+              }
+            ]
+          },
+          "location": "tools/dashboard/appchat_recovery.go:195",
+          "object": "Приём статуса рабочего хода",
+          "observation": "Вход, ветвление и потребители результатов сверены.",
+          "result": "checked"
+        },
+        {
+          "facts": {
             "condition": [
               {
                 "location": "tools/dashboard/appchat.go:1740",
                 "text": "Отсутствующий процесс даёт отдельный idle-снимок."
               }
             ],
-            "step": [
+            "control": [
               {
-                "location": "tools/dashboard/appchat.go:1739",
-                "text": "Читается объект текущего процесса.",
-                "failure": false
-              },
-              {
-                "location": "tools/dashboard/appchat.go:1750",
-                "text": "Берётся ожидание именно этого прохода.",
-                "failure": false
-              },
-              {
-                "location": "tools/dashboard/appchat.go:1779",
-                "text": "Объект пишется в HTTP.",
-                "failure": false
+                "location": "tools/dashboard/appchat.go:1755",
+                "text": "Дополнительные поля присутствуют только при busy."
               }
             ],
-            "use": [
+            "entry": [
               {
-                "location": "tools/dashboard/appchat.go:1740",
-                "text": "Читается объект текущего процесса.",
-                "related": "tools/dashboard/appchat.go:1739",
-                "value": "c",
-                "verdict": "used"
-              },
-              {
-                "location": "tools/dashboard/appchat.go:1771",
-                "text": "Берётся ожидание именно этого прохода.",
-                "related": "tools/dashboard/appchat.go:1750",
-                "value": "waitingForUser",
-                "verdict": "used"
-              },
-              {
-                "location": "tools/dashboard/static/app.js:13966",
-                "text": "Объект пишется в HTTP.",
-                "related": "tools/dashboard/appchat.go:1779",
-                "value": "HTTP 200 с JSON",
-                "verdict": "effect"
+                "location": "tools/dashboard/appchat.go:1738",
+                "text": "Штатный вход операции."
               }
             ],
             "outcome": [
@@ -1481,10 +1479,11 @@
                 "text": "Признак ожидания уточняет подпись."
               }
             ],
-            "control": [
+            "return_error": [
               {
-                "location": "tools/dashboard/appchat.go:1755",
-                "text": "Дополнительные поля присутствуют только при busy."
+                "location": "tools/dashboard/appchat.go:1741",
+                "text": "Отсутствие процесса выражается штатным снимком.",
+                "value": "live:false"
               }
             ],
             "return_value": [
@@ -1494,71 +1493,70 @@
                 "value": "HTTP 200"
               }
             ],
-            "return_error": [
+            "step": [
               {
-                "location": "tools/dashboard/appchat.go:1741",
-                "text": "Отсутствие процесса выражается штатным снимком.",
-                "value": "live:false"
-              }
-            ]
-          }
-        },
-        {
-          "object": "Опрос панели",
-          "location": "tools/dashboard/static/app.js:13959",
-          "observation": "Вход, ветвление и потребители результатов сверены.",
-          "result": "checked",
-          "facts": {
-            "entry": [
+                "failure": false,
+                "location": "tools/dashboard/appchat.go:1739",
+                "text": "Читается объект текущего процесса."
+              },
               {
-                "location": "tools/dashboard/static/app.js:13959",
-                "text": "Штатный вход операции."
+                "failure": false,
+                "location": "tools/dashboard/appchat.go:1750",
+                "text": "Берётся ожидание именно этого прохода."
+              },
+              {
+                "failure": false,
+                "location": "tools/dashboard/appchat.go:1779",
+                "text": "Объект пишется в HTTP."
               }
             ],
+            "use": [
+              {
+                "location": "tools/dashboard/appchat.go:1740",
+                "related": "tools/dashboard/appchat.go:1739",
+                "text": "Читается объект текущего процесса.",
+                "value": "c",
+                "verdict": "used"
+              },
+              {
+                "location": "tools/dashboard/appchat.go:1771",
+                "related": "tools/dashboard/appchat.go:1750",
+                "text": "Берётся ожидание именно этого прохода.",
+                "value": "waitingForUser",
+                "verdict": "used"
+              },
+              {
+                "location": "tools/dashboard/static/app.js:13966",
+                "related": "tools/dashboard/appchat.go:1779",
+                "text": "Объект пишется в HTTP.",
+                "value": "HTTP 200 с JSON",
+                "verdict": "effect"
+              }
+            ]
+          },
+          "location": "tools/dashboard/appchat.go:1738",
+          "object": "Чтение /status",
+          "observation": "Вход, ветвление и потребители результатов сверены.",
+          "result": "checked"
+        },
+        {
+          "facts": {
             "condition": [
               {
                 "location": "tools/dashboard/static/app.js:13960",
                 "text": "Без активной панели запроса нет."
               }
             ],
-            "step": [
+            "control": [
               {
-                "location": "tools/dashboard/static/app.js:13963",
-                "text": "Запрос /status, сбой перехватывается.",
-                "failure": true
-              },
-              {
-                "location": "tools/dashboard/static/app.js:13966",
-                "text": "Применить состояние и обновить индикацию.",
-                "failure": false
-              },
-              {
-                "location": "tools/dashboard/static/app.js:13976",
-                "text": "Запланировать новый опрос.",
-                "failure": false
+                "location": "tools/dashboard/static/app.js:13974",
+                "text": "Запрос прежнего поколения завершает выполнение до таймера."
               }
             ],
-            "use": [
+            "entry": [
               {
-                "location": "tools/dashboard/static/app.js:13965",
-                "text": "Запрос /status, сбой перехватывается.",
-                "related": "tools/dashboard/static/app.js:13963",
-                "value": "r.ok",
-                "verdict": "used"
-              },
-              {
-                "location": "tools/dashboard/static/app.js:13912",
-                "text": "Применить состояние и обновить индикацию.",
-                "related": "tools/dashboard/static/app.js:13966",
-                "value": "b.waitingForUser",
-                "verdict": "used"
-              },
-              {
-                "location": "tools/dashboard/static/app.js:13957",
-                "text": "Запланировать новый опрос.",
-                "related": "tools/dashboard/static/app.js:13976",
-                "value": "pollOnce",
-                "verdict": "effect"
+                "location": "tools/dashboard/static/app.js:13959",
+                "text": "Штатный вход операции."
               }
             ],
             "outcome": [
@@ -1567,10 +1565,11 @@
                 "text": "Тот же снимок обновляет признаки ввода."
               }
             ],
-            "control": [
+            "return_error": [
               {
-                "location": "tools/dashboard/static/app.js:13974",
-                "text": "Запрос прежнего поколения завершает выполнение до таймера."
+                "location": "tools/dashboard/static/app.js:13972",
+                "text": "Обрыв сохраняет состояние до предельного срока.",
+                "value": "повторный опрос"
               }
             ],
             "return_value": [
@@ -1580,14 +1579,51 @@
                 "value": "Promise<void>"
               }
             ],
-            "return_error": [
+            "step": [
               {
-                "location": "tools/dashboard/static/app.js:13972",
-                "text": "Обрыв сохраняет состояние до предельного срока.",
-                "value": "повторный опрос"
+                "failure": true,
+                "location": "tools/dashboard/static/app.js:13963",
+                "text": "Запрос /status, сбой перехватывается."
+              },
+              {
+                "failure": false,
+                "location": "tools/dashboard/static/app.js:13966",
+                "text": "Применить состояние и обновить индикацию."
+              },
+              {
+                "failure": false,
+                "location": "tools/dashboard/static/app.js:13976",
+                "text": "Запланировать новый опрос."
+              }
+            ],
+            "use": [
+              {
+                "location": "tools/dashboard/static/app.js:13965",
+                "related": "tools/dashboard/static/app.js:13963",
+                "text": "Запрос /status, сбой перехватывается.",
+                "value": "r.ok",
+                "verdict": "used"
+              },
+              {
+                "location": "tools/dashboard/static/app.js:13912",
+                "related": "tools/dashboard/static/app.js:13966",
+                "text": "Применить состояние и обновить индикацию.",
+                "value": "b.waitingForUser",
+                "verdict": "used"
+              },
+              {
+                "location": "tools/dashboard/static/app.js:13957",
+                "related": "tools/dashboard/static/app.js:13976",
+                "text": "Запланировать новый опрос.",
+                "value": "pollOnce",
+                "verdict": "effect"
               }
             ]
-          }
+          },
+          "location": "tools/dashboard/static/app.js:13959",
+          "object": "Опрос панели",
+          "observation": "Вход, ветвление и потребители результатов сверены.",
+          "result": "checked"
         }
       ],
       "id": "common-style:STYLE-011",
@@ -1605,14 +1641,14 @@
       "applicability": "applicable",
       "evidence": [
         {
-          "object": "tools/dashboard/static/app.js:12088",
           "location": "tools/dashboard/static/app.js:12088",
+          "object": "tools/dashboard/static/app.js:12088",
           "observation": "Использованы штатные SVG- и DOM-утилиты панели.",
           "result": "checked"
         },
         {
-          "object": "tools/dashboard/appchatactivitybrowser_test.go:29",
           "location": "tools/dashboard/appchatactivitybrowser_test.go:29",
+          "object": "tools/dashboard/appchatactivitybrowser_test.go:29",
           "observation": "Сценарии ширины объявлены через t.Run.",
           "result": "checked"
         }
@@ -1645,24 +1681,20 @@
       "applicability": "applicable",
       "evidence": [
         {
-          "object": "tools/dashboard/appchat.go:1736",
-          "location": "tools/dashboard/appchat.go:1753",
-          "observation": "Комментарий объясняет источник состояния либо причину ограничения.",
-          "result": "checked",
           "comment_quote": "appStatus это состояние разговора для опроса панели: жив ли процесс, идёт ли ход и сколько он длится.",
           "facts": {
             "claim": [
               {
                 "location": "tools/dashboard/appchat.go:1753",
-                "text": "Для живого клиента записан флаг занятости, а ветвь busy добавляет возраст из метки времени в 1764-1766.",
                 "quote": "appStatus это состояние разговора для опроса панели: жив ли процесс, идёт ли ход и сколько он длится.",
+                "text": "Для живого клиента записан флаг занятости, а ветвь busy добавляет возраст из метки времени в 1764-1766.",
                 "value": "busy",
                 "verdict": "checked"
               },
               {
                 "location": "tools/dashboard/appchat.go:1764",
-                "text": "При непустой метке сервер вычисляет возраст из серверных часов, клиент получает секунды.",
                 "quote": "Возраст хода говорит сервер, не браузер.",
+                "text": "При непустой метке сервер вычисляет возраст из серверных часов, клиент получает секунды.",
                 "value": "s.now().Sub(at)",
                 "verdict": "checked"
               }
@@ -1673,27 +1705,27 @@
                 "text": "При непустой метке сервер вычисляет возраст из серверных часов, клиент получает секунды."
               }
             ]
-          }
+          },
+          "location": "tools/dashboard/appchat.go:1753",
+          "object": "tools/dashboard/appchat.go:1736",
+          "observation": "Комментарий объясняет источник состояния либо причину ограничения.",
+          "result": "checked"
         },
         {
-          "object": "tools/dashboard/appchat.go:1760",
-          "location": "tools/dashboard/appchat.go:1762",
-          "observation": "Комментарий объясняет источник состояния либо причину ограничения.",
-          "result": "checked",
           "comment_quote": "Остановка действующего конвейера снимает всю работу.",
           "facts": {
             "claim": [
               {
                 "location": "tools/dashboard/appchat.go:1762",
-                "text": "При наличии владельца прохода запрещена отдельная остановка из панели; срок и остановку прохода задаёт конвейер.",
                 "quote": "Остановка действующего конвейера снимает всю работу.",
+                "text": "При наличии владельца прохода запрещена отдельная остановка из панели; срок и остановку прохода задаёт конвейер.",
                 "value": "!taskTurn",
                 "verdict": "checked"
               },
               {
                 "location": "tools/dashboard/appchat.go:1762",
-                "text": "Обычный busy ход без живого владельца получает true, в том числе прежняя нить закрытой задачи.",
                 "quote": "В старой нити закрытой задачи обычный ход снова можно прервать из панели.",
+                "text": "Обычный busy ход без живого владельца получает true, в том числе прежняя нить закрытой задачи.",
                 "value": "s.appTaskFind(sid, \"\", \"\") == nil",
                 "verdict": "checked"
               }
@@ -1704,27 +1736,27 @@
                 "text": "Обычный busy ход без живого владельца получает true, в том числе прежняя нить закрытой задачи."
               }
             ]
-          }
+          },
+          "location": "tools/dashboard/appchat.go:1762",
+          "object": "tools/dashboard/appchat.go:1760",
+          "observation": "Комментарий объясняет источник состояния либо причину ограничения.",
+          "result": "checked"
         },
         {
-          "object": "tools/dashboard/appchat_recovery.go:237",
-          "location": "tools/dashboard/appchat.go:1750",
-          "observation": "Комментарий объясняет источник состояния либо причину ограничения.",
-          "result": "checked",
           "comment_quote": "Для конвейера этот признак нужен панели.",
           "facts": {
             "claim": [
               {
                 "location": "tools/dashboard/appchat.go:1750",
-                "text": "При ожидании флаг уходит в /status, обработка панели гасит индикаторы.",
                 "quote": "Для конвейера этот признак нужен панели.",
+                "text": "При ожидании флаг уходит в /status, обработка панели гасит индикаторы.",
                 "value": "c.taskTurn.waitingForUser",
                 "verdict": "checked"
               },
               {
                 "location": "tools/dashboard/apptask.go:140",
-                "text": "Оставшееся время выводится из метки активности; отдельный флаг обычного разговора присваивается только в другой ветке.",
                 "quote": "Возобновление и сроки прохода считаются отдельно от ожидания обычного разговора.",
+                "text": "Оставшееся время выводится из метки активности; отдельный флаг обычного разговора присваивается только в другой ветке.",
                 "value": "t.last.Add(cap)",
                 "verdict": "checked"
               }
@@ -1735,20 +1767,20 @@
                 "text": "Оставшееся время выводится из метки активности; отдельный флаг обычного разговора присваивается только в другой ветке."
               }
             ]
-          }
+          },
+          "location": "tools/dashboard/appchat.go:1750",
+          "object": "tools/dashboard/appchat_recovery.go:237",
+          "observation": "Комментарий объясняет источник состояния либо причину ограничения.",
+          "result": "checked"
         },
         {
-          "object": "tools/dashboard/static/app.js:12092",
-          "location": "tools/dashboard/static/app.js:12101",
-          "observation": "Комментарий объясняет источник состояния либо причину ограничения.",
-          "result": "checked",
           "comment_quote": "Дуга живёт между опросами, чтобы вращение не начиналось каждый раз заново.",
           "facts": {
             "claim": [
               {
                 "location": "tools/dashboard/static/app.js:12101",
-                "text": "Дуга присоединяется при создании, опрос меняет содержимое g и center. Chromium сравнивает идентичность узла.",
                 "quote": "Дуга живёт между опросами, чтобы вращение не начиналось каждый раз заново.",
+                "text": "Дуга присоединяется при создании, опрос меняет содержимое g и center. Chromium сравнивает идентичность узла.",
                 "value": "comet",
                 "verdict": "checked"
               }
@@ -1759,27 +1791,27 @@
                 "text": "Дуга присоединяется при создании, опрос меняет содержимое g и center. Chromium сравнивает идентичность узла."
               }
             ]
-          }
+          },
+          "location": "tools/dashboard/static/app.js:12101",
+          "object": "tools/dashboard/static/app.js:12092",
+          "observation": "Комментарий объясняет источник состояния либо причину ограничения.",
+          "result": "checked"
         },
         {
-          "object": "tools/dashboard/static/app.js:13941",
-          "location": "tools/dashboard/static/app.js:13939",
-          "observation": "Комментарий объясняет источник состояния либо причину ограничения.",
-          "result": "checked",
           "comment_quote": "У терминальных чатов начало считается по округлённому возрасту.",
           "facts": {
             "claim": [
               {
                 "location": "tools/dashboard/static/app.js:13939",
-                "text": "При отсутствии режима Codex секунда преобразуется в миллисекунды относительно Date.now().",
                 "quote": "У терминальных чатов начало считается по округлённому возрасту.",
+                "text": "При отсутствии режима Codex секунда преобразуется в миллисекунды относительно Date.now().",
                 "value": "b.sec * 1000",
                 "verdict": "checked"
               },
               {
                 "location": "tools/dashboard/appchat.go:1758",
-                "text": "Код HTTP пишет ID при известном ходе, а точное начало в 1765 сохраняет UnixMilli.",
                 "quote": "Codex передаёт точную метку и ID подтверждённого хода.",
+                "text": "Код HTTP пишет ID при известном ходе, а точное начало в 1765 сохраняет UnixMilli.",
                 "value": "out[\"turnId\"]",
                 "verdict": "checked"
               }
@@ -1790,20 +1822,20 @@
                 "text": "Код HTTP пишет ID при известном ходе, а точное начало в 1765 сохраняет UnixMilli."
               }
             ]
-          }
+          },
+          "location": "tools/dashboard/static/app.js:13939",
+          "object": "tools/dashboard/static/app.js:13941",
+          "observation": "Комментарий объясняет источник состояния либо причину ограничения.",
+          "result": "checked"
         },
         {
-          "object": "tools/dashboard/static/app.js:13992",
-          "location": "tools/dashboard/static/app.js:13964",
-          "observation": "Комментарий объясняет источник состояния либо причину ограничения.",
-          "result": "checked",
           "comment_quote": "Уже начатый опрос мог прочитать состояние прежнего хода.",
           "facts": {
             "claim": [
               {
                 "location": "tools/dashboard/static/app.js:13964",
-                "text": "После отправки или закрытия старый снимок игнорируется при несовпадении счётчика.",
                 "quote": "Уже начатый опрос мог прочитать состояние прежнего хода.",
+                "text": "После отправки или закрытия старый снимок игнорируется при несовпадении счётчика.",
                 "value": "request !== statusRequest",
                 "verdict": "checked"
               }
@@ -1814,20 +1846,20 @@
                 "text": "После отправки или закрытия старый снимок игнорируется при несовпадении счётчика."
               }
             ]
-          }
+          },
+          "location": "tools/dashboard/static/app.js:13964",
+          "object": "tools/dashboard/static/app.js:13992",
+          "observation": "Комментарий объясняет источник состояния либо причину ограничения.",
+          "result": "checked"
         },
         {
-          "object": "tools/dashboard/static/app.js:14052",
-          "location": "tools/dashboard/static/app.js:14056",
-          "observation": "Комментарий объясняет источник состояния либо причину ограничения.",
-          "result": "checked",
           "comment_quote": "При открытии работающего чата лента может приехать раньше /status.",
           "facts": {
             "claim": [
               {
                 "location": "tools/dashboard/static/app.js:14056",
-                "text": "Браузер задерживает первый ответ до загрузки ленты, а кэш запоминает действие даже при скрытой строке.",
                 "quote": "При открытии работающего чата лента может приехать раньше /status.",
+                "text": "Браузер задерживает первый ответ до загрузки ленты, а кэш запоминает действие даже при скрытой строке.",
                 "value": "appActions.set(itemTurn, item)",
                 "verdict": "checked"
               }
@@ -1838,7 +1870,11 @@
                 "text": "Браузер задерживает первый ответ до загрузки ленты, а кэш запоминает действие даже при скрытой строке."
               }
             ]
-          }
+          },
+          "location": "tools/dashboard/static/app.js:14056",
+          "object": "tools/dashboard/static/app.js:14052",
+          "observation": "Комментарий объясняет источник состояния либо причину ограничения.",
+          "result": "checked"
         }
       ],
       "files": [
@@ -1847,17 +1883,17 @@
           "reason": "В изменённых строках нет отдельного комментария с изменённым утверждением; критерий результата проверен по исходнику и браузерному сценарию."
         },
         {
-          "path": "tools/dashboard/appchat.go",
           "objects": [
             "tools/dashboard/appchat.go:1736",
             "tools/dashboard/appchat.go:1760"
-          ]
+          ],
+          "path": "tools/dashboard/appchat.go"
         },
         {
-          "path": "tools/dashboard/appchat_recovery.go",
           "objects": [
             "tools/dashboard/appchat_recovery.go:237"
-          ]
+          ],
+          "path": "tools/dashboard/appchat_recovery.go"
         },
         {
           "path": "tools/dashboard/appchat_test.go",
@@ -1876,13 +1912,13 @@
           "reason": "В изменённых строках нет отдельного комментария с изменённым утверждением; критерий результата проверен по исходнику и браузерному сценарию."
         },
         {
-          "path": "tools/dashboard/static/app.js",
           "objects": [
             "tools/dashboard/static/app.js:12092",
             "tools/dashboard/static/app.js:13941",
             "tools/dashboard/static/app.js:13992",
             "tools/dashboard/static/app.js:14052"
-          ]
+          ],
+          "path": "tools/dashboard/static/app.js"
         },
         {
           "path": "tools/dashboard/static/style.css",
@@ -1916,31 +1952,31 @@
       "source": "common-style",
       "targets": [
         {
-          "object": "tools/dashboard/appchat.go:1736",
-          "symbol": "server.appStatus",
-          "location": "tools/dashboard/appchat.go:1736",
           "comment_fragments": [
             "appStatus это состояние разговора для опроса панели: жив ли процесс, идёт ли ход и сколько он длится.",
             "Возраст хода говорит сервер, не браузер."
-          ]
+          ],
+          "location": "tools/dashboard/appchat.go:1736",
+          "object": "tools/dashboard/appchat.go:1736",
+          "symbol": "server.appStatus"
         },
         {
-          "object": "tools/dashboard/appchat.go:1760",
-          "symbol": "server.appStatus",
-          "location": "tools/dashboard/appchat.go:1760",
           "comment_fragments": [
             "Остановка действующего конвейера снимает всю работу.",
             "В старой нити закрытой задачи обычный ход снова можно прервать из панели."
-          ]
+          ],
+          "location": "tools/dashboard/appchat.go:1760",
+          "object": "tools/dashboard/appchat.go:1760",
+          "symbol": "server.appStatus"
         },
         {
-          "object": "tools/dashboard/appchat_recovery.go:237",
-          "symbol": "server.appConversationNotice",
-          "location": "tools/dashboard/appchat_recovery.go:237",
           "comment_fragments": [
             "Для конвейера этот признак нужен панели.",
             "Возобновление и сроки прохода считаются отдельно от ожидания обычного разговора."
-          ]
+          ],
+          "location": "tools/dashboard/appchat_recovery.go:237",
+          "object": "tools/dashboard/appchat_recovery.go:237",
+          "symbol": "server.appConversationNotice"
         }
       ],
       "text": "- **STYLE-015.** Комментарий объясняет неочевидную причину, ограничение или компромисс.\n  Пересказ соседней строки не нужен. После изменения кода проверь, что\n  оставшийся комментарий всё ещё верен.\n  При изменении поведения проверь все комментарии, которые его описывают,\n  включая комментарии вне диффа. Исправь утверждения, которые расходятся\n  с кодом."
@@ -1949,40 +1985,28 @@
       "applicability": "applicable",
       "evidence": [
         {
-          "object": "Справка Codex",
-          "location": "tools/dashboard/README.md:547",
-          "observation": "При ожидании строка скрыта и анимация отключена.",
-          "result": "checked",
           "facts": {
-            "statement": [
-              {
-                "location": "tools/dashboard/README.md:547",
-                "text": "Новый текст справки.",
-                "quote": "заканчивает ход или ждёт ответа, анимация останавливается, а строка действия исчезает."
-              }
-            ],
             "implementation": [
               {
                 "location": "tools/dashboard/static/app.js:13912",
                 "text": "Ожидание приводит к off()."
               }
-            ]
-          }
-        },
-        {
-          "object": "Описание busy в /status",
-          "location": "tools/dashboard/README.md:4150",
-          "observation": "Рабочий ход с busy:true и waitingForUser:true скрывает плашку.",
-          "result": "violated",
-          "heading": "### Описание /status обещает плашку при ожидании",
-          "facts": {
+            ],
             "statement": [
               {
-                "location": "tools/dashboard/README.md:4150",
-                "text": "Справка объявляет busy достаточным условием показа.",
-                "quote": "говорит `busy`."
+                "location": "tools/dashboard/README.md:547",
+                "quote": "заканчивает ход или ждёт ответа, анимация останавливается, а строка действия исчезает.",
+                "text": "Новый текст справки."
               }
-            ],
+            ]
+          },
+          "location": "tools/dashboard/README.md:547",
+          "object": "Справка Codex",
+          "observation": "При ожидании строка скрыта и анимация отключена.",
+          "result": "checked"
+        },
+        {
+          "facts": {
             "implementation": [
               {
                 "location": "tools/dashboard/testdata/apptask_activity_browser.mjs:23",
@@ -1991,9 +2015,38 @@
               {
                 "location": "tools/dashboard/testdata/apptask_activity_browser.mjs:49",
                 "text": "При том же busy плашка исчезает."
+              },
+              {
+                "location": "tools/dashboard/testdata/apptask_activity_browser.mjs:50",
+                "text": "Дуга останавливается при ожидании."
+              },
+              {
+                "location": "tools/dashboard/testdata/apptask_activity_browser.mjs:56",
+                "text": "После возобновления видна команда, а строка 57 проверяет возвращение анимации."
+              }
+            ],
+            "statement": [
+              {
+                "location": "tools/dashboard/README.md:4150",
+                "quote": "пользователя, ход остаётся занят, но при `waitingForUser: true` панель",
+                "text": "Условие остановки при сохранении занятости."
+              },
+              {
+                "location": "tools/dashboard/README.md:4151",
+                "quote": "скрывает плашку и останавливает анимацию кружка. Когда работа продолжается,",
+                "text": "Видимость плашки, анимация и восстановление при продолжении."
+              },
+              {
+                "location": "tools/dashboard/README.md:4152",
+                "quote": "плашка возвращается.",
+                "text": "Плашка возвращается."
               }
             ]
-          }
+          },
+          "location": "tools/dashboard/README.md:4150",
+          "object": "Описание busy в /status",
+          "observation": "При busy:true и waitingForUser:true плашка скрыта, дуга останавливается. При продолжении плашка и анимация возвращаются.",
+          "result": "checked"
         }
       ],
       "id": "common-style:STYLE-016",
@@ -2001,8 +2054,8 @@
         "Справка Codex",
         "Описание busy в /status"
       ],
-      "reason": "Справка чата и прежнее описание /status дают разные обещания при ожидании.",
-      "result": "violated",
+      "reason": "Оба раздела справки описывают остановку индикации при ожидании, а описание /status уточняет, что ход остаётся занятым и индикация возвращается при продолжении.",
+      "result": "checked",
       "source": "common-style",
       "text": "- **STYLE-016.** Описание публичной операции отражает её контракт: результат, существенные\n  ограничения и побочные эффекты. По примеру использования должно быть\n  понятно, как обработать успех и отказ.\n  Описание, таблицы и примеры должны согласовываться друг с другом и с\n  фактическим поведением операции при одинаковых условиях."
     },
@@ -2010,8 +2063,8 @@
       "applicability": "applicable",
       "evidence": [
         {
-          "object": "tools/dashboard/appchatactivitybrowser_test.go:17",
           "location": "tools/dashboard/appchatactivitybrowser_test.go:17",
+          "object": "tools/dashboard/appchatactivitybrowser_test.go:17",
           "observation": "Основной браузерный сценарий поставлен вместе с реализацией. appchat_test.go задаёт уникальные ID искусственных ходов.",
           "result": "checked"
         }
@@ -2026,8 +2079,8 @@
       "applicability": "applicable",
       "evidence": [
         {
-          "object": "Оба вида чатов Codex",
           "location": "tools/dashboard/apptaskactivitybrowser_test.go:15",
+          "object": "Оба вида чатов Codex",
           "observation": "Журнал .devkit/cmdout/DK-1877-checks5.log, строка 93: regcheck красный на базе 0cdcc4c84 и зелёный на коде 5f156bce7, который совпадает с HEAD. В списке оба Go-входа и сценария Chromium.",
           "result": "checked"
         }
@@ -2051,17 +2104,7 @@
       "applicability": "applicable",
       "evidence": [
         {
-          "object": "TestAppChatActivityBrowser",
-          "location": "tools/dashboard/appchatactivitybrowser_test.go:17",
-          "observation": "Интеграционный тест DOM и HTTP.",
-          "result": "checked",
           "facts": {
-            "test": [
-              {
-                "location": "tools/dashboard/appchatactivitybrowser_test.go:17",
-                "text": "Объявление обычного Go-теста без тегов."
-              }
-            ],
             "dependency": [
               {
                 "location": "tools/dashboard/appchatactivitybrowser_test.go:103",
@@ -2072,6 +2115,18 @@
                 "text": "Фикстура пишет и запускает подмену app-server на Python."
               }
             ],
+            "integration_selection": [
+              {
+                "location": "tools/dashboard/README.md:564",
+                "text": "Обычный чат отбирается README; оба чата отбирает сценарий карточки."
+              }
+            ],
+            "test": [
+              {
+                "location": "tools/dashboard/appchatactivitybrowser_test.go:17",
+                "text": "Объявление обычного Go-теста без тегов."
+              }
+            ],
             "unit_selection": [
               {
                 "location": ".github/workflows/ci.yml:54",
@@ -2081,27 +2136,15 @@
                 "location": "tools/devkitctl/parallel.py:120",
                 "text": "Полный прогон Go без фильтра включает и эту интеграцию, в CI предварительно ставится Chromium."
               }
-            ],
-            "integration_selection": [
-              {
-                "location": "tools/dashboard/README.md:564",
-                "text": "Обычный чат отбирается README; оба чата отбирает сценарий карточки."
-              }
             ]
-          }
+          },
+          "location": "tools/dashboard/appchatactivitybrowser_test.go:17",
+          "object": "TestAppChatActivityBrowser",
+          "observation": "Интеграционный тест DOM и HTTP.",
+          "result": "checked"
         },
         {
-          "object": "TestAppTaskActivityBrowser",
-          "location": "tools/dashboard/apptaskactivitybrowser_test.go:15",
-          "observation": "Интеграционный тест DOM и HTTP.",
-          "result": "checked",
           "facts": {
-            "test": [
-              {
-                "location": "tools/dashboard/apptaskactivitybrowser_test.go:15",
-                "text": "Объявление обычного Go-теста без тегов."
-              }
-            ],
             "dependency": [
               {
                 "location": "tools/dashboard/apptaskactivitybrowser_test.go:72",
@@ -2112,6 +2155,18 @@
                 "text": "Фикстура пишет и запускает подмену app-server на Python."
               }
             ],
+            "integration_selection": [
+              {
+                "location": "tools/dashboard/apptaskactivitybrowser_test.go:15",
+                "text": "Явный интеграционный запуск в docs/tasks/DK-1877.md:95 отбирает этот Go-вход как TestAppTaskActivityBrowser. Вывод Chromium закреплён в журнале обкатки."
+              }
+            ],
+            "test": [
+              {
+                "location": "tools/dashboard/apptaskactivitybrowser_test.go:15",
+                "text": "Объявление обычного Go-теста без тегов."
+              }
+            ],
             "unit_selection": [
               {
                 "location": ".github/workflows/ci.yml:54",
@@ -2121,14 +2176,12 @@
                 "location": "tools/devkitctl/parallel.py:120",
                 "text": "Полный прогон Go без фильтра включает и эту интеграцию, в CI предварительно ставится Chromium."
               }
-            ],
-            "integration_selection": [
-              {
-                "location": "tools/dashboard/apptaskactivitybrowser_test.go:15",
-                "text": "Явный интеграционный запуск в docs/tasks/DK-1877.md:95 отбирает этот Go-вход как TestAppTaskActivityBrowser. Вывод Chromium закреплён в журнале обкатки."
-              }
             ]
-          }
+          },
+          "location": "tools/dashboard/apptaskactivitybrowser_test.go:15",
+          "object": "TestAppTaskActivityBrowser",
+          "observation": "Интеграционный тест DOM и HTTP.",
+          "result": "checked"
         }
       ],
       "id": "common-tests:TEST-004",
@@ -2149,17 +2202,13 @@
       ],
       "evidence": [
         {
-          "object": "Движение",
-          "location": "tools/dashboard/testdata/appchat_activity_browser.mjs:99",
-          "observation": "Смена угла в Chromium",
-          "result": "checked",
           "check": "strength",
           "facts": {
             "assertion": [
               {
                 "location": "tools/dashboard/testdata/appchat_activity_browser.mjs:99",
-                "text": "Утверждение проверяется на указанном входе.",
-                "quote": "getComputedStyle(document.querySelector(selector)).transform !== angle"
+                "quote": "getComputedStyle(document.querySelector(selector)).transform !== angle",
+                "text": "Утверждение проверяется на указанном входе."
               }
             ],
             "boundary": [
@@ -2174,22 +2223,21 @@
                 "text": "Каждый опрос пересоздаёт дугу или CSS выключает движение."
               }
             ]
-          }
+          },
+          "location": "tools/dashboard/testdata/appchat_activity_browser.mjs:99",
+          "object": "Движение",
+          "observation": "Смена угла в Chromium",
+          "result": "checked"
         },
         {
-          "object": "Движение",
-          "location": "tools/dashboard/testdata/appchat_activity_browser.mjs:99",
-          "observation": "Сопоставлены границы браузерных проверок.",
-          "result": "checked",
           "check": "overlap",
-          "kind": "single",
           "facts": {
             "first": [
               {
                 "location": "tools/dashboard/testdata/appchat_activity_browser.mjs:99",
-                "text": "Проверка результата браузера.",
                 "quote": "getComputedStyle(document.querySelector(selector)).transform !== angle, { selector: prefix + \".comet\", angle });",
-                "related": "tools/dashboard/testdata/appchat_activity_browser.mjs:93"
+                "related": "tools/dashboard/testdata/appchat_activity_browser.mjs:93",
+                "text": "Проверка результата браузера."
               }
             ],
             "first_level": [
@@ -2206,20 +2254,21 @@
                 "value": "unit"
               }
             ]
-          }
+          },
+          "kind": "single",
+          "location": "tools/dashboard/testdata/appchat_activity_browser.mjs:99",
+          "object": "Движение",
+          "observation": "Сопоставлены границы браузерных проверок.",
+          "result": "checked"
         },
         {
-          "object": "Положение",
-          "location": "tools/dashboard/testdata/appchat_activity_browser.mjs:126",
-          "observation": "Прямоугольники и scrollTop",
-          "result": "checked",
           "check": "strength",
           "facts": {
             "assertion": [
               {
                 "location": "tools/dashboard/testdata/appchat_activity_browser.mjs:126",
-                "text": "Утверждение проверяется на указанном входе.",
-                "quote": "assert.deepEqual(await readLayout(), before"
+                "quote": "assert.deepEqual(await readLayout(), before",
+                "text": "Утверждение проверяется на указанном входе."
               }
             ],
             "boundary": [
@@ -2234,22 +2283,21 @@
                 "text": "Длинная команда вытесняет ввод либо сдвигает историю."
               }
             ]
-          }
+          },
+          "location": "tools/dashboard/testdata/appchat_activity_browser.mjs:126",
+          "object": "Положение",
+          "observation": "Прямоугольники и scrollTop",
+          "result": "checked"
         },
         {
-          "object": "Положение",
-          "location": "tools/dashboard/testdata/appchat_activity_browser.mjs:126",
-          "observation": "Сопоставлены границы браузерных проверок.",
-          "result": "checked",
           "check": "overlap",
-          "kind": "single",
           "facts": {
             "first": [
               {
                 "location": "tools/dashboard/testdata/appchat_activity_browser.mjs:126",
-                "text": "Проверка результата браузера.",
                 "quote": "assert.deepEqual(await readLayout(), before, \"длинное действие изменило раскладку или место чтения\");",
-                "related": "tools/dashboard/testdata/appchat_activity_browser.mjs:93"
+                "related": "tools/dashboard/testdata/appchat_activity_browser.mjs:93",
+                "text": "Проверка результата браузера."
               }
             ],
             "first_level": [
@@ -2266,20 +2314,21 @@
                 "value": "unit"
               }
             ]
-          }
+          },
+          "kind": "single",
+          "location": "tools/dashboard/testdata/appchat_activity_browser.mjs:126",
+          "object": "Положение",
+          "observation": "Сопоставлены границы браузерных проверок.",
+          "result": "checked"
         },
         {
-          "object": "Смена хода",
-          "location": "tools/dashboard/testdata/appchat_activity_browser.mjs:162",
-          "observation": "После старой карточки на экране остаётся нейтральная строка",
-          "result": "checked",
           "check": "strength",
           "facts": {
             "assertion": [
               {
                 "location": "tools/dashboard/testdata/appchat_activity_browser.mjs:162",
-                "text": "Утверждение проверяется на указанном входе.",
-                "quote": "assert(await thinking.isVisible()"
+                "quote": "assert(await thinking.isVisible()",
+                "text": "Утверждение проверяется на указанном входе."
               }
             ],
             "boundary": [
@@ -2294,22 +2343,21 @@
                 "text": "Событие прошлого хода возвращает своё действие."
               }
             ]
-          }
+          },
+          "location": "tools/dashboard/testdata/appchat_activity_browser.mjs:162",
+          "object": "Смена хода",
+          "observation": "После старой карточки на экране остаётся нейтральная строка",
+          "result": "checked"
         },
         {
-          "object": "Смена хода",
-          "location": "tools/dashboard/testdata/appchat_activity_browser.mjs:162",
-          "observation": "Сопоставлены границы браузерных проверок.",
-          "result": "checked",
           "check": "overlap",
-          "kind": "single",
           "facts": {
             "first": [
               {
                 "location": "tools/dashboard/testdata/appchat_activity_browser.mjs:162",
-                "text": "Проверка результата браузера.",
                 "quote": "assert(await thinking.isVisible(), \"запоздалая команда прежнего хода заменила текущее действие\");",
-                "related": "tools/dashboard/testdata/appchat_activity_browser.mjs:93"
+                "related": "tools/dashboard/testdata/appchat_activity_browser.mjs:93",
+                "text": "Проверка результата браузера."
               }
             ],
             "first_level": [
@@ -2326,20 +2374,21 @@
                 "value": "unit"
               }
             ]
-          }
+          },
+          "kind": "single",
+          "location": "tools/dashboard/testdata/appchat_activity_browser.mjs:162",
+          "object": "Смена хода",
+          "observation": "Сопоставлены границы браузерных проверок.",
+          "result": "checked"
         },
         {
-          "object": "Запоздалый снимок",
-          "location": "tools/dashboard/testdata/appchat_activity_browser.mjs:181",
-          "observation": "Наблюдатель DOM охватывает интервал до актуального ответа",
-          "result": "checked",
           "check": "strength",
           "facts": {
             "assertion": [
               {
                 "location": "tools/dashboard/testdata/appchat_activity_browser.mjs:181",
-                "text": "Утверждение проверяется на указанном входе.",
-                "quote": "assert(!(await stopRecording(recording)).includes(\"Bash: echo новая команда\")"
+                "quote": "assert(!(await stopRecording(recording)).includes(\"Bash: echo новая команда\")",
+                "text": "Утверждение проверяется на указанном входе."
               }
             ],
             "boundary": [
@@ -2354,22 +2403,21 @@
                 "text": "Доставка снятого до отправки busy возвращает прежнее действие."
               }
             ]
-          }
+          },
+          "location": "tools/dashboard/testdata/appchat_activity_browser.mjs:181",
+          "object": "Запоздалый снимок",
+          "observation": "Наблюдатель DOM охватывает интервал до актуального ответа",
+          "result": "checked"
         },
         {
-          "object": "Запоздалый снимок",
-          "location": "tools/dashboard/testdata/appchat_activity_browser.mjs:181",
-          "observation": "Сопоставлены границы браузерных проверок.",
-          "result": "checked",
           "check": "overlap",
-          "kind": "single",
           "facts": {
             "first": [
               {
                 "location": "tools/dashboard/testdata/appchat_activity_browser.mjs:181",
-                "text": "Проверка результата браузера.",
                 "quote": "assert(!(await stopRecording(recording)).includes(\"Bash: echo новая команда\"),",
-                "related": "tools/dashboard/testdata/appchat_activity_browser.mjs:93"
+                "related": "tools/dashboard/testdata/appchat_activity_browser.mjs:93",
+                "text": "Проверка результата браузера."
               }
             ],
             "first_level": [
@@ -2386,20 +2434,21 @@
                 "value": "unit"
               }
             ]
-          }
+          },
+          "kind": "single",
+          "location": "tools/dashboard/testdata/appchat_activity_browser.mjs:181",
+          "object": "Запоздалый снимок",
+          "observation": "Сопоставлены границы браузерных проверок.",
+          "result": "checked"
         },
         {
-          "object": "Уменьшение движения",
-          "location": "tools/dashboard/testdata/appchat_activity_browser.mjs:138",
-          "observation": "CSS в Chromium с reducedMotion=reduce",
-          "result": "checked",
           "check": "strength",
           "facts": {
             "assertion": [
               {
                 "location": "tools/dashboard/testdata/appchat_activity_browser.mjs:138",
-                "text": "Утверждение проверяется на указанном входе.",
-                "quote": "await assertMotion(false)"
+                "quote": "await assertMotion(false)",
+                "text": "Утверждение проверяется на указанном входе."
               }
             ],
             "boundary": [
@@ -2414,22 +2463,21 @@
                 "text": "Дуга продолжает вращаться при настройке reduce."
               }
             ]
-          }
+          },
+          "location": "tools/dashboard/testdata/appchat_activity_browser.mjs:138",
+          "object": "Уменьшение движения",
+          "observation": "CSS в Chromium с reducedMotion=reduce",
+          "result": "checked"
         },
         {
-          "object": "Уменьшение движения",
-          "location": "tools/dashboard/testdata/appchat_activity_browser.mjs:138",
-          "observation": "Сопоставлены границы браузерных проверок.",
-          "result": "checked",
           "check": "overlap",
-          "kind": "single",
           "facts": {
             "first": [
               {
                 "location": "tools/dashboard/testdata/appchat_activity_browser.mjs:138",
-                "text": "Проверка результата браузера.",
                 "quote": "await assertMotion(false);",
-                "related": "tools/dashboard/testdata/appchat_activity_browser.mjs:93"
+                "related": "tools/dashboard/testdata/appchat_activity_browser.mjs:93",
+                "text": "Проверка результата браузера."
               }
             ],
             "first_level": [
@@ -2446,20 +2494,21 @@
                 "value": "unit"
               }
             ]
-          }
+          },
+          "kind": "single",
+          "location": "tools/dashboard/testdata/appchat_activity_browser.mjs:138",
+          "object": "Уменьшение движения",
+          "observation": "Сопоставлены границы браузерных проверок.",
+          "result": "checked"
         },
         {
-          "object": "Завершение",
-          "location": "tools/dashboard/testdata/appchat_activity_browser.mjs:206",
-          "observation": "Панель закрыта, открыта снова, устаревший ответ доставлен",
-          "result": "checked",
           "check": "strength",
           "facts": {
             "assertion": [
               {
                 "location": "tools/dashboard/testdata/appchat_activity_browser.mjs:206",
-                "text": "Утверждение проверяется на указанном входе.",
-                "quote": "assert.deepEqual(await stopRecording(recording), []"
+                "quote": "assert.deepEqual(await stopRecording(recording), []",
+                "text": "Утверждение проверяется на указанном входе."
               }
             ],
             "boundary": [
@@ -2474,22 +2523,21 @@
                 "text": "Ответ со старой панели вновь показывает завершённый ход."
               }
             ]
-          }
+          },
+          "location": "tools/dashboard/testdata/appchat_activity_browser.mjs:206",
+          "object": "Завершение",
+          "observation": "Панель закрыта, открыта снова, устаревший ответ доставлен",
+          "result": "checked"
         },
         {
-          "object": "Завершение",
-          "location": "tools/dashboard/testdata/appchat_activity_browser.mjs:206",
-          "observation": "Сопоставлены границы браузерных проверок.",
-          "result": "checked",
           "check": "overlap",
-          "kind": "single",
           "facts": {
             "first": [
               {
                 "location": "tools/dashboard/testdata/appchat_activity_browser.mjs:206",
-                "text": "Проверка результата браузера.",
                 "quote": "assert.deepEqual(await stopRecording(recording), [], \"ответ до закрытия оживил завершённый ход\");",
-                "related": "tools/dashboard/testdata/appchat_activity_browser.mjs:93"
+                "related": "tools/dashboard/testdata/appchat_activity_browser.mjs:93",
+                "text": "Проверка результата браузера."
               }
             ],
             "first_level": [
@@ -2506,20 +2554,21 @@
                 "value": "unit"
               }
             ]
-          }
+          },
+          "kind": "single",
+          "location": "tools/dashboard/testdata/appchat_activity_browser.mjs:206",
+          "object": "Завершение",
+          "observation": "Сопоставлены границы браузерных проверок.",
+          "result": "checked"
         },
         {
-          "object": "Ввод",
-          "location": "tools/dashboard/testdata/appchat_activity_browser.mjs:131",
-          "observation": "Ввод в DOM после обновления длинного действия",
-          "result": "checked",
           "check": "strength",
           "facts": {
             "assertion": [
               {
                 "location": "tools/dashboard/testdata/appchat_activity_browser.mjs:131",
-                "text": "Утверждение проверяется на указанном входе.",
-                "quote": "assert.equal(await field.inputValue(), \"draft\")"
+                "quote": "assert.equal(await field.inputValue(), \"draft\")",
+                "text": "Утверждение проверяется на указанном входе."
               }
             ],
             "boundary": [
@@ -2534,22 +2583,21 @@
                 "text": "Строка перекрывает ввод либо форма теряет текст."
               }
             ]
-          }
+          },
+          "location": "tools/dashboard/testdata/appchat_activity_browser.mjs:131",
+          "object": "Ввод",
+          "observation": "Ввод в DOM после обновления длинного действия",
+          "result": "checked"
         },
         {
-          "object": "Ввод",
-          "location": "tools/dashboard/testdata/appchat_activity_browser.mjs:131",
-          "observation": "Сопоставлены границы браузерных проверок.",
-          "result": "checked",
           "check": "overlap",
-          "kind": "single",
           "facts": {
             "first": [
               {
                 "location": "tools/dashboard/testdata/appchat_activity_browser.mjs:131",
-                "text": "Проверка результата браузера.",
                 "quote": "assert.equal(await field.inputValue(), \"draft\");",
-                "related": "tools/dashboard/testdata/appchat_activity_browser.mjs:93"
+                "related": "tools/dashboard/testdata/appchat_activity_browser.mjs:93",
+                "text": "Проверка результата браузера."
               }
             ],
             "first_level": [
@@ -2566,20 +2614,21 @@
                 "value": "unit"
               }
             ]
-          }
+          },
+          "kind": "single",
+          "location": "tools/dashboard/testdata/appchat_activity_browser.mjs:131",
+          "object": "Ввод",
+          "observation": "Сопоставлены границы браузерных проверок.",
+          "result": "checked"
         },
         {
-          "object": "Ожидание рабочего хода",
-          "location": "tools/dashboard/testdata/apptask_activity_browser.mjs:25",
-          "observation": "HTTP по реальному маршруту задачи в Chromium",
-          "result": "checked",
           "check": "strength",
           "facts": {
             "assertion": [
               {
                 "location": "tools/dashboard/testdata/apptask_activity_browser.mjs:25",
-                "text": "Утверждение проверяется на указанном входе.",
-                "quote": "assert.equal(Boolean(result.waitingForUser), waiting"
+                "quote": "assert.equal(Boolean(result.waitingForUser), waiting",
+                "text": "Утверждение проверяется на указанном входе."
               }
             ],
             "boundary": [
@@ -2594,22 +2643,39 @@
                 "text": "Событие своей нити отброшено или событие чужого хода влияет на флаг."
               }
             ]
-          }
+          },
+          "location": "tools/dashboard/testdata/apptask_activity_browser.mjs:25",
+          "object": "Ожидание рабочего хода",
+          "observation": "HTTP по реальному маршруту задачи в Chromium",
+          "result": "checked"
         },
         {
-          "object": "Ожидание рабочего хода",
-          "location": "tools/dashboard/testdata/apptask_activity_browser.mjs:49",
-          "observation": "Сопоставлены границы браузерных проверок.",
-          "result": "checked",
           "check": "overlap",
-          "kind": "pair",
           "facts": {
+            "common_failure": [
+              {
+                "location": "tools/dashboard/static/app.js:13912",
+                "text": "Общий клиент оставляет строку на ожидании."
+              }
+            ],
             "first": [
               {
                 "location": "tools/dashboard/testdata/apptask_activity_browser.mjs:49",
-                "text": "Проверка результата браузера.",
                 "quote": "await row.waitFor({ state: \"hidden\" });",
-                "related": "tools/dashboard/testdata/apptask_activity_browser.mjs:39"
+                "related": "tools/dashboard/testdata/apptask_activity_browser.mjs:39",
+                "text": "Проверка результата браузера."
+              }
+            ],
+            "first_command": [
+              {
+                "location": "tools/dashboard/apptaskactivitybrowser_test.go:72",
+                "text": "go test -run ^TestAppTaskActivityBrowser$"
+              }
+            ],
+            "first_input": [
+              {
+                "location": "tools/dashboard/testdata/apptask_activity_browser.mjs:47",
+                "text": "Рабочий taskTurn своей нити."
               }
             ],
             "first_level": [
@@ -2617,6 +2683,16 @@
                 "location": "tools/dashboard/testdata/apptask_activity_browser.mjs:39",
                 "text": "Штатный HTTP дашборда, Playwright, Chromium, подменный app-server.",
                 "value": "integration"
+              }
+            ],
+            "guarantees": [
+              {
+                "location": "tools/dashboard/appchat_recovery.go:236",
+                "text": "Тест рабочего хода ловит пропуск серверной ветки taskTurn."
+              },
+              {
+                "location": "tools/dashboard/appchat_recovery.go:249",
+                "text": "Тест обычного чата ловит отказ его отдельной записи."
               }
             ],
             "search": [
@@ -2629,34 +2705,9 @@
             "second": [
               {
                 "location": "tools/dashboard/testdata/appchat_activity_browser.mjs:144",
-                "text": "В обычном чате строка также скрывается.",
                 "quote": "await row.waitFor({ state: \"hidden\" });",
-                "related": "tools/dashboard/testdata/appchat_activity_browser.mjs:93"
-              }
-            ],
-            "second_level": [
-              {
-                "location": "tools/dashboard/testdata/appchat_activity_browser.mjs:93",
-                "text": "Обычный чат через тот же браузер и маршрутизацию.",
-                "value": "integration"
-              }
-            ],
-            "first_input": [
-              {
-                "location": "tools/dashboard/testdata/apptask_activity_browser.mjs:47",
-                "text": "Рабочий taskTurn своей нити."
-              }
-            ],
-            "second_input": [
-              {
-                "location": "tools/dashboard/testdata/appchat_activity_browser.mjs:143",
-                "text": "Обычный ход без taskTurn."
-              }
-            ],
-            "first_command": [
-              {
-                "location": "tools/dashboard/apptaskactivitybrowser_test.go:72",
-                "text": "go test -run ^TestAppTaskActivityBrowser$"
+                "related": "tools/dashboard/testdata/appchat_activity_browser.mjs:93",
+                "text": "В обычном чате строка также скрывается."
               }
             ],
             "second_command": [
@@ -2665,23 +2716,25 @@
                 "text": "go test -run ^TestAppChatActivityBrowser$"
               }
             ],
-            "common_failure": [
+            "second_input": [
               {
-                "location": "tools/dashboard/static/app.js:13912",
-                "text": "Общий клиент оставляет строку на ожидании."
+                "location": "tools/dashboard/testdata/appchat_activity_browser.mjs:143",
+                "text": "Обычный ход без taskTurn."
               }
             ],
-            "guarantees": [
+            "second_level": [
               {
-                "location": "tools/dashboard/appchat_recovery.go:236",
-                "text": "Тест рабочего хода ловит пропуск серверной ветки taskTurn."
-              },
-              {
-                "location": "tools/dashboard/appchat_recovery.go:249",
-                "text": "Тест обычного чата ловит отказ его отдельной записи."
+                "location": "tools/dashboard/testdata/appchat_activity_browser.mjs:93",
+                "text": "Обычный чат через тот же браузер и маршрутизацию.",
+                "value": "integration"
               }
             ]
-          }
+          },
+          "kind": "pair",
+          "location": "tools/dashboard/testdata/apptask_activity_browser.mjs:49",
+          "object": "Ожидание рабочего хода",
+          "observation": "Сопоставлены границы браузерных проверок.",
+          "result": "checked"
         }
       ],
       "id": "common-tests:TEST-005",
@@ -2713,8 +2766,8 @@
       "applicability": "applicable",
       "evidence": [
         {
-          "object": "tools/dashboard/testdata/appchat_activity_browser.mjs:27",
           "location": "tools/dashboard/testdata/appchat_activity_browser.mjs:27",
+          "object": "tools/dashboard/testdata/appchat_activity_browser.mjs:27",
           "observation": "route.fetch фиксирует снимок прежнего хода. Барьер released удерживает его до окончания A и успешной отправки B. MutationObserver фиксирует даже краткое возвращение прежнего текста.",
           "result": "checked"
         }
@@ -2738,8 +2791,8 @@
       "applicability": "applicable",
       "evidence": [
         {
-          "object": "tools/dashboard/tasks_test.go:125",
           "location": "tools/dashboard/tasks_test.go:125",
+          "object": "tools/dashboard/tasks_test.go:125",
           "observation": "TestMain гасит идентификаторы живых сессий, подменяет машинный дом, зовёт runsguard. Первый соседний прогон обнаружил добавление файла общего каталога, повтор выполняется с временным HOME.",
           "result": "checked"
         }
@@ -2790,8 +2843,8 @@
       "applicability": "applicable",
       "evidence": [
         {
-          "object": "tools/dashboard/appchat.go:1738",
           "location": "tools/dashboard/appchat.go:1738",
+          "object": "tools/dashboard/appchat.go:1738",
           "observation": "Код живёт в существующем домене appchat.",
           "result": "checked"
         }
@@ -2806,8 +2859,8 @@
       "applicability": "applicable",
       "evidence": [
         {
-          "object": "tools/dashboard/appchat.go:1738",
           "location": "tools/dashboard/appchat.go:1738",
+          "object": "tools/dashboard/appchat.go:1738",
           "observation": "Маршрут не добавлен, продолжает использовать существующий handler.",
           "result": "checked"
         }
@@ -2858,8 +2911,8 @@
       "applicability": "applicable",
       "evidence": [
         {
-          "object": "tools/dashboard/appchat.go:1778",
           "location": "tools/dashboard/appchat.go:1778",
+          "object": "tools/dashboard/appchat.go:1778",
           "observation": "Ответ проходит через writeJSON. Лента и taskctl в маршруте не меняются.",
           "result": "checked"
         }
@@ -2883,8 +2936,8 @@
       "applicability": "applicable",
       "evidence": [
         {
-          "object": "tools/dashboard/static/app.js:16091",
           "location": "tools/dashboard/static/app.js:16091",
+          "object": "tools/dashboard/static/app.js:16091",
           "observation": "Одно поле ввода. Кнопка оформляет прежний доступ к списку плана.",
           "result": "checked"
         }
@@ -2926,8 +2979,8 @@
       "applicability": "applicable",
       "evidence": [
         {
-          "object": "tools/dashboard/appchat.go:1744",
           "location": "tools/dashboard/appchat.go:1744",
+          "object": "tools/dashboard/appchat.go:1744",
           "observation": "Новые поля снимка читаются под существующим c.mu.",
           "result": "checked"
         }
@@ -2951,8 +3004,8 @@
       "applicability": "applicable",
       "evidence": [
         {
-          "object": "tools/dashboard/appchat.go:1745",
           "location": "tools/dashboard/appchat.go:1745",
+          "object": "tools/dashboard/appchat.go:1745",
           "observation": "Существующий app-server источник статуса расширен полями, JSONL-цикл и уведомления не изменены.",
           "result": "checked"
         }
@@ -2967,8 +3020,8 @@
       "applicability": "applicable",
       "evidence": [
         {
-          "object": "tools/dashboard/appchat_recovery.go:239",
           "location": "tools/dashboard/appchat_recovery.go:239",
+          "object": "tools/dashboard/appchat_recovery.go:239",
           "observation": "Использован уже вычисляемый признак ожидания, история восстановления и билет не меняются.",
           "result": "checked"
         }
@@ -2983,8 +3036,8 @@
       "applicability": "applicable",
       "evidence": [
         {
-          "object": "tools/dashboard/appchat.go:1761",
           "location": "tools/dashboard/appchat.go:1761",
+          "object": "tools/dashboard/appchat.go:1761",
           "observation": "Существующая идентификация конвейера сохраняет canInterrupt. Вопрос ожидания taskTurn открыт отдельно.",
           "result": "checked"
         }
@@ -2999,8 +3052,8 @@
       "applicability": "applicable",
       "evidence": [
         {
-          "object": "tools/dashboard/static/app.js:13961",
           "location": "tools/dashboard/static/app.js:13961",
+          "object": "tools/dashboard/static/app.js:13961",
           "observation": "Использован прежний запрос к серверу дашборда, внешняя доставка отсутствует.",
           "result": "checked"
         }
@@ -3033,8 +3086,8 @@
       "applicability": "applicable",
       "evidence": [
         {
-          "object": "tools/dashboard/appchatactivitybrowser_test.go:17",
           "location": "tools/dashboard/appchatactivitybrowser_test.go:17",
+          "object": "tools/dashboard/appchatactivitybrowser_test.go:17",
           "observation": "Go-тест и браузерная фикстура размещены в tools/dashboard по образцу appplan_browser_test.go.",
           "result": "checked"
         }
@@ -3157,8 +3210,8 @@
       "applicability": "applicable",
       "evidence": [
         {
-          "object": "tools/dashboard/appchatactivitybrowser_test.go:17",
           "location": "tools/dashboard/appchatactivitybrowser_test.go:17",
+          "object": "tools/dashboard/appchatactivitybrowser_test.go:17",
           "observation": "Тест расположен рядом с appchat, отдельный файл посвящён одной операции и её браузерной проверке.",
           "result": "checked"
         }
@@ -3173,8 +3226,8 @@
       "applicability": "applicable",
       "evidence": [
         {
-          "object": "tools/dashboard/appchatactivitybrowser_test.go:31",
           "location": "tools/dashboard/appchatactivitybrowser_test.go:31",
+          "object": "tools/dashboard/appchatactivitybrowser_test.go:31",
           "observation": "Синтетика использует appEnv и локальный HTTP-стенд.",
           "result": "checked"
         }
@@ -3189,8 +3242,8 @@
       "applicability": "applicable",
       "evidence": [
         {
-          "object": "Chromium на базе и вершине",
           "location": "tools/dashboard/appchatactivitybrowser_test.go:17",
+          "object": "Chromium на базе и вершине",
           "observation": "regcheck с appchat_test.go, appchatactivitybrowser_test.go и testdata/appchat_activity_browser.mjs красный на 0cdcc4c8422abe300fa11cd895435a144dc57e5b и зелёный на проверяемой версии.",
           "result": "checked"
         }
@@ -3205,8 +3258,8 @@
       "applicability": "applicable",
       "evidence": [
         {
-          "object": "tools/dashboard/tasks_test.go:125",
           "location": "tools/dashboard/tasks_test.go:125",
+          "object": "tools/dashboard/tasks_test.go:125",
           "observation": "TestMain перенаправляет машинный дом и сбрасывает ID сессий.",
           "result": "checked"
         }
@@ -3221,8 +3274,8 @@
       "applicability": "applicable",
       "evidence": [
         {
-          "object": "tools/dashboard/appchatactivitybrowser_test.go:18",
           "location": "tools/dashboard/appchatactivitybrowser_test.go:18",
+          "object": "tools/dashboard/appchatactivitybrowser_test.go:18",
           "observation": "Сценарий браузера использует Chromium стенда. App-server синтетический.",
           "result": "checked"
         }
@@ -3246,8 +3299,8 @@
       "applicability": "applicable",
       "evidence": [
         {
-          "object": "tools/dashboard/appchatactivitybrowser_test.go:17",
           "location": "tools/dashboard/appchatactivitybrowser_test.go:17",
+          "object": "tools/dashboard/appchatactivitybrowser_test.go:17",
           "observation": "Префикс appchat объединяет сценарий с существующим семейством appchat.",
           "result": "checked"
         }
@@ -3262,8 +3315,8 @@
       "applicability": "applicable",
       "evidence": [
         {
-          "object": "tools/dashboard/static/app.js:13855",
           "location": "tools/dashboard/static/app.js:13855",
+          "object": "tools/dashboard/static/app.js:13855",
           "observation": "nextTurn, appActions и ringWorking согласованы с именами существующих частей этой операции.",
           "result": "checked"
         }
@@ -3277,41 +3330,41 @@
   ],
   "sources": [
     {
+      "hash": "db5798bb65fe4c35c2867b0f4d81b49d087ae87c35ac85f20483c63004f43956",
       "name": "common-architecture",
       "path": "common:RULES.architecture.md",
-      "status": "present",
-      "hash": "db5798bb65fe4c35c2867b0f4d81b49d087ae87c35ac85f20483c63004f43956"
+      "status": "present"
     },
     {
+      "hash": "d6c2f3aed8d53c45fc0838f4911bbd621192353f223c66738e48c00f0fdad0e3",
       "name": "common-style",
       "path": "common:RULES.style.md",
-      "status": "present",
-      "hash": "d6c2f3aed8d53c45fc0838f4911bbd621192353f223c66738e48c00f0fdad0e3"
+      "status": "present"
     },
     {
+      "hash": "dd65fbb7edf8754ffaafded6d5d7c896effabc130db5bdf3de939a9f608a82da",
       "name": "common-tests",
       "path": "common:RULES.md",
-      "status": "present",
-      "hash": "dd65fbb7edf8754ffaafded6d5d7c896effabc130db5bdf3de939a9f608a82da"
+      "status": "present"
     },
     {
+      "hash": "35a2763960b79ec0c4a1751fc8e457dca4aa2b328720ee58453e35e0e23fedf2",
       "name": "project-architecture",
       "path": "project:docs/ARCHITECTURE.md",
-      "status": "present",
-      "hash": "35a2763960b79ec0c4a1751fc8e457dca4aa2b328720ee58453e35e0e23fedf2"
+      "status": "present"
     },
     {
+      "hash": "9873f938a552cfe9d712717d5d91d4084ef10bb1ef16d42c38c748437e81f028",
       "name": "project-style",
       "path": "project:docs/STYLEGUIDE.md",
-      "status": "present",
-      "hash": "9873f938a552cfe9d712717d5d91d4084ef10bb1ef16d42c38c748437e81f028"
+      "status": "present"
     }
   ],
   "static_review": {
     "checker": "3a177f8aebbabcadc76cce0f0e4b637e5e20cf2b1a31b3a61ed4f95f4a3304ba",
+    "code": "aece9ed5c02f93bbe0c5f47310272bcfa55537376df6b702551546fb65eb0d2e",
     "config": "c1bd071ca69efc4c8b3864d9958e131eade850f493ae98b4f464a0be548545aa",
-    "head": "3b02db543aae96dcc5e0b9a482238aa890201722",
-    "code": "cb1cd50f4acae91fee49175ae1de766c5f57d3bb0d41b628561e7cd3f2058793",
+    "head": "5fb08f5e11f029e0e7976a5f83246dcf8906ec3f",
     "packages": {
       "tools/dashboard": ""
     }

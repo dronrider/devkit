@@ -9,6 +9,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -78,6 +79,11 @@ func (s reviewStore) cancel(job reviewAssignment, owner, reason string) error {
 func (r *reviewReply) validate(s reviewStore, job reviewAssignment) error {
 	if r.Attempt != job.Review.Attempt {
 		return fmt.Errorf("ответ относится к другому поручению")
+	}
+	for _, g := range r.claimGroups() {
+		if err := g.validate(job.Review.RequireClaims); err != nil {
+			return err
+		}
 	}
 	seen := map[string]bool{}
 	for _, result := range r.Results {
@@ -169,7 +175,8 @@ func (s reviewStore) accept(job reviewAssignment, owner, reason string) (string,
 		if len(r.Results) == len(job.Review.Checks) && strings.TrimSpace(r.Remaining) != "" {
 			gaps = append(slices.Clone(gaps), r.Remaining)
 		}
-		followUp := len(r.Findings) > 0 || len(gaps) > 0 || len(r.UnknownDependencies) > 0
+		premises := r.claimDependencies()
+		followUp := len(premises) > 0 || len(r.Findings) > 0 || len(gaps) > 0 || len(r.UnknownDependencies) > 0
 		if followUp {
 			if state.FollowUps == nil {
 				state.FollowUps = make(map[string]reviewFollowUp)
@@ -193,6 +200,7 @@ func (s reviewStore) accept(job reviewAssignment, owner, reason string) (string,
 			for _, dependency := range r.UnknownDependencies {
 				item.Items = append(item.Items, reviewaudit.DelegationFollowUpItem{Kind: "dependency", Text: dependency})
 			}
+			item.Items = append(item.Items, premises...)
 			state.FollowUps[job.Review.Attempt] = item
 		}
 		if len(r.UnknownDependencies) != 0 {
@@ -224,7 +232,7 @@ func (s reviewStore) accept(job reviewAssignment, owner, reason string) (string,
 				continue
 			}
 			if prev, exists := state.Accepted[key]; exists {
-				if prev.Outcome == e.Outcome && slices.Equal(prev.Evidence, e.Evidence) {
+				if prev.Outcome == e.Outcome && slices.Equal(prev.Evidence, e.Evidence) && reflect.DeepEqual(prev.Claims, e.Claims) {
 					accepted++
 					continue
 				}

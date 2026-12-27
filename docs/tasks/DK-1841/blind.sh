@@ -125,7 +125,7 @@ PROMPT
 
   if [[ "$method" == B ]]; then
     cat > "$input/plan.json" <<'PLAN'
-{"owner":"reviewer","author":"author","goals":[{"id":"contract","question":"Что обещает штатный вход и что фактически получают вызывающий и потребители? Проследи входы, побочные эффекты и завершение в смежных участках.","read":["docs/tasks/DK-1843.md","tools/taskctl","internal","RULES.architecture.md"],"verification":["Сопоставить условия и результат с первоисточниками на проверяемом SHA."],"return_if":["Не хватает источника для довода о контракте или побочном эффекте."],"checks":[{"rule":"ARCH-005"}]}]}
+{"owner":"reviewer","author":"author","goals":[{"id":"contract","require_claims":true,"question":"Что обещает штатный вход и что фактически получают вызывающий и потребители? Проследи входы, побочные эффекты и завершение в смежных участках.","read":["docs/tasks/DK-1843.md","tools/taskctl","internal","RULES.architecture.md"],"verification":["Сопоставить условия и результат с первоисточниками на проверяемом SHA."],"return_if":["Не хватает источника для довода о контракте или побочном эффекте."],"checks":[{"rule":"ARCH-005"}]}]}
 PLAN
     local job
     "$input/agentctl" -C "$tree" review-work init DK-1843 --owner reviewer --base HEAD^ --plan "$input/plan.json"

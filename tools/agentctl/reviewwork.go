@@ -29,14 +29,15 @@ var reviewLabel = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]*$`)
 type reviewCheck = reviewaudit.DelegationCheck
 
 type reviewGoal struct {
-	ID           string            `json:"id"`
-	Question     string            `json:"question"`
-	Read         []string          `json:"read"`
-	Depends      []string          `json:"depends,omitempty"`
-	Contracts    []assignmentInput `json:"contracts,omitempty"`
-	Verification []string          `json:"verification"`
-	ReturnIf     []string          `json:"return_if"`
-	Checks       []reviewCheck     `json:"checks"`
+	RequireClaims bool              `json:"require_claims,omitempty"`
+	ID            string            `json:"id"`
+	Question      string            `json:"question"`
+	Read          []string          `json:"read"`
+	Depends       []string          `json:"depends,omitempty"`
+	Contracts     []assignmentInput `json:"contracts,omitempty"`
+	Verification  []string          `json:"verification"`
+	ReturnIf      []string          `json:"return_if"`
+	Checks        []reviewCheck     `json:"checks"`
 }
 
 type reviewWorkPlan struct {
@@ -53,23 +54,26 @@ type reviewAssignment struct {
 }
 
 type reviewAssignmentScope struct {
-	Task     string                      `json:"task"`
-	Worktree string                      `json:"worktree"`
-	Author   string                      `json:"author"`
-	Attempt  string                      `json:"attempt"`
-	Goal     string                      `json:"goal"`
-	Scope    reviewaudit.DelegationScope `json:"scope"`
-	Checks   []reviewCheck               `json:"checks"`
-	Recheck  string                      `json:"recheck,omitempty"`
+	RequireClaims bool                        `json:"require_claims,omitempty"`
+	Task          string                      `json:"task"`
+	Worktree      string                      `json:"worktree"`
+	Author        string                      `json:"author"`
+	Attempt       string                      `json:"attempt"`
+	Goal          string                      `json:"goal"`
+	Scope         reviewaudit.DelegationScope `json:"scope"`
+	Checks        []reviewCheck               `json:"checks"`
+	Recheck       string                      `json:"recheck,omitempty"`
 }
 
 type reviewFinding struct {
+	Claims []reviewClaim `json:"claims,omitempty"`
 	reviewCheck
 	Outcome  string            `json:"outcome"`
 	Evidence []assignmentInput `json:"evidence"`
 }
 
 type reviewObservation struct {
+	Claims   []reviewClaim     `json:"claims,omitempty"`
 	Finding  string            `json:"finding"`
 	Evidence []assignmentInput `json:"evidence"`
 }
@@ -579,7 +583,7 @@ func (s reviewStore) assign(goalID, owner, worker, recheck string) (string, erro
 				Verification: goal.Verification, Evidence: slices.Compact(accepted), Remaining: remaining, ReturnIf: goal.ReturnIf,
 			},
 			Review: reviewAssignmentScope{Task: s.id, Worktree: s.tree, Author: state.Plan.Author, Attempt: attempt,
-				Goal: goalID, Scope: state.Scope, Checks: pending, Recheck: recheck},
+				Goal: goalID, RequireClaims: goal.RequireClaims, Scope: state.Scope, Checks: pending, Recheck: recheck},
 		}
 		path = s.jobPath(attempt)
 		if err := writeReviewJSON(path, job); err != nil {
@@ -654,7 +658,19 @@ func (s reviewStore) prepare(job reviewAssignment, start bool) (string, error) {
 
 func reviewHelperPrompt(job reviewAssignment) (string, error) {
 	body, err := json.Marshal(job)
-	return reviewAssignmentPrompt + "\n" + string(body), err
+	prompt := reviewAssignmentPrompt
+	if job.Review.RequireClaims {
+		prompt += `
+В каждом объекте results и findings обязательно добавь claims, список отдельных проверяемых выводов.
+Форма элемента {"statement":"наблюдаемое следствие","when":"конкретные условия","open":["непроверенная предпосылка"]}.
+Привяжи каждый вывод к evidence своего объекта. Различай, что наблюдает проверка и что требуется потребителю.
+Установи, при каких разных исходных состояниях или побочных эффектах признак будет одинаков.
+Отдельно проверь происхождение данных, полноту наблюдения и сохранность условий при переходах.
+Перечисли в open всё, что ещё должен доказать ведущий. Пустой список допустим только после проверки.
+Если предпосылка ставит под сомнение сам результат, оставь подпроверку открытой через remaining или unknown_dependencies.
+Формулируй кратко, без повтора описаний в assessment.`
+	}
+	return prompt + "\n" + string(body), err
 }
 
 const reviewAssignmentPrompt = `Ответь на вопрос из assignment.objective по постановке, правилам, коду и фактическим результатам проверок.

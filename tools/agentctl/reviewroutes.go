@@ -21,7 +21,9 @@ func (s reviewStore) reviewRoutes(job reviewAssignment, final string) (string, e
 	refs := map[string][]int{}
 	// Only decode the first JSON object. A separately forwarded alert may follow it.
 	var reply reviewReply
+	var claims string
 	if err := json.NewDecoder(strings.NewReader(final)).Decode(&reply); err == nil {
+		claims = reply.claimRoutes(job)
 		collect := func(evidence []assignmentInput) {
 			for _, e := range evidence {
 				i := strings.LastIndexByte(e.Source, ':')
@@ -41,6 +43,9 @@ func (s reviewStore) reviewRoutes(job reviewAssignment, final string) (string, e
 			collect(f.Evidence)
 		}
 	}
+	if job.Review.RequireClaims && claims == "" {
+		claims = "\nФорма неполна. Восстанови весь вопрос и его предпосылки самостоятельно."
+	}
 	var explore, verify strings.Builder
 	for _, path := range strings.Split(names, "\x00") {
 		if path == "" {
@@ -54,6 +59,6 @@ func (s reviewStore) reviewRoutes(job reviewAssignment, final string) (string, e
 		slices.Sort(lines)
 		fmt.Fprintf(&verify, "%q %v\n", path, slices.Compact(lines))
 	}
-	return "\nИзменения без ссылок на HEAD в ответе, исследуй самостоятельно:\n" + explore.String() +
+	return claims + "\nИзменения без ссылок на HEAD в ответе, исследуй самостоятельно:\n" + explore.String() +
 		"\nИзменения со ссылками помощника, сверь строки и проверь остальные участки:\n" + verify.String(), nil
 }

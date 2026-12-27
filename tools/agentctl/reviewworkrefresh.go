@@ -262,7 +262,7 @@ func reviewTransferReason(old, next reviewWorkState, goal reviewGoal, check revi
 	if !ok {
 		return "новая цель плана"
 	}
-	if previous.Question != goal.Question || !slices.Equal(previous.Depends, goal.Depends) ||
+	if previous.RequireClaims != goal.RequireClaims || previous.Question != goal.Question || !slices.Equal(previous.Depends, goal.Depends) ||
 		!slices.Equal(previous.Read, goal.Read) || !slices.Equal(previous.Verification, goal.Verification) ||
 		!reflect.DeepEqual(previous.Contracts, goal.Contracts) {
 		return "изменились вопрос, проверка или границы и зависимости цели"

@@ -1450,6 +1450,10 @@ button.chip{border:none;font:500 var(--chipfs) var(--sans)}
 .cpanel .chatwrap{max-width:none;margin-top:12px;flex:1;display:flex;flex-direction:column;min-height:0}
 .cpanel .chatfeed{flex:1;max-height:none;min-height:0}
 .cpanel .cbox{flex-shrink:0}
+.chat-composer{flex:none;min-width:0}
+.app-chat .busyrow{flex-wrap:nowrap;min-width:0}
+.app-chat .busyrow .bmeta{flex:none}
+.app-chat .busyrow .bmeta[hidden]{display:none}
 .cpanel .cbox textarea:disabled{color:var(--tx3);cursor:not-allowed}
 @media (max-width:1100px){
   .cpanel{position:fixed;top:0;right:0;bottom:0;z-index:40;box-shadow:-18px 0 40px -22px rgba(0,0,0,0.7)}
@@ -1835,6 +1839,7 @@ button.chip{border:none;font:500 var(--chipfs) var(--sans)}
 .cpanel .chead{align-items:flex-start}
 .rslot{flex:none;min-width:0;max-width:100%;display:flex;align-items:center}
 .ringwrap{position:relative;flex:none;width:36px;height:36px;cursor:pointer}
+.ringbtn{display:block;padding:0;border:0;border-radius:50%;background:none;cursor:pointer}
 .ring{display:block;width:36px;height:36px;overflow:visible}
 /* Кольцо без шкалы: ровная дорожка без делений. Рисуется она там, где о ходе
    работы не известно ничего, и разметки на ней нет нарочно. */
@@ -1875,8 +1880,11 @@ button.chip{border:none;font:500 var(--chipfs) var(--sans)}
 /* бегущая подсветка занятости: она идёт по самому кольцу, той же толщиной и
    тем же радиусом, что деления этапов, поэтому взята полупрозрачной. Деления
    под ней читаются, а второго тонкого круга внутри больше нет */
-.r-working .comet{stroke:var(--acc);opacity:0.55;animation:ringrun 1.6s linear infinite;
-  transform-box:view-box;transform-origin:50% 50%;will-change:transform}
+.app-ring.working .comet,.rslot:not(.app-ring) .r-working .comet{stroke:var(--acc);opacity:0.55}
+@media (prefers-reduced-motion:no-preference){
+  .app-ring.working .comet,.rslot:not(.app-ring) .r-working .comet{animation:ringrun 1.6s linear infinite;
+    transform-box:view-box;transform-origin:50% 50%;will-change:transform}
+}
 /* Ракета вместо числа работающих: у живой сессии без своего плана (DK-978).
    Иллюминатор вырезан цветом фона, чтобы читаться дыркой, а не точкой */
 .rrocket .rbody{fill:var(--acc)}

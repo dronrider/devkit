@@ -1742,7 +1742,7 @@ func (s *server) appStatus(w http.ResponseWriter, sid string) {
 		return
 	}
 	c.mu.Lock()
-	busy, at := c.busy, c.turnAt
+	busy, waitingForUser, at := c.busy, c.waitingForUser, c.turnAt
 	taskTurn := c.taskTurn != nil
 	last := at
 	if taskTurn {
@@ -1763,6 +1763,10 @@ func (s *server) appStatus(w http.ResponseWriter, sid string) {
 			if s.now().Sub(last) > appBusyCap {
 				out["status"] = "ход идёт подозрительно долго"
 			}
+		}
+		if waitingForUser {
+			out["waitingForUser"] = true
+			out["status"] = "ждёт ответа"
 		}
 	} else {
 		out["status"] = "ждёт реплики"

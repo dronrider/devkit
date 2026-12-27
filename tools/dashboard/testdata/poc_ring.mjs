@@ -152,6 +152,8 @@ function ringOf(head) {
   return wrap;
 }
 
+const ringTip = (wrap) => String(byClass(wrap, "ringbtn").attrs["aria-label"] || "");
+
 // --- кольцо стоит слева от названия разговора ---
 {
   const head = await headOf("working");
@@ -252,8 +254,8 @@ function ringOf(head) {
   // Подсказка у кольца одна, всплывающим списком: браузерная поверх него
   // говорила то же самое вторым разом и перекрывала сам список. Разбивку по
   // разговорам держит подпись для чтения с экрана.
-  if (wrap.title) fail("у кольца снова браузерная подсказка: " + wrap.title);
-  const tip = String(wrap.attrs["aria-label"] || "");
+  if (byClass(wrap, "ringbtn").title) fail("у кольца снова браузерная подсказка");
+  const tip = ringTip(wrap);
   if (!tip.includes("1 работает") || !tip.includes("1 простаивает")) {
     fail("подпись кольца не назвала разбивку: " + tip);
   }
@@ -286,8 +288,8 @@ function ringOf(head) {
   if (!String(wrap.className).includes("r-silent")) fail("молчание не назвалось классом: " + wrap.className);
   if (byClass(wrap, "rnum")) fail("у молчащего кольца стоит число работающих");
   if (byClass(wrap, "rrocket")) fail("у молчащего кольца встала ракета");
-  if (!String(wrap.attrs["aria-label"] || "").includes("1 простаивает")) {
-    fail("подпись молчащего кольца не назвала простой: " + wrap.attrs["aria-label"]);
+  if (!ringTip(wrap).includes("1 простаивает")) {
+    fail("подпись молчащего кольца не назвала простой: " + ringTip(wrap));
   }
   const idleRow = allByClass(byClass(wrap, "pop"), "prow").filter(row => byClass(row, "pwho"))[0];
   if (!dump(idleRow).includes("простаивает") || !dump(idleRow).includes("14 мин")) {
@@ -457,7 +459,7 @@ function ringOf(head) {
   const num = allByClass(frac, "rnum")[0];
   // Подсказка говорит обе вещи: сколько этапов за сессию и сколько из них
   // видно сегментами.
-  const tip = String(ring.attrs["aria-label"] || "");
+  const tip = ringTip(ring);
   if (!tip.includes("этапов за сессию 20 из 22")) {
     fail("подсказка молчит о полном числе этапов: " + tip);
   }
@@ -555,7 +557,7 @@ function ringOf(head) {
     fail("цель без плана нарисовала деления: " + allByClass(wrap, "seg").length);
   }
   if (!byClass(wrap, "track")) fail("у цели нет ровной дорожки");
-  const tip = String(wrap.attrs["aria-label"] || "");
+  const tip = ringTip(wrap);
   if (tip.includes("закрыто 6 из 9") || tip.includes("нарезан")) {
     fail("подпись кольца снова считает задачи цели: " + tip);
   }

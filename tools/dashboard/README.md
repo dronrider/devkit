@@ -543,6 +543,11 @@ tmux не меняют источник профиля после успешно
 успешного опроса. Последний опубликованный список доступен и после
 перезагрузки страницы.
 
+Во время хода Codex по кружку бежит подсветка. Если в настройках устройства
+включено уменьшение движения, подсветка стоит на месте. Строка текущего
+действия остаётся над полем ввода, пока вы листаете переписку. Когда Codex
+заканчивает ход или ждёт ответа, движение и строка действия исчезают.
+
 В управляемом чате агент может писать план командой `agentctl plan` или через
 встроенный инструмент Codex `update_plan`. При вызове `agentctl plan` план сохраняется в
 `~/.devkit/plans/<sid>.json` по ID разговора. Встроенный инструмент присылает
@@ -558,7 +563,7 @@ tmux не меняют источник профиля после успешно
 
 ```sh
 GOWORK=off devkitctl test tools/dashboard -run '^TestChatComposerBrowser$' -count=1 -v
-GOWORK=off devkitctl test tools/dashboard -run '^(TestPulseAppPlanSources|TestAppPlanBrowser)$' -count=1 -v
+GOWORK=off devkitctl test tools/dashboard -run '^(TestPulseAppPlanSources|TestAppPlanBrowser|TestAppChatActivityBrowser)$' -count=1 -v
 DASHBOARD_REAL_CODEX=1 GOWORK=off devkitctl test tools/dashboard -tags=dashboard_live_acceptance -run '^(TestChatComposerRealCodex|TestAppPlanRealCodex)$' -count=1 -v
 ```
 

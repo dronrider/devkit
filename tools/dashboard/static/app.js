@@ -12079,7 +12079,28 @@ function pulseRing(project, p) {
   // пересборка снимала открытый по клику список, и он закрывался от любой
   // записи агента в ленте (жалоба пользователя). Данные обновляются на месте.
   const wrap = el("div", "ringwrap");
+  const trigger = el("button", "ringbtn");
+  trigger.type = "button";
+  trigger.setAttribute("aria-expanded", "false");
   const pop = el("div", "pop");
+  const box = svgEl("svg", "ring");
+  svgAttrs(box, { viewBox: "0 0 36 36", width: 36, height: 36, "aria-hidden": "true" });
+  const halo = svgEl("circle", "halo");
+  svgAttrs(halo, { cx: 18, cy: 18, r: 17.4, fill: "none", "stroke-width": 1.2 });
+  const g = svgEl("g", "");
+  g.setAttribute("transform", "rotate(-90 18 18)");
+  // Дуга живёт между опросами, чтобы вращение не начиналось каждый раз заново.
+  const comet = svgEl("circle", "comet");
+  svgAttrs(comet, {
+    cx: 18, cy: 18, r: RING_R, fill: "none", "stroke-width": RING_W,
+    "stroke-linecap": "round",
+    "stroke-dasharray": (RING_LEN * RING_SPIN_PART).toFixed(2) + " " +
+      (RING_LEN * (1 - RING_SPIN_PART)).toFixed(2),
+  });
+  const center = svgEl("g", "");
+  box.append(halo, g, comet, center);
+  trigger.append(box);
+  wrap.append(trigger, pop);
   // Список открывается и закрывается кликом по кольцу, а мимо и Escape его
   // гасит общий учёт всплывашек. Наведением он больше не показывается вовсе:
   // показ по hover держал список открытым поверх снятого класса, и второй
@@ -12087,12 +12108,11 @@ function pulseRing(project, p) {
   let held = null;
   const shut = () => {
     wrap.classList.remove("open");
+    trigger.setAttribute("aria-expanded", "false");
     held = null;
   };
   wrap.addEventListener("click", (ev) => {
     ev.stopPropagation();
-    // Клик по строке списка ведёт в свой разговор и закрытия не значит: сюда
-    // он доходит только с пустого места контейнера.
     if (ev.target && ev.target !== wrap && nodeInside(pop, ev.target)) return;
     if (wrap.classList.contains("open")) {
       popupDrop(held);
@@ -12101,19 +12121,11 @@ function pulseRing(project, p) {
     }
     popupsShut(null);
     wrap.classList.add("open");
+    trigger.setAttribute("aria-expanded", "true");
     held = popupHold(wrap, shut);
   });
   wrap.ringFill = (next) => {
     const open = wrap.classList.contains("open");
-    const box = svgEl("svg", "ring");
-    svgAttrs(box, { viewBox: "0 0 36 36", width: 36, height: 36 });
-    const g = svgEl("g", "");
-    g.setAttribute("transform", "rotate(-90 18 18)");
-    // Ореол ожидания лежит под сегментами: он пульсирует вокруг кольца, а не
-    // поверх числа.
-    const halo = svgEl("circle", "halo");
-    svgAttrs(halo, { cx: 18, cy: 18, r: 17.4, fill: "none", "stroke-width": 1.2 });
-    box.append(halo);
     const plan = (next && next.plan) || [];
     // Плана нет и все спят: кольца нет вовсе, вместо него тонкий контур той же
     // кликабельной зоны. Серый бублик обещал бы работу, которой нет, а вход в
@@ -12129,22 +12141,10 @@ function pulseRing(project, p) {
     // Сегменты и счёт в центре идут по окну: сотня долек за три дня работы
     // сливалась в сплошную полосу и не говорила ни о чём.
     const shown = ringWindow(plan);
+    g.replaceChildren();
     if (ghost) g.append(ringArc("ghost", RING_LEN, 0));
     else if (shown.length) ringPlan(g, shown);
     else ringTrack(g);
-    // Бегущая подсветка: она и значит, что события текут. Крутит её анимация, а
-    // не опрос, поэтому между заходами на сервер кольцо не замирает. Идёт она
-    // тем же радиусом и той же толщиной, что деления, то есть подсвечивает
-    // само кольцо, а дробь в середине не задевает вовсе.
-    const comet = svgEl("circle", "comet");
-    svgAttrs(comet, {
-      cx: 18, cy: 18, r: RING_R, fill: "none", "stroke-width": RING_W,
-      "stroke-linecap": "round",
-      "stroke-dasharray": (RING_LEN * RING_SPIN_PART).toFixed(2) + " " +
-        (RING_LEN * (1 - RING_SPIN_PART)).toFixed(2),
-    });
-    g.append(comet);
-    box.append(g);
     // В середине стоят работающие, а у ждущего кольца ждущие. Простаивающие
     // сюда не идут: сложенные с работающими они врали, что работа кипит, тогда
     // как второй разговор задачи стоит без хода второй час.
@@ -12154,14 +12154,14 @@ function pulseRing(project, p) {
     // (решение пользователя). Окно осталось тем, чем и было, нарезкой
     // сегментов: сотня долек за три дня работы сливалась в сплошную полосу.
     const mid = ringMiddle(next, plan);
-    if (mid) box.append(mid);
+    center.replaceChildren();
+    if (mid) center.append(mid);
     fillPop(pop, project, next);
-    wrap.replaceChildren(box, pop);
     // Подсказка у кольца одна, всплывающим списком: браузерная подсказка поверх
     // него говорила то же самое вторым разом и перекрывала сам список.
     const tip = [ringStages(plan, shown), ringTally(next), pulseWords(next, Date.now()), next && next.parked && next.block]
       .filter(Boolean).join(". ");
-    wrap.setAttribute("aria-label", tip);
+    trigger.setAttribute("aria-label", tip);
   };
   wrap.ringFill(p);
   return wrap;
@@ -12575,7 +12575,8 @@ function chatHead(project, st) {
   // ему тут же. Название с подписью уезжают в колонку справа от кольца.
   const ct = el("div", "ct");
   ct.append(line);
-  const slot = el("div", "rslot");
+  const slot = el("div", "rslot" + (st.entry?.protocol ? " app-ring" : ""));
+  head.ringWorking = (working) => slot.classList.toggle("working", working);
   head.append(slot, ct);
 
   // Плашки под заголовком нет вовсе: подпись привязки уехала подсказкой на
@@ -13740,11 +13741,12 @@ function busyIcon(cat) {
 // минут из двадцати. Вид строки это утверждённый макет DK-919: иконка рода
 // действия со своей анимацией, слово действия с блеском того же цвета, время и
 // токены хода спокойными счётчиками.
-function makeBusy(project, box) {
+function makeBusy(project, box, ringWorking) {
   const row = el("div", "busyrow");
   row.hidden = true;
   const pic = el("span", "bicon");
   const what = el("span", "bword", BUSY_WORD);
+  if (ringWorking) what.setAttribute("aria-live", "polite");
   const meta = el("span", "bmeta");
   const clock = el("span", "bclock");
   const sep = el("span", "bsep", ",");
@@ -13767,6 +13769,7 @@ function makeBusy(project, box) {
   // 11,8k ток».
   let word = BUSY_WORD;
   let cat = busyCat(word);
+  let lastAction = null;
   let since = 0;
   let tokens = -1;
   // Плашка держит своё слово, а не слово опроса. «keep» это состояние, которое
@@ -13777,7 +13780,8 @@ function makeBusy(project, box) {
   let icon = null;
   const draw = () => {
     if (row.hidden || hold) return;
-    what.textContent = word;
+    if (what.textContent !== word) what.textContent = word;
+    if (ringWorking && what.title !== word) what.title = word;
     if (!icon || icon.cat !== cat) {
       icon = { cat, node: busyIcon(cat) };
       pic.replaceChildren(icon.node);
@@ -13800,6 +13804,7 @@ function makeBusy(project, box) {
   };
   const off = () => {
     row.hidden = true;
+    ringWorking?.(false);
     row.classList.remove("stop", "note");
     hold = "";
     word = BUSY_WORD;
@@ -13826,6 +13831,22 @@ function makeBusy(project, box) {
     if (poll) poll();
     poll = null;
   };
+  const readAction = (item) => {
+    if (!item) return;
+    const at = item.time ? Date.parse(item.time) : 0;
+    // Лента Codex хранит секунды, а /status передаёт начало хода в миллисекундах.
+    const start = ringWorking ? Math.floor(since / 1000) * 1000 : since - 1500;
+    if (since && at && at < start) return;
+    stop = Date.now() + LIMIT;
+    if (item.role === "thinking") { word = BUSY_WORD; cat = "think"; }
+    if (item.role === "tool") {
+      const tool = item.tool || "инструмент";
+      const command = ringWorking && item.args?.command;
+      word = command ? tool + ": " + command : tool;
+      cat = busyCat(tool);
+    }
+    if (item.role === "toolout") { word = "читает вывод"; cat = "stream"; }
+  };
   // Плашка встаёт по состоянию чата: at это начало хода местными
   // миллисекундами, ноль значит, что времени начала нам не сказали (клиент без
   // метки), и плашка тогда горит без счётчика. Свежий подъём начинается словом
@@ -13834,12 +13855,14 @@ function makeBusy(project, box) {
     hold = "";
     const fresh = row.hidden;
     row.hidden = false;
+    ringWorking?.(true);
     row.classList.remove("stop", "note");
     since = at || 0;
     if (fresh) {
       word = BUSY_WORD;
       cat = busyCat(word);
       tokens = -1;
+      readAction(lastAction);
     }
     draw();
     if (since) beatOn();
@@ -13850,6 +13873,8 @@ function makeBusy(project, box) {
   // стилями: след прежнего хода не должен дотягиваться до нового состояния.
   const said = (text, stopStyle) => {
     row.hidden = false;
+    ringWorking?.(false);
+    if (ringWorking) what.title = text;
     row.classList.toggle("stop", Boolean(stopStyle));
     row.classList.add("note");
     since = 0;
@@ -13877,7 +13902,7 @@ function makeBusy(project, box) {
       said(b.quota, true);
       return;
     }
-    if (b.consent) { off(); return; }
+    if (b.consent || b.waitingForUser) { off(); return; }
     if (b.gone) return gone(b.at);
     if (!b.live) {
       // Процесса нет, и хода нам никто не обещал: плашке гореть не о чем.
@@ -13892,6 +13917,7 @@ function makeBusy(project, box) {
       // после реплики это не «агент закончил», а «агент ещё не начал писать»,
       // и гасить по ней нельзя (замечание 18).
       if (shownAt && Date.now() - shownAt < 6000) return;
+      lastAction = null;
       // Конец хода называет только этот ответ. Текст ассистента в ленте
       // ходом не кончается, и гашение по нему оставляло пустоту под лентой
       // на весь остаток хода (DK-919).
@@ -13901,8 +13927,10 @@ function makeBusy(project, box) {
     // Занятость подтверждена: потолок молчания отодвигается, и плашка гаснет
     // теперь только там, где замолчал сам опрос, а не по своему сроку.
     stop = Date.now() + LIMIT;
+    if (ringWorking) shownAt = 0;
     if (hold) return;
-    const at = typeof b.sec === "number" ? Date.now() - b.sec * 1000 : 0;
+    const at = ringWorking && b.since ? b.since :
+      (typeof b.sec === "number" ? Date.now() - b.sec * 1000 : 0);
     // Начало хода переставляется только на настоящем расхождении: секунды
     // приезжают целыми, и мелкая разница дёргала бы счётчик туда-сюда.
     if (row.hidden || !since || !at || Math.abs(at - since) > 2500) lift(at || since);
@@ -13922,8 +13950,10 @@ function makeBusy(project, box) {
   };
   const tick = async () => {
     if (!watched) return;
+    const era = chatGen;
     try {
       const r = await api(chatsURL(project) + "/" + encodeURIComponent(watched) + "/status");
+      if (era !== chatGen) return;
       if (r.ok) {
         apply(r.body);
         // Тем же ответом едут признаки входа: состояние разговора меняется под
@@ -13933,6 +13963,7 @@ function makeBusy(project, box) {
     } catch (err) {
       // Обрыв связи не гасит индикатор: работа идёт, видно её просто нечем.
     }
+    if (era !== chatGen) return;
     if (!row.hidden && !hold && Date.now() > stop) off();
     later();
   };
@@ -13953,6 +13984,7 @@ function makeBusy(project, box) {
       watched = sid || watched;
       // Ход начался нажатием, и начало его известно без сервера: счётчик
       // пойдёт с нуля, а первый же ответ опроса его выправит.
+      if (ringWorking && row.hidden) lastAction = null;
       lift(Date.now());
       stop = Date.now() + LIMIT;
       shownAt = Date.now();
@@ -14008,22 +14040,11 @@ function makeBusy(project, box) {
     // пока «Стоп» этого состояния не снят явным on(), проезжающая мимо запись
     // статики значения не имеет.
     saw(item) {
+      // При открытии работающего чата лента может приехать раньше /status.
+      if (ringWorking && ["thinking", "tool", "toolout"].includes(item.role)) lastAction = item;
       if (row.hidden || hold) return;
-      // Запись старше начала хода это старая лента: панель, открытая поверх
-      // чужого хода, поднимает хвост разговора целиком, и без отсева
-      // вчерашняя реплика перетягивала слово действия и гасила плашку при
-      // любом порядке двух ответов, статуса и хвоста.
-      const at = item.time ? Date.parse(item.time) : 0;
-      if (since && at && at < since - 1500) return;
-      stop = Date.now() + LIMIT;
-      if (item.role === "thinking") { word = "думает"; cat = "think"; draw(); return; }
-      if (item.role === "tool") {
-        word = item.tool || "инструмент";
-        cat = busyCat(word);
-        draw();
-        return;
-      }
-      if (item.role === "toolout") { word = "читает вывод"; cat = "stream"; draw(); }
+      readAction(item);
+      draw();
     },
     off,
     halt,
@@ -15030,8 +15051,9 @@ function goalChatArchive(project, wrap, segments, feed) {
 
 // Тело окна: лента, свои неотражённые реплики, подпись про доставку, индикатор
 // работы и поле ввода.
-function chatPanel(project, st) {
-  const wrap = el("div", "chatwrap");
+function chatPanel(project, st, ringWorking) {
+  const appChat = Boolean(st.sid && st.entry?.protocol);
+  const wrap = el("div", "chatwrap" + (appChat ? " app-chat" : ""));
   const way = chatWay(st);
   const feed = el("div", "msgs chatfeed");
   const armArchive = st.archive?.length ? goalChatArchive(project, wrap, st.archive, feed) : null;
@@ -15130,11 +15152,12 @@ function chatPanel(project, st) {
     note.append(el("span", "", way.why));
     wrap.append(note);
   }
+  const composer = appChat ? el("div", "chat-composer") : wrap;
   // Служебных ручек записи в чате нет: решение цели задачам и строку
   // диспетчеру цели несут ручки /goals/<ID>/decide и /tasks/<ID>/relay без
   // поверхности в разговоре, и поле ввода у чата одно (DK-1484, инвариант
   // поверхности чата в docs/ARCHITECTURE.md).
-  const busy = makeBusy(project, wrap);
+  const busy = makeBusy(project, appChat ? composer : wrap, appChat ? ringWorking : null);
   // Клин лечится сам и молча. Плашки над полем ввода тут больше нет: разговор
   // должен просто работать, а постфактум в ленте остаётся одна спокойная
   // строка, которую пишет сервер (решение пользователя).
@@ -16043,7 +16066,6 @@ function chatPanel(project, st) {
   // Список чатов app-server называет протокол, а начало и конец хода
   // открытой панели сообщает /status. У терминальных чатов право на стоп
   // по-прежнему определяется записью реестра и своим окном tmux.
-  const appChat = Boolean(st.sid && st.entry?.protocol);
   const stop = appChat || chatStoppable(st) ? chatStopBtn(project, st, busy) : null;
   if (stop) {
     stop.hidden = appChat;
@@ -16057,7 +16079,8 @@ function chatPanel(project, st) {
   // Порядок узлов и есть положение хвата: полоса стоит первой в коробке, то
   // есть над полем.
   box.append(grip, ta, row);
-  wrap.append(box);
+  composer.append(box);
+  if (appChat) wrap.append(composer);
 
   // Живое панели поднимается тут, одной функцией на два случая: первую сборку
   // и возврат в этот же разговор из пула. Уход с разговора гасит его потоки
@@ -17068,7 +17091,8 @@ async function paintChat(project, addr, board, works, created) {
   // Открытый чат закрепляется за задачей: следующее открытие панели с её
   // экрана вернёт этот же чат, а не первый из списка.
   if (st.task && st.sid) chatTaskLastSet(st.task, st.sid);
-  const slot = chatSlotPut(pin, key, [chatHead(project, st), chatPanel(project, st)]);
+  const head = chatHead(project, st);
+  const slot = chatSlotPut(pin, key, [head, chatPanel(project, st, head.ringWorking)]);
   panel.classList.remove("cload");
   // Разговор, заведённый только что: курсор стоит в поле ввода. Открытый
   // прежний разговор фокуса не получает, его открывают и читать.

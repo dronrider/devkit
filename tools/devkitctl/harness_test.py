@@ -255,15 +255,17 @@ class CodexProfileTest(unittest.TestCase):
         # Секция [hooks] у Codex называет чужой протокол и пуста сверх него:
         # настроек хуков формата claude-code у клиента нет, и по ключу дашборд
         # узнаёт дорогу чата. Квоту снимает съёмщик из snap/codex.sh, и её
-        # объявление живёт в профиле (DK-1706). Головы задач у клиента нет.
+        # объявление живёт в профиле (DK-1706). Проход CLI заканчивается выходом процесса.
         self.assertEqual(self.prof.str_of("hooks", "protocol"), "codex",
                          "протокол чата Codex профилем не назван")
         quota = self.prof.table("quota")
         self.assertTrue(quota, "секция [quota] пуста, а остаток снимает snap/codex.sh")
         self.assertEqual(self.prof.str_of("quota", "snap"), "script")
         self.assertEqual(self.prof.str_of("quota", "script"), "snap/codex.sh")
-        self.assertIsNone(self.prof.table("head"),
-                          "интерактивной головы без хука конца хода профилю не положено")
+        self.assertEqual(self.prof.str_of("head", "turn_end"), "exit")
+        self.assertEqual(self.prof.arr_of("head", "client"),
+                         ["codex", "exec", "--sandbox", "workspace-write"])
+        self.assertEqual(self.prof.arr_of("head", "model"), ["--model", "{model}"])
 
 
 class QuotaOptionalTest(unittest.TestCase):

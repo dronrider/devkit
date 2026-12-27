@@ -2851,6 +2851,24 @@ class TestProfileClient(unittest.TestCase):
         self.assertEqual(opts["client"], ["claude", "--permission-mode", "auto"])
         self.assertFalse(opts["headless"])
 
+    def test_codex_exec_positional_order(self):
+        os.environ["DEVKIT_HARNESS"] = "codex"
+        opts = task_run.parse_args(["DK-1", "-C", self.tmp])
+        self.assertTrue(opts["headless"])
+        pipe = task_run.Pipeline(opts)
+        pipe.model = "test-model"
+        order = "--help\nПродолжай 'DK-1'"
+        self.assertEqual(pipe.head_cmd(order, live=False),
+                         ["codex", "exec", "--sandbox", "workspace-write",
+                          "--model", "test-model", "--", order])
+
+    def test_codex_app_turn_keeps_print_flag(self):
+        os.environ["DEVKIT_HARNESS"] = "codex"
+        carrier = ["python3", "task-run.py", "--app-turn-client", "socket", "token"]
+        opts = task_run.parse_args(["DK-1", "-C", self.tmp, "--headless", "--"] + carrier)
+        pipe = task_run.Pipeline(opts)
+        self.assertEqual(pipe.head_cmd("заказ", live=False), carrier + ["-p", "заказ"])
+
     def test_exit_turn_end_means_headless(self):
         with open(os.path.join(self.tmp, "x.toml"), "w", encoding="utf-8") as f:
             f.write('[head]\nclient = ["x", "--y"]\nturn_end = "exit"\n')

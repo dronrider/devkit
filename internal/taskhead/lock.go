@@ -142,12 +142,22 @@ func Take(path string, pid int) error {
 			return err
 		}
 		owner := Owner(path)
-		if Alive(owner) && beatAge(path) < lockStale || (owner == 0 && young(path)) {
+		if busy(path, owner) {
 			return &BusyError{Path: path, Owner: owner}
 		}
 		os.RemoveAll(path)
 	}
 	return &BusyError{Path: path, Owner: Owner(path)}
+}
+
+// Busy проверяет занятость по тем же условиям, что Take, включая
+// короткий промежуток между созданием каталога и записью pid.
+func Busy(path string) bool {
+	return busy(path, Owner(path))
+}
+
+func busy(path string, owner int) bool {
+	return Alive(owner) && beatAge(path) < lockStale || (owner == 0 && young(path))
 }
 
 // Working отвечает, держит ли замок живой владелец с признаками работы:

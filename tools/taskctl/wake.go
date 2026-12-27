@@ -317,6 +317,17 @@ func wakeRow(root string, w waiter, o wakeOpts) (string, bool) {
 			return fmt.Sprintf("%s: %s, а голову поднять нечем, строка стоит в %s: %v", w.ID, w.cause(), row.Sect, err), false
 		}
 	}
+	// Владелец замка может ещё не появиться в списке работ. Если снять
+	// взвод сейчас, после освобождения замка следующий обход пропустит строку.
+	if w.Class == classArm && !goal {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return fmt.Sprintf("%s: не проверить замок задачи: %v", w.ID, err), false
+		}
+		if taskhead.Busy(taskhead.LockPath(home, w.ID)) {
+			return w.ID + ": замок задачи занят, взвод сохранён до следующего обхода", false
+		}
+	}
 	// Секция возврата читается до снятия признака: он один несёт, откуда
 	// строку увели парковкой вопроса (DK-839). Старый признак без секции
 	// возвращает строку в In progress, как и было.

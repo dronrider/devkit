@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/dronrider/devkit/internal/chat"
+	"github.com/dronrider/devkit/internal/taskhead"
 )
 
 // raiseCall это вызов подъёма, записанный стендом.
@@ -452,3 +453,64 @@ func TestWakeRaisesWithPickedModel(t *testing.T) {
 		t.Fatalf("вердикт спрошен не так: %q", pick)
 	}
 }
+
+// regcheck:test-begin
+// TestMain отключает проверку профиля для всего пакета. Здесь нужен
+// настоящий профиль из дерева, а запуск клиента по-прежнему перехвачен.
+var preflightBeforeTestMain = wakePreflight
+
+func TestWakeCodexProfile(t *testing.T) {
+	root := armStand(t, 3)
+	calls := recordRaise(t)
+	old := wakePreflight
+	wakePreflight = preflightBeforeTestMain
+	t.Cleanup(func() { wakePreflight = old })
+	dk, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("DEVKIT_HOME", dk)
+	t.Setenv("DEVKIT_HARNESS", "codex")
+	bin := t.TempDir()
+	git, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(git, filepath.Join(bin, "git")); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin)
+	const id = "XR-003"
+	if _, err := cmdArm(root, id, "", false, CommitOpts{}); err != nil {
+		t.Fatal(err)
+	}
+	out, _, err := cmdWake(root, []string{id}, wakeOpts{})
+	if err != nil || !strings.Contains(out, "клиент codex") || sectOf(t, root, id) != SectBacklog || len(*calls) != 0 {
+		t.Fatalf("без клиента задача должна ждать: %v %s, вызовы %v", err, out, *calls)
+	}
+	if err := os.WriteFile(filepath.Join(bin, "codex"), []byte("#!/bin/sh\nexit 1\n"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	lock := taskhead.LockPath(os.Getenv("HOME"), id)
+	if err := os.MkdirAll(lock, 0700); err != nil {
+		t.Fatal(err)
+	}
+	out, _, err = cmdWake(root, nil, wakeOpts{})
+	if err != nil || sectOf(t, root, id) != SectBacklog || !armed(armTitle(t, root, id)) || len(*calls) != 0 {
+		t.Fatalf("до записи pid взвод должен сохраниться: %v %s, вызовы %v", err, out, *calls)
+	}
+	if err := os.WriteFile(filepath.Join(lock, "pid"), []byte(fmt.Sprint(os.Getpid())), 0600); err != nil {
+		t.Fatal(err)
+	}
+	out, _, err = cmdWake(root, nil, wakeOpts{})
+	if err != nil || sectOf(t, root, id) != SectBacklog || !armed(armTitle(t, root, id)) || len(*calls) != 0 {
+		t.Fatalf("при занятом замке взвод должен сохраниться: %v %s, вызовы %v", err, out, *calls)
+	}
+	taskhead.Release(lock, os.Getpid())
+	out, failed, err := cmdWake(root, nil, wakeOpts{})
+	if err != nil || failed || sectOf(t, root, id) != SectInProgress || len(*calls) != 1 || (*calls)[0].ID != id {
+		t.Fatalf("после установки клиента нужен один запуск: %v %s, вызовы %v", err, out, *calls)
+	}
+}
+
+// regcheck:test-end

@@ -141,8 +141,11 @@ func TestProfileCodex(t *testing.T) {
 	if got := p.section("quota").Str("script"); got != "snap/codex.sh" {
 		t.Fatalf("[quota] script = %q, жду snap/codex.sh", got)
 	}
-	if p.Doc.Has("head") {
-		t.Fatalf("секция [head] есть, а интерактивная голова без хука конца хода профилю не положена")
+	head := p.section("head")
+	if head.Str("turn_end") != "exit" ||
+		!slices.Equal(head.Arr("client"), []string{"codex", "exec", "--sandbox", "workspace-write"}) ||
+		!slices.Equal(head.Arr("model"), []string{"--model", "{model}"}) {
+		t.Fatal("для wake нужен один проход codex exec с моделью задачи в рабочей песочнице")
 	}
 	// Команда делегирования: промпт, модель и усилие едут плейсхолдерами,
 	// песочница рабочая, обходов одобрений в команде нет.

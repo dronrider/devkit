@@ -1436,6 +1436,10 @@ class Pipeline:
             cmd += ["--model", self.model]
         if live:
             return cmd + [order]
+        # У codex exec ключ -p выбирает профиль. Заказ после -- остаётся
+        # одним аргументом, даже если начинается с флага клиента.
+        if cmd[:2] == ["codex", "exec"]:
+            return cmd + ["--", order]
         return cmd + ["-p", order]
 
     def renew_session(self):

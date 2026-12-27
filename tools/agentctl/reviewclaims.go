@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -10,9 +12,25 @@ import (
 // A claim is scoped to the evidence of its result or incidental finding.
 // An empty open list is an explicit assertion, not the default for missing data.
 type reviewClaim struct {
-	Statement string   `json:"statement"`
-	When      string   `json:"when"`
-	Open      []string `json:"open"`
+	Statement string          `json:"statement"`
+	When      string          `json:"when"`
+	Open      []reviewPremise `json:"open"`
+}
+
+type reviewPremise struct {
+	Fact  string `json:"fact"`
+	Check string `json:"check"`
+}
+
+// Legacy states stored free text. Keep it readable, but never infer a
+// verification method for a new submission from that text.
+func (p *reviewPremise) UnmarshalJSON(data []byte) error {
+	if len(data) > 0 && data[0] == '"' {
+		*p = reviewPremise{}
+		return json.Unmarshal(data, &p.Fact)
+	}
+	type fields reviewPremise
+	return decodeReviewJSON(bytes.NewReader(data), "open", (*fields)(p))
 }
 
 type claimGroup struct {
@@ -41,8 +59,8 @@ func (g claimGroup) validate(required bool) error {
 			return fmt.Errorf("%s.claims[%d]: нужны утверждение, условие, список предпосылок и свидетельство", g.label, i)
 		}
 		for _, p := range c.Open {
-			if strings.TrimSpace(p) == "" {
-				return fmt.Errorf("%s.claims[%d]: пустая предпосылка", g.label, i)
+			if strings.TrimSpace(p.Fact) == "" || strings.TrimSpace(p.Check) == "" || strings.EqualFold(strings.TrimSpace(p.Fact), strings.TrimSpace(p.Check)) {
+				return fmt.Errorf("%s.claims[%d]: нужны отдельные факт и способ проверки", g.label, i)
 			}
 		}
 	}
@@ -65,9 +83,8 @@ func (r reviewReply) claimRoutes(job reviewAssignment) string {
 			ref := fmt.Sprintf("%s.claims[%d]", g.label, i)
 			if len(c.Open) > 0 {
 				inspect = append(inspect, ref)
-			} else {
-				challenge = append(challenge, ref)
 			}
+			challenge = append(challenge, ref)
 		}
 	}
 	if len(r.Results) == 0 {
@@ -96,7 +113,7 @@ func (r reviewReply) claimDependencies() []reviewaudit.DelegationFollowUpItem {
 	for _, g := range r.claimGroups() {
 		for i, c := range g.claims {
 			for _, premise := range c.Open {
-				item := reviewaudit.DelegationFollowUpItem{Kind: "dependency", Text: fmt.Sprintf("%s.claims[%d] %s (при %s). Проверить: %s", g.label, i, c.Statement, c.When, premise)}
+				item := reviewaudit.DelegationFollowUpItem{Kind: "dependency", Text: fmt.Sprintf("%s.claims[%d] %s (при %s). Предпосылка %s. Способ проверки %s", g.label, i, c.Statement, c.When, premise.Fact, premise.Check)}
 				for _, e := range g.evidence {
 					item.Evidence = append(item.Evidence, reviewaudit.DelegationEvidence(e))
 				}

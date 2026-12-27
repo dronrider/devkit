@@ -20,9 +20,9 @@
     "reason": "Ожидание рабочего хода хранится в объекте одного прохода и меняется только под c.mu; HTTP снимок отдаёт его панели отдельно от права прервать ход.",
     "result": "checked"
   },
-  "base_sha": "fa03263e0864cf277307756091f63dcebe7551e2",
-  "code_hash": "c3420aab73cb20230c501cbcfd0556781171b72fc68996f2ff74770854b8f208",
-  "head_sha": "7470ac5953682d25e105e7cd6dd1d1b718ca1566",
+  "base_sha": "9d907775d847245462035eea1e94e1070a147da7",
+  "code_hash": "6e14697f3247de4e6094ca6bd20f2a9e83b8f2a7ce2126fe2d26d09f47507dbf",
+  "head_sha": "0290938457ed7341ebce9a57ad2065fa38c04e22",
   "id": "DK-1877",
   "refresh": {
     "checks": [
@@ -99,7 +99,7 @@
         "result": "recheck"
       }
     ],
-    "previous_sha": "5fb08f5e11f029e0e7976a5f83246dcf8906ec3f"
+    "previous_sha": "7470ac5953682d25e105e7cd6dd1d1b718ca1566"
   },
   "rules": [
     {
@@ -2081,12 +2081,12 @@
         {
           "location": "tools/dashboard/apptaskactivitybrowser_test.go:15",
           "object": "Оба вида чатов Codex",
-          "observation": "Журнал .devkit/cmdout/DK-1877-rebased3.log:1: с временным HOME regcheck красный на 90bdbf326 и зелёный на перебазированном коде. В прогон вошли обе пары Go/Chromium и appchat_test.go.",
+          "observation": "Журнал .devkit/cmdout/DK-1877-checks8.log: regcheck красный на 9d907775d и зелёный на 029093845. В прогон вошли обе пары Go/Chromium и appchat_test.go.",
           "result": "checked"
         }
       ],
       "id": "common-tests:TEST-002",
-      "reason": "Журнал .devkit/cmdout/DK-1877-rebased3.log:1: с временным HOME regcheck красный на 90bdbf326 и зелёный на перебазированном коде. В прогон вошли обе пары Go/Chromium и appchat_test.go.",
+      "reason": "Журнал .devkit/cmdout/DK-1877-checks8.log: regcheck красный на 9d907775d и зелёный на 029093845. В прогон вошли обе пары Go/Chromium и appchat_test.go.",
       "result": "checked",
       "source": "common-tests",
       "text": "- **TEST-002.** Для исправления бага пишется регрессионный тест, который **падает на старом коде и проходит на исправленном**. Проверять это не на глаз, а реально: `regcheck -- <команда теста>` из devkit гоняет тест на текущем коде и на старом, рабочее дерево не трогая (правка закоммичена на ветке, значит `--base main`; тест и правка в одном файле, значит `--inline`, детали в `tools/regcheck/README.md`). Где regcheck не применим, проверять руками: временно вернуть баг и убедиться, что тест краснеет."
@@ -2793,12 +2793,12 @@
         {
           "location": "tools/dashboard/tasks_test.go:125",
           "object": "tools/dashboard/tasks_test.go:125",
-          "observation": "TestMain гасит идентификаторы живых сессий, подменяет машинный дом, зовёт runsguard. Первый regcheck после ребейза остановлен runsguard вслед за записью соседней сессии в общий каталог. Повтор с временным HOME прошёл (.devkit/cmdout/DK-1877-rebased3.log).",
+          "observation": "TestMain гасит идентификаторы живых сессий, подменяет машинный дом, зовёт runsguard. Повторный прогон на новой базе прошёл (.devkit/cmdout/DK-1877-checks8.log).",
           "result": "checked"
         }
       ],
       "id": "common-tests:TEST-009",
-      "reason": "TestMain гасит идентификаторы живых сессий, подменяет машинный дом, зовёт runsguard. Первый regcheck после ребейза остановлен runsguard вслед за записью соседней сессии в общий каталог. Повтор с временным HOME прошёл (.devkit/cmdout/DK-1877-rebased3.log).",
+      "reason": "TestMain гасит идентификаторы живых сессий, подменяет машинный дом, зовёт runsguard. Повторный прогон на новой базе прошёл (.devkit/cmdout/DK-1877-checks8.log).",
       "result": "checked",
       "source": "common-tests",
       "text": "- **TEST-009.** Подмена дома (`HOME`) в общем `setup(t)` или `TestMain` защищает от одной беды. Прогон пишет фикстуры в боевой `~/.devkit/runs` машины вместо временного каталога теста (случай DK-818, `tools/taskctl` за сутки оставил там сотни файлов). Сюита с `TestMain` добавляет к своей подмене хоть один рубеж, а без `TestMain` заводит его этой же строкой: `os.Exit(runsguard.Guard(m))` из `internal/runsguard` считает файлы боевого каталога до и после `m.Run()`. Прогон валится, если новый файл всё же появился, а имена стоят в сообщении."
@@ -3244,12 +3244,12 @@
         {
           "location": "tools/dashboard/appchatactivitybrowser_test.go:17",
           "object": "Chromium на базе и вершине",
-          "observation": "Журнал .devkit/cmdout/DK-1877-rebased3.log:1: с временным HOME regcheck красный на 90bdbf326 и зелёный на перебазированном коде. В прогон вошли обе пары Go/Chromium и appchat_test.go.",
+          "observation": "Журнал .devkit/cmdout/DK-1877-checks8.log: regcheck красный на 9d907775d и зелёный на 029093845. В прогон вошли обе пары Go/Chromium и appchat_test.go.",
           "result": "checked"
         }
       ],
       "id": "project-style:block-f4f0c16e8ec594dc",
-      "reason": "Журнал .devkit/cmdout/DK-1877-rebased3.log:1: с временным HOME regcheck красный на 90bdbf326 и зелёный на перебазированном коде. В прогон вошли обе пары Go/Chromium и appchat_test.go.",
+      "reason": "Журнал .devkit/cmdout/DK-1877-checks8.log: regcheck красный на 9d907775d и зелёный на 029093845. В прогон вошли обе пары Go/Chromium и appchat_test.go.",
       "result": "checked",
       "source": "project-style",
       "text": "- Тест бага падает на старом коде и проходит на исправленном. Прогон\n  `regcheck` это подтверждает, взгляд на дифф нет. Порядок запуска в\n  `RULES.md`, раздел «Тесты обязательны», и в скилле `test-standard`."
@@ -3362,9 +3362,9 @@
   ],
   "static_review": {
     "checker": "3a177f8aebbabcadc76cce0f0e4b637e5e20cf2b1a31b3a61ed4f95f4a3304ba",
-    "code": "c3420aab73cb20230c501cbcfd0556781171b72fc68996f2ff74770854b8f208",
+    "code": "6e14697f3247de4e6094ca6bd20f2a9e83b8f2a7ce2126fe2d26d09f47507dbf",
     "config": "c1bd071ca69efc4c8b3864d9958e131eade850f493ae98b4f464a0be548545aa",
-    "head": "7470ac5953682d25e105e7cd6dd1d1b718ca1566",
+    "head": "0290938457ed7341ebce9a57ad2065fa38c04e22",
     "packages": {
       "tools/dashboard": ""
     }

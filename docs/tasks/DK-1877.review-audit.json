@@ -1,9 +1,9 @@
 {
   "version": 1,
   "id": "DK-1877",
-  "base_sha": "2757b15a41a225c279be4c92942a26f1409c1a5d",
-  "head_sha": "c706eb3e43548bccc7cc26991a7f5783ca7c4d75",
-  "code_hash": "6475bd5c20780cecd98c4a2ff5dea8978acfd92af49b114d54452b74efa15115",
+  "base_sha": "60e45f0cfbda6ce85824392015a209226716d6a8",
+  "head_sha": "09ed0bdbbb9d11e74e584645877b50f0288925bd",
+  "code_hash": "dff30c02b7363366591171f184a4ed81c8e7a97bc4fedb2679d5d90e39163d87",
   "task_hash": "6b46d6c273d780af78e6ad32c9866c68a2d7cbb5b8bad04172204ce815909dc9",
   "sources": [
     {
@@ -3286,16 +3286,16 @@
     }
   ],
   "static_review": {
-    "checker": "3a177f8aebbabcadc76cce0f0e4b637e5e20cf2b1a31b3a61ed4f95f4a3304ba",
+    "checker": "d18780bb72409f59f5c238a6cbd8b38ed3e32872553de07cc3f7bb1cab4d06c5",
     "config": "c1bd071ca69efc4c8b3864d9958e131eade850f493ae98b4f464a0be548545aa",
-    "head": "c706eb3e43548bccc7cc26991a7f5783ca7c4d75",
-    "code": "6475bd5c20780cecd98c4a2ff5dea8978acfd92af49b114d54452b74efa15115",
+    "head": "09ed0bdbbb9d11e74e584645877b50f0288925bd",
+    "code": "dff30c02b7363366591171f184a4ed81c8e7a97bc4fedb2679d5d90e39163d87",
     "packages": {
       "tools/dashboard": ""
     }
   },
   "refresh": {
-    "previous_sha": "0290938457ed7341ebce9a57ad2065fa38c04e22",
+    "previous_sha": "c706eb3e43548bccc7cc26991a7f5783ca7c4d75",
     "checks": [
       {
         "object": "tools/dashboard/appchat.go:1738#server.appStatus",

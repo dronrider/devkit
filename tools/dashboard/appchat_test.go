@@ -1477,12 +1477,22 @@ func TestAppGroomPreparedAgreement(t *testing.T) {
 				url = e.srv.URL + "/api/projects/demo/drafts/prepared/confirm"
 			}
 			if mode == "behind" {
-				wrapper := filepath.Join(t.TempDir(), "taskctl")
-				script := "#!/bin/sh\nif [ \"$3\" = answer ]; then echo 'ошибка: запись доски отложена: main отстаёт от origin/main, в дереве есть рабочие правки' >&2; exit 1; fi\nexec '" + bin + "' \"$@\"\n"
-				if err := os.WriteFile(wrapper, []byte(script), 0755); err != nil {
-					t.Fatal(err)
+				git := func(dir string, args ...string) {
+					t.Helper()
+					cmd := exec.Command("git", append([]string{"-C", dir, "-c", "user.name=Test", "-c", "user.email=test@example.test"}, args...)...)
+					if out, err := cmd.CombinedOutput(); err != nil {
+						t.Fatalf("git %v: %v %s", args, err, out)
+					}
 				}
-				taskctlBin = wrapper
+				peer := t.TempDir()
+				git(e.proj, "init", "-q", "-b", "main")
+				git(e.proj, "add", "docs")
+				git(e.proj, "commit", "-qm", "base")
+				git(e.proj, "clone", "-q", e.proj, peer)
+				git(peer, "commit", "--allow-empty", "-qm", "ahead")
+				git(e.proj, "remote", "add", "origin", peer)
+				putDoc(t, e.proj, "docs/local.md", "местная версия")
+				git(e.proj, "add", "docs/local.md")
 				before := readFile(t, draftproposal.PreparedPath(e.proj, "XR-77"))
 				path := draftproposal.PreparedPath(e.proj, "XR-77")
 				if err := os.WriteFile(path, []byte("изменённый разбор"), 0644); err != nil {
@@ -1500,6 +1510,9 @@ func TestAppGroomPreparedAgreement(t *testing.T) {
 					t.Fatalf("deferred: %d %s", r.StatusCode, out)
 				}
 				appWaitFeed(t, e, sid, source.Basis)
+				if readFile(t, filepath.Join(e.proj, "docs/local.md")) != "местная версия" {
+					t.Fatal("местная правка потеряна")
+				}
 				if _, ok := chat.ReadAsk(chat.AskPath(e.proj, chat.TaskName("XR-77"))); ok || before != readFile(t, draftproposal.PreparedPath(e.proj, "XR-77")) {
 					t.Fatal("вопрос остался или изменился разбор")
 				}

@@ -9,47 +9,30 @@ package trace
 import (
 	"strings"
 
-	"github.com/dronrider/devkit/internal/stage"
+	"github.com/dronrider/devkit/internal/trace/words"
 )
 
-// Слова словаря. Семейство stage:<вид> берёт вид из словаря этапов
-// internal/stage, отдельного перечня для него нет.
+// Имена следов сохраняем для потребителей пакета trace.
 const (
-	StagePrefix = "stage:"
-
-	WordTests     = "tests"
-	WordRegcheck  = "regcheck"
-	WordStand     = "stand"
-	WordScenario  = "scenario"
-	WordRehearsal = "rehearsal"
-	WordReview    = "review"
-	WordMerged    = "merged"
-	WordPush      = "pushed"
-	WordDeploy    = "deployed"
-	WordVerify    = "verify"
-	// WordWord это этап без следа: он закрывается на слове агента, и «слово»
-	// здесь не изъятие, а честная надпись о том, что проверить этап нечем.
-	WordWord = "слово"
+	StagePrefix   = words.StagePrefix
+	WordTests     = words.WordTests
+	WordRegcheck  = words.WordRegcheck
+	WordStand     = words.WordStand
+	WordScenario  = words.WordScenario
+	WordRehearsal = words.WordRehearsal
+	WordReview    = words.WordReview
+	WordMerged    = words.WordMerged
+	WordPush      = words.WordPush
+	WordDeploy    = words.WordDeploy
+	WordVerify    = words.WordVerify
+	WordWord      = words.WordWord
 )
-
-// words это слова словаря вне семейства stage.
-var words = []string{WordTests, WordRegcheck, WordStand, WordScenario,
-	WordRehearsal, WordReview, WordMerged, WordVerify, WordWord, WordPush, WordDeploy}
 
 // Words перечисляет слова словаря для отказа с перечнем.
-func Words() []string {
-	return append([]string(nil), words...)
-}
+func Words() []string { return words.Words() }
 
-// Known отвечает, есть ли слово в словаре. Вид у stage:<вид> сверяется со
-// словарём этапов: незнакомое слово в trace шаблона это опечатка, и этап с ней
-// выглядел бы закрытым, хотя проверяющего у слова нет.
-func Known(word string) bool {
-	if strings.HasPrefix(word, StagePrefix) {
-		return stage.Known(strings.TrimPrefix(word, StagePrefix))
-	}
-	return among(words, word)
-}
+// Known проверяет слово по тому же словарю, что и шаблоны плана.
+func Known(word string) bool { return words.Known(word) }
 
 // StageWord собирает слово семейства stage по виду этапа.
 func StageWord(kind string) string { return StagePrefix + kind }
@@ -69,13 +52,4 @@ func TaskBound(word string) bool {
 		return true
 	}
 	return strings.HasPrefix(word, StagePrefix)
-}
-
-func among(list []string, v string) bool {
-	for _, s := range list {
-		if s == v {
-			return true
-		}
-	}
-	return false
 }

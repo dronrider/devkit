@@ -1,13 +1,18 @@
 package rehearsal
 
 import (
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/dronrider/devkit/internal/gitrun"
+	"github.com/dronrider/devkit/internal/plans"
 	"github.com/dronrider/devkit/internal/taskform"
 )
 
@@ -370,5 +375,76 @@ func TestFreshRejectsUnbornHead(t *testing.T) {
 	}
 	if err := Fresh(dir, "XR-001", string(saved), "слияние"); err == nil || !strings.Contains(err.Error(), "не удалось найти коммит HEAD") {
 		t.Fatalf("ожидался отказ из-за недоступного HEAD, получено %v", err)
+	}
+}
+
+func TestFreshAfterNeighbourStart(t *testing.T) {
+	const before, after = "XR-002 backlog\n", "XR-002 in progress\n"
+	tpl, err := plans.Parse("task.toml", "title = \"План\"\n[start]\ntitle = \"Начало\"\nby = \"сам\"\ntrace = \"слово\"\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []string{"start", "own", "wrong-owner", "wrong-board", "unrelated", "invalid", "executable", "separate"} {
+		t.Run(test, func(t *testing.T) {
+			root := repo(t)
+			head := commit(t, root, "docs/TASKS.md", before)
+			d := doc("")
+			task := d + stamp(d, head)
+			owner := "XR-002"
+			if test == "own" {
+				owner = "XR-001"
+			}
+			s := plans.NewSnapshot(owner, "task", "agent", tpl, time.Now())
+			s.Start = &plans.StartCapture{Board: plans.StartFile{
+				Before: fmt.Sprintf("%x", sha256.Sum256([]byte(before))),
+				After:  fmt.Sprintf("%x", sha256.Sum256([]byte(after))),
+			}}
+			if test == "wrong-board" {
+				s.Start.Board.After = s.Start.Board.Before
+			}
+			if test == "wrong-owner" {
+				s.Task = "XR-003"
+			}
+			data, err := json.Marshal(s)
+			if err != nil {
+				t.Fatal(err)
+			}
+			rel := "docs/tasks/" + owner + "-plan.json"
+			if test == "unrelated" {
+				rel = "docs/tasks/XR-002-fixture.json"
+			}
+			if test == "invalid" {
+				data = []byte("{}")
+			}
+			if test == "separate" {
+				commit(t, root, "docs/TASKS.md", after)
+			}
+			path := filepath.Join(root, rel)
+			if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+				t.Fatal(err)
+			}
+			mode := os.FileMode(0644)
+			if test == "executable" {
+				mode = 0755
+			}
+			if err := os.WriteFile(path, data, mode); err != nil {
+				t.Fatal(err)
+			}
+			commit(t, root, "docs/TASKS.md", after)
+			err = Fresh(root, "XR-001", task, "слияние")
+			if test != "start" {
+				if err == nil {
+					t.Fatal("ожидался отказ")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("запуск соседа погасил обкатку: %v", err)
+			}
+			commit(t, root, rel, string(data)+"\n")
+			if Fresh(root, "XR-001", task, "слияние") == nil {
+				t.Fatal("правка готового плана должна погасить обкатку")
+			}
+		})
 	}
 }

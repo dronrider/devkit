@@ -7,10 +7,12 @@
 package rehearsal
 
 import (
+	"crypto/sha256"
 	"fmt"
 	"strings"
 
 	"github.com/dronrider/devkit/internal/gitrun"
+	"github.com/dronrider/devkit/internal/plans"
 	"github.com/dronrider/devkit/internal/taskform"
 )
 
@@ -99,28 +101,67 @@ func headMatchesRehearsal(root, id, mark, head string) bool {
 	return onlyBoardTreeChanges(root, id, stamped, head)
 }
 
-// onlyBoardRecordsSince допускает после обкатки записи доски и отчёт о ревью
-// этой задачи. Подписанные доказательства появляются после записи обкатки
-// и проходят отдельную проверку. Остальные пути классифицирует boardDoc.
+// onlyBoardRecordsSince проверяет каждый коммит, включая отменённые
+// впоследствии правки. При запуске соседней задачи вместе с доской
+// появляется первый снимок плана. Его сверяем с обеими версиями доски.
 func onlyBoardRecordsSince(root, id, mark, head string) bool {
-	out, err := gitLine(root, "log", "--format=%H", mark+".."+head)
-	if err != nil {
+	// В выводе -z за SHA коммита идут пары из заголовка и пути.
+	// Путь читаем целиком, даже если в нём есть пробелы или перевод строки.
+	out, err := gitrun.RunRaw(root, []string{"log", "--format=%H", "--raw", "-z",
+		"--no-abbrev", "--no-renames", "--diff-merges=first-parent", mark + ".." + head, "--"}, gitrun.DefaultTimeout)
+	if err != nil || out == "" {
 		return false
 	}
-	shas := strings.Fields(out)
-	if len(shas) == 0 {
-		return false
-	}
-	files, err := gitLine(root, append([]string{"show", "--name-only", "--format=", "--no-renames"}, shas...)...)
-	if err != nil {
-		return false
-	}
-	for _, p := range strings.Fields(files) {
-		if !boardRecord(id, p) {
+	var rev string
+	for out != "" {
+		token, rest, ok := strings.Cut(out, "\x00")
+		if !ok {
 			return false
 		}
+		header := strings.TrimPrefix(token, "\n")
+		if !strings.HasPrefix(header, ":") {
+			rev, out = header, rest
+			continue
+		}
+		path, rest, ok := strings.Cut(rest, "\x00")
+		if !ok || rev == "" || !plainBoardFileChange(header) {
+			return false
+		}
+		if !boardRecord(id, path) && !neighbourStart(root, id, rev, header, path) {
+			return false
+		}
+		out = rest
 	}
 	return true
+}
+
+// neighbourStart допускает только добавление обычного файла с первой
+// редакцией чужого плана. Изменение готового плана требует новой обкатки.
+func neighbourStart(root, id, rev, header, path string) bool {
+	owner := strings.TrimSuffix(strings.TrimPrefix(path, "docs/tasks/"), "-plan.json")
+	want, err := plans.TaskPath(owner)
+	if err != nil || want != path || owner == id || !strings.HasSuffix(header, " A") {
+		return false
+	}
+	read := func(ref string) (string, error) {
+		return gitrun.RunRaw(root, []string{"cat-file", "blob", ref}, gitrun.DefaultTimeout)
+	}
+	data, err := read(rev + ":" + path)
+	if err != nil {
+		return false
+	}
+	plan, err := plans.DecodeSnapshot(owner, []byte(data))
+	if err != nil || len(plan.Revisions) != 1 || plan.Start == nil {
+		return false
+	}
+	before, err := read(rev + "^:docs/TASKS.md")
+	if err != nil {
+		return false
+	}
+	after, err := read(rev + ":docs/TASKS.md")
+	return err == nil && before != after &&
+		plan.Start.Board.Before == fmt.Sprintf("%x", sha256.Sum256([]byte(before))) &&
+		plan.Start.Board.After == fmt.Sprintf("%x", sha256.Sum256([]byte(after)))
 }
 
 func onlyBoardTreeChanges(root, id, mark, head string) bool {

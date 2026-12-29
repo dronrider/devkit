@@ -14,7 +14,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/dronrider/devkit/internal/subtoml"
-	"github.com/dronrider/devkit/internal/trace"
+	"github.com/dronrider/devkit/internal/trace/words"
 )
 
 // DirName это имя каталога набора в обоих слоях.
@@ -263,9 +263,9 @@ func checkStage(file string, s Stage) error {
 	if s.Trace == "" {
 		return fmt.Errorf("%s нет trace: этап без следа пишется trace = \"слово\"", where)
 	}
-	if !trace.Known(s.Trace) {
+	if !words.Known(s.Trace) {
 		return fmt.Errorf("%s trace = %s, следы известны эти: %s", where, subtoml.Quote(s.Trace),
-			strings.Join(trace.Words(), ", "))
+			strings.Join(words.Words(), ", "))
 	}
 	for _, g := range s.Gate {
 		if !inList(knownGates, g) {

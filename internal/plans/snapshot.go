@@ -131,7 +131,7 @@ func ReadTask(root, id string) (*Snapshot, error) {
 	} else if err != nil {
 		return nil, err
 	}
-	s, err := decodeSnapshot(id, data)
+	s, err := DecodeSnapshot(id, data)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", file, err)
 	}
@@ -186,7 +186,9 @@ func BoardRoot(root string) string {
 	return filepath.Join(main, lines[2])
 }
 
-func decodeSnapshot(id string, data []byte) (*Snapshot, error) {
+// DecodeSnapshot проверяет формат плана и его принадлежность задаче.
+// При сверке коммита данные берут из Git, рабочая копия могла измениться.
+func DecodeSnapshot(id string, data []byte) (*Snapshot, error) {
 	var s Snapshot
 	d := json.NewDecoder(bytes.NewReader(data))
 	d.DisallowUnknownFields()

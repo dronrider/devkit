@@ -21,6 +21,96 @@ func branchNoID(t *testing.T, root, id, branch, file string) {
 	completeReviewAudit(t, root, id, true)
 }
 
+func TestMergeRecordPreservesDirtyBoard(t *testing.T) {
+	t.Parallel()
+	root, callLog := setup(t, rowInProg, "")
+	branchWithFix(t, root)
+	const board = "docs/TASKS.md"
+	committed, err := os.ReadFile(filepath.Join(root, board))
+	if err != nil {
+		t.Fatal(err)
+	}
+	staged := string(committed) + "<!-- правка в индексе -->\n"
+	write(t, root, board, staged)
+	gitT(t, root, "add", "--", board)
+	working := staged + "<!-- правка в рабочем дереве -->\n"
+	write(t, root, board, working)
+
+	msg, err := cmdMerge(root, MergeParams{ID: "XR-001", Test: "true"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if files := gitT(t, root, "show", "--name-only", "--format=", "HEAD"); files != "docs/tasks/XR-001.md" {
+		t.Errorf("в коммите записи слияния оказались чужие файлы: %s", files)
+	}
+	if got := gitT(t, root, "show", ":"+board); got != strings.TrimSpace(staged) {
+		t.Errorf("снимок доски в индексе изменился: %q", got)
+	}
+	if got, err := os.ReadFile(filepath.Join(root, board)); err != nil || string(got) != working {
+		t.Errorf("доска в рабочем дереве изменилась: %q, %v", got, err)
+	}
+	calls, err := os.ReadFile(callLog)
+	if err == nil && strings.Contains(string(calls), " wake --quiet") {
+		t.Errorf("с грязной доской запущен обход ждущих: %s", calls)
+	}
+	if !strings.Contains(msg, "обход ждущих отложен") {
+		t.Errorf("в отчёте не сказано об отложенном обходе: %s", msg)
+	}
+}
+
+func TestMergeRecordRefusesDirtyTaskFileBeforeFastForward(t *testing.T) {
+	t.Parallel()
+	root, _ := setup(t, rowInProg, "")
+	branchWithFix(t, root)
+	base := gitT(t, root, "rev-parse", "main")
+	branch := gitT(t, root, "rev-parse", "HEAD")
+	const card = "docs/tasks/XR-001.md"
+	working := gitT(t, root, "show", "HEAD:"+card) + "\n\nНезавершённая правка карточки.\n"
+	write(t, root, card, working)
+	gitT(t, root, "add", "--", card)
+
+	if _, err := cmdMerge(root, MergeParams{ID: "XR-001", Test: "true"}); err == nil || !strings.Contains(err.Error(), card) {
+		t.Errorf("ожидал отказ с путём %s, получил %v", card, err)
+	}
+	if got := gitT(t, root, "rev-parse", "main"); got != base {
+		t.Errorf("main сдвинулась с %s на %s", base, got)
+	}
+	if got := gitT(t, root, "rev-parse", "xr-001-fix"); got != branch {
+		t.Errorf("ветка задачи сдвинулась с %s на %s", branch, got)
+	}
+	if got := gitT(t, root, "show", ":"+card); got != strings.TrimSpace(working) {
+		t.Errorf("снимок карточки в индексе изменился: %q", got)
+	}
+}
+
+func TestMergeRecordRefusesDirtyBoardBeforeDocsFastForward(t *testing.T) {
+	t.Parallel()
+	root, _ := setup(t, rowInProg, "")
+	base := gitT(t, root, "rev-parse", "main")
+	gitT(t, root, "checkout", "-qb", "xr-001-docs")
+	write(t, root, "docs/help.md", "# Справка\n")
+	gitT(t, root, "add", "docs/help.md")
+	gitT(t, root, "commit", "-qm", "docs: XR-001 справка")
+	completeReviewAudit(t, root, "XR-001", true)
+	branch := gitT(t, root, "rev-parse", "HEAD")
+	const board = "docs/TASKS.md"
+	working := gitT(t, root, "show", "HEAD:"+board) + "\n<!-- поздняя правка доски -->\n"
+	test := "printf '%s' '" + working + "' > '" + filepath.Join(root, board) + "'"
+
+	if _, err := cmdMerge(root, MergeParams{ID: "XR-001", Test: test}); err == nil || !strings.Contains(err.Error(), board) {
+		t.Errorf("ожидал отказ с путём %s, получил %v", board, err)
+	}
+	if got := gitT(t, root, "rev-parse", "main"); got != base {
+		t.Errorf("main сдвинулась с %s на %s", base, got)
+	}
+	if got := gitT(t, root, "rev-parse", "xr-001-docs"); got != branch {
+		t.Errorf("ветка задачи сдвинулась с %s на %s", branch, got)
+	}
+	if got, err := os.ReadFile(filepath.Join(root, board)); err != nil || string(got) != working {
+		t.Errorf("доска в рабочем дереве изменилась: %q, %v", got, err)
+	}
+}
+
 // TestMergeRecordsCommits: слияние пишет коммиты диапазона в файл задачи, и
 // дальше очередь держится этой записью, а не ID в subject. Без записи merge
 // следующей задачи прошёл бы при непроверенном выкате на проде.

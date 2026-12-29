@@ -45,8 +45,14 @@ func boardOnly(root, files string) bool { return merged.BoardOnlyAt(root, files)
 // поиск по subject остаётся для задач, слитых до неё или руками мимо shipctl.
 const mergedSection = taskform.Merged
 
+const mergeBoardPath = "docs/TASKS.md"
+
+func taskFileRel(id string) string {
+	return "docs/tasks/" + id + ".md"
+}
+
 func taskFilePath(root, id string) string {
-	return filepath.Join(root, "docs", "tasks", id+".md")
+	return filepath.Join(root, taskFileRel(id))
 }
 
 // mergedShas возвращает коммиты из раздела «Выкат» файла задачи. Нет файла
@@ -68,7 +74,7 @@ func latestMergedShasAt(root, ref, id string) ([]string, error) {
 
 func readTaskDocAt(root, ref, id string) (string, error) {
 	if ref != "" {
-		rel := "docs/tasks/" + id + ".md"
+		rel := taskFileRel(id)
 		paths, err := git(root, "ls-tree", "--name-only", ref, "--", rel)
 		if err != nil || paths == "" {
 			return "", err
@@ -113,37 +119,49 @@ func inRecord(rec []string, sha string) bool {
 	return false
 }
 
-// recordMerge дописывает в файл задачи коммиты слитого диапазона и коммитит
-// правку. Файла может не быть (однострочная задача из бэклога), тогда его
-// заводит taskctl вместе со ссылкой в строке; отказ taskctl не роняет
-// слияние, файл тогда пишется голым заголовком.
+// mergeRecordPreflight берёт карточку из кандидата на слияние. Доска нужна
+// для ссылки на новую карточку и для перевода бескодовой задачи в Check.
+func mergeRecordPreflight(root, from, to, id string) (docsRange bool, err error) {
+	docsRange, err = rangeDocsOnly(root, from, to)
+	if err != nil {
+		return false, err
+	}
+	card := taskFileRel(id)
+	paths := []string{card}
+	present, err := git(root, "ls-tree", "--name-only", to, "--", card)
+	if err != nil {
+		return false, err
+	}
+	if docsRange || present == "" {
+		paths = append(paths, mergeBoardPath)
+	}
+	return docsRange, requireCleanPaths(root, paths...)
+}
+
+// recordMerge дописывает в карточку коммиты слитого диапазона. Доску
+// добавляет только при создании карточки через taskctl file, который ставит
+// ссылку в строке. При отказе taskctl дописывает запись под простым заголовком.
 func recordMerge(root, id string, shas []string) (string, error) {
 	if len(shas) == 0 {
 		return "", nil
 	}
-	path := taskFilePath(root, id)
-	if _, err := os.Stat(path); os.IsNotExist(err) {
-		exec.Command("taskctl", "-C", root, "file", id).Run()
+	card := taskFileRel(id)
+	if err := requireCleanPaths(root, card); err != nil {
+		return "", err
 	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		if !os.IsNotExist(err) {
+	paths := []string{card}
+	if _, err := os.Stat(taskFilePath(root, id)); os.IsNotExist(err) {
+		if err := requireCleanPaths(root, mergeBoardPath); err != nil {
 			return "", err
 		}
-		data = []byte("# " + id + "\n")
+		if err := exec.Command("taskctl", "-C", root, "file", id).Run(); err == nil {
+			paths = append(paths, mergeBoardPath)
+		}
 	}
-	line := "- " + time.Now().Format("2006-01-02") + " слито: " + strings.Join(shas, ", ")
-	if err := os.WriteFile(path, []byte(appendToSection(string(data), line)), 0o644); err != nil {
+	if err := appendRecord(root, id, "слито: "+strings.Join(shas, ", ")); err != nil {
 		return "", err
 	}
-	if _, err := git(root, "add", "--", "docs/TASKS.md", "docs/tasks/"+id+".md"); err != nil {
-		return "", err
-	}
-	if _, err := git(root, "commit", "-m", fmt.Sprintf("docs(tasks): %s коммиты слияния", id),
-		"--", "docs/TASKS.md", "docs/tasks/"+id+".md"); err != nil {
-		return "", err
-	}
-	return git(root, "rev-parse", "--short", "HEAD")
+	return commitPaths(root, fmt.Sprintf("docs(tasks): %s коммиты слияния", id), paths)
 }
 
 // Пометки о переводе в Check после выката. Строка «выкачено» без перевода это

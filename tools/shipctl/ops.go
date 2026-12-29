@@ -321,6 +321,18 @@ func requireCleanShip(root string, protectedIDs []string) error {
 	return nil
 }
 
+func requireCleanPaths(root string, paths ...string) error {
+	args := []string{"status", "--porcelain", "--untracked-files=all", "--ignored", "--no-renames", "--"}
+	st, err := git(root, append(args, paths...)...)
+	if err != nil {
+		return err
+	}
+	if st != "" {
+		return fmt.Errorf("в рабочем дереве незакоммиченное, сначала сохранить правки:\n%s", cmdoutFrame(root, "git-status", st))
+	}
+	return nil
+}
+
 // requireCleanScoped сужает требование чистоты до файлов задачи: несколько
 // сессий по одной доске держат в общем чекауте чужое незакоммиченное (правки
 // docs/tasks/*.md и docs/TASKS.md других задач), и полная чистота ложно
@@ -1232,7 +1244,7 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 	// Так отказ не запускает ребейз и прогон общего тест-набора.
 	// Дифф ветки против main осмыслен до ребейза, поэтому ворота идут здесь.
 	taskDoc := readTaskDoc(reviewRoot, p.ID)
-	docsBranch, err := rangeDocsOnly(root, main, branch)
+	docsBranch, err := mergeRecordPreflight(root, main, branch, p.ID)
 	if err != nil {
 		return "", err
 	}
@@ -1356,7 +1368,7 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 				return "", err
 			}
 		}
-		preSha, catchUps, err = ffCatchUp(root, workDir, wt, main, branch)
+		preSha, catchUps, err = ffCatchUp(root, workDir, wt, main, branch, p.ID)
 	}
 	if err != nil {
 		return "", err
@@ -1367,6 +1379,19 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 	docsRange, err := rangeDocsOnly(root, preSha, "HEAD")
 	if err != nil {
 		return "", err
+	}
+	// Слитый диапазон известен ровно здесь и ровно этой задаче: дальше он
+	// смешается с чужими коммитами, а связь по ID в subject держится на
+	// договорённости и рвётся молча. Запись идёт до пуша, чтобы уехать вместе
+	// с кодом, и своим коммитом: сам он под docs/, поэтому ни в поезд, ни в
+	// откат не попадает.
+	var recNote string
+	if shas, err := git(root, "log", preSha+"..HEAD", "--format=%h"); err == nil && shas != "" {
+		hash, err := recordMerge(root, p.ID, strings.Split(shas, "\n"))
+		if err != nil {
+			return "", fmt.Errorf("%s слита в %s, но коммиты не записаны в файл задачи: %v", p.ID, main, err)
+		}
+		recNote = fmt.Sprintf("коммиты задачи записаны в docs/tasks/%s.md, коммит %s", p.ID, hash)
 	}
 	var wtNote string
 	var cleanupErr error
@@ -1386,19 +1411,6 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 		}
 	} else {
 		git(root, "branch", "-d", branch)
-	}
-	// Слитый диапазон известен ровно здесь и ровно этой задаче: дальше он
-	// смешается с чужими коммитами, а связь по ID в subject держится на
-	// договорённости и рвётся молча. Запись идёт до пуша, чтобы уехать вместе
-	// с кодом, и своим коммитом: сам он под docs/, поэтому ни в поезд, ни в
-	// откат не попадает.
-	var recNote string
-	if shas, err := git(root, "log", preSha+"..HEAD", "--format=%h"); err == nil && shas != "" {
-		hash, err := recordMerge(root, p.ID, strings.Split(shas, "\n"))
-		if err != nil {
-			return "", fmt.Errorf("%s слита в %s, но коммиты не записаны в файл задачи: %v", p.ID, main, err)
-		}
-		recNote = fmt.Sprintf("коммиты задачи записаны в docs/tasks/%s.md, коммит %s", p.ID, hash)
 	}
 	// Первое поездное слияние заводит тег на main до себя: что было на main к
 	// этому моменту, считается выкаченным, и окно поезда начинается с этой ветки.
@@ -1428,6 +1440,9 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 		msg = append(msg, recNote)
 	}
 	if docsRange {
+		if err := requireCleanPaths(root, mergeBoardPath, taskFileRel(p.ID)); err != nil {
+			return "", fmt.Errorf("слито, но доска не переведена: %w", err)
+		}
 		if _, err := taskMove(root, p.ID, "check"); err != nil {
 			return "", fmt.Errorf("слито, но доска не переведена: %v", err)
 		}
@@ -2028,13 +2043,16 @@ const catchUpLimit = 3
 // это только доска, ff добирается повторным ребейзом без повторного прогона:
 // тесты такой дельты не касаются. Возвращает preSha того захода, на котором ff
 // прошёл, и число доборов.
-func ffCatchUp(root, workDir, wt, main, branch string) (string, int, error) {
+func ffCatchUp(root, workDir, wt, main, branch, id string) (string, int, error) {
 	for catchUps := 0; ; catchUps++ {
 		// preSha переснимается на каждом заходе: со старым recordMerge записал бы
 		// в файл задачи чужие коммиты доски, а тег поезда втащил бы их в окно
 		// выката.
 		preSha, err := git(root, "rev-parse", "HEAD")
 		if err != nil {
+			return "", catchUps, err
+		}
+		if _, err := mergeRecordPreflight(root, preSha, branch, id); err != nil {
 			return "", catchUps, err
 		}
 		out, ffErr := git(root, "merge", "--ff-only", branch)

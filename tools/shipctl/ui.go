@@ -179,6 +179,9 @@ func (c *uiMergeCandidate) merge(sha string, fromPrimary bool) (preSha, mergedSH
 	if err = c.confirm(preSha, sha); err != nil {
 		return "", "", catchUps, err
 	}
+	if _, err = mergeRecordPreflight(c.root, preSha, sha, c.admission.Result.Task); err != nil {
+		return "", "", catchUps, err
+	}
 	if fromPrimary {
 		if _, err = git(c.root, "checkout", c.main); err != nil {
 			return "", "", catchUps, err

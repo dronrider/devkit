@@ -418,7 +418,7 @@ func (c CommitOpts) apply(root string, paths []string) (result string, finalErr 
 		if c.cleanSnapshot != nil {
 			snapshot := c.cleanSnapshot
 			restored := false
-			hash, err := drafttx.CommitSnapshot(root, c.Msg, snapshot.branch, snapshot.base, snapshot.changes, func() error {
+			hash, err := publication.CommitSnapshot(root, c.Msg, snapshot.branch, snapshot.base, snapshot.changes, func() error {
 				err := snapshot.restoreRejected(root)
 				restored = err == nil
 				return err

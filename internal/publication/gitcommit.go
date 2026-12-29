@@ -1,4 +1,4 @@
-package drafttx
+package publication
 
 import (
 	"bytes"
@@ -12,13 +12,14 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/dronrider/devkit/internal/drafttx"
 	"github.com/dronrider/devkit/internal/gitrun"
 )
 
 // CommitSnapshot коммитит известное содержимое файлов через отдельный
 // индекс. Изменения, появившиеся позже на диске, остаются рабочими правками.
 // При подтверждённом отказе onReject вызывается под замком реального индекса.
-func CommitSnapshot(root, message, destination, expectedBase string, changes []Change, onReject func() error) (revision string, finalErr error) {
+func CommitSnapshot(root, message, destination, expectedBase string, changes []drafttx.Change, onReject func() error) (revision string, finalErr error) {
 	limit, err := gitrun.Timeout()
 	if err != nil {
 		return "", err

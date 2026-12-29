@@ -16,6 +16,7 @@ import (
 	"github.com/dronrider/devkit/internal/draftproposal"
 	"github.com/dronrider/devkit/internal/drafttx"
 	"github.com/dronrider/devkit/internal/gitrun"
+	"github.com/dronrider/devkit/internal/publication"
 )
 
 // Квитанция доказывает принятие решения. Состав коммита проверяем отдельно.
@@ -302,7 +303,7 @@ func refreshRetryBranch(root, branch string, request draftproposal.ConfirmReques
 }
 
 func commitRepeatedAnswer(root, message, destination string, changes []drafttx.Change) (string, error) {
-	return drafttx.CommitSnapshot(root, message, destination, "", changes, nil)
+	return publication.CommitSnapshot(root, message, destination, "", changes, nil)
 }
 
 func readPublicationGit(ctx context.Context, root string, args ...string) (string, error) {

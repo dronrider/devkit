@@ -122,10 +122,7 @@ func inRecord(rec []string, sha string) bool {
 }
 
 func requireMergeRecordOnRetry(root, main, branch, id string) error {
-	if _, err := git(root, "merge-base", "--is-ancestor", branch, main); err != nil {
-		return nil
-	}
-	sha, err := git(root, "rev-parse", branch)
+	source, err := git(root, "rev-parse", branch)
 	if err != nil {
 		return err
 	}
@@ -133,19 +130,33 @@ func requireMergeRecordOnRetry(root, main, branch, id string) error {
 	if err != nil {
 		return err
 	}
-	fastForward := ": Fast-forward"
-	if !slices.Contains(strings.Split(entries, "\n"), sha+"\t"+mergeReflogAction(id)+fastForward) &&
-		!slices.Contains(strings.Split(entries, "\n"), sha+"\tmerge "+branch+fastForward) {
-		return nil
-	}
-	recorded, err := mergedShasAt(root, main, id)
-	if err != nil {
-		return err
-	}
-	if !inRecord(recorded, sha) {
-		return fmt.Errorf("ветка %s уже входит в %s, а в %s нет записи её вершины %s. "+
+	for _, entry := range strings.Split(entries, "\n") {
+		merged, action, ok := strings.Cut(entry, "\t")
+		if !ok {
+			continue
+		}
+		switch action {
+		case mergeReflogAction(id, source) + ": Fast-forward":
+		case "shipctl merge " + id + ": Fast-forward", "merge " + branch + ": Fast-forward":
+			if merged != source {
+				continue
+			}
+		default:
+			continue
+		}
+		if _, err := git(root, "merge-base", "--is-ancestor", merged, main); err != nil {
+			continue
+		}
+		recorded, err := mergedShasAt(root, main, id)
+		if err != nil {
+			return err
+		}
+		if inRecord(recorded, merged) {
+			return nil
+		}
+		return fmt.Errorf("в %s слит кандидат %s ветки %s, а в %s нет записи этого коммита. "+
 			"Ветка сохранена. Найдите прежнюю вершину %s в git reflog и сверьте диапазон до %s перед восстановлением раздела «Выкат»",
-			branch, main, taskFileRel(id), sha, main, sha)
+			main, merged, branch, taskFileRel(id), main, merged)
 	}
 	return nil
 }

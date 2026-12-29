@@ -187,7 +187,7 @@ func (c *uiMergeCandidate) merge(sha string, fromPrimary bool) (preSha, mergedSH
 			return "", "", catchUps, err
 		}
 	}
-	if out, err := mergeFastForward(c.root, sha, c.admission.Result.Task); err != nil {
+	if out, err := mergeFastForward(c.root, sha, c.admission.Result.Task, c.before); err != nil {
 		return "", "", catchUps, fmt.Errorf("fast-forward не прошёл:\n%s", cmdoutFrame(c.root, "git-merge", strings.TrimSpace(out+"\n"+err.Error())))
 	}
 	return preSha, sha, catchUps, nil

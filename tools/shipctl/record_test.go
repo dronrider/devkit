@@ -130,6 +130,90 @@ func TestMergeRecordRefusesFastForwardWithoutRecord(t *testing.T) {
 	}
 }
 
+func TestMergeRecordRefusesRebasedFastForwardWithoutRecord(t *testing.T) {
+	root, _ := setup(t, rowInProg, "")
+	enableShipUI(t, root)
+	approveShipUI(t, root)
+	const branch = "xr-001-fix"
+	queueBranch(t, root, "XR-001", branch, "code.txt")
+	source := gitT(t, root, "rev-parse", branch)
+	board := gitT(t, root, "show", "HEAD:docs/TASKS.md")
+	write(t, root, "docs/TASKS.md", board+"\n<!-- независимая правка доски -->\n")
+	gitT(t, root, "commit", "-qam", "docs(tasks): XR-002 правка доски")
+
+	hooks := t.TempDir()
+	gitT(t, root, "config", "core.hooksPath", hooks)
+	write(t, hooks, "pre-commit", "#!/bin/sh\nexit 1\n")
+	hook := filepath.Join(hooks, "pre-commit")
+	if err := os.Chmod(hook, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	params := MergeParams{ID: "XR-001", Test: "true"}
+	if _, err := cmdMerge(root, params); err == nil || !strings.Contains(err.Error(), "коммиты не записаны") {
+		t.Fatalf("ожидал отказ при записи после fast-forward, получил %v", err)
+	}
+	merged := gitT(t, root, "rev-parse", "main")
+	if merged == source {
+		t.Fatal("кандидат на слияние должен быть перебазирован")
+	}
+	if _, err := git(root, "merge-base", "--is-ancestor", source, merged); err == nil {
+		t.Fatal("исходная вершина уже входит в main, случай не воспроизведён")
+	}
+	// Убираем только рабочую запись, оставшуюся после отказа хука.
+	gitT(t, root, "restore", "--", "docs/tasks/XR-001.md")
+	if err := os.Remove(hook); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cmdMerge(root, params); err == nil ||
+		!strings.Contains(err.Error(), "git reflog") || !strings.Contains(err.Error(), merged) {
+		t.Fatalf("ожидал подсказку о записи перебазированного кандидата %s, получил %v", merged, err)
+	}
+	if got := gitT(t, root, "rev-parse", branch); got != source {
+		t.Errorf("ветка задачи сдвинулась с %s на %s", source, got)
+	}
+	if got := gitT(t, root, "rev-parse", "main"); got != merged {
+		t.Errorf("main сдвинулась с %s на %s", merged, got)
+	}
+}
+
+func TestMergeRecordIgnoresBoardCommitAfterFastForward(t *testing.T) {
+	root, _ := setup(t, rowInProg, "")
+	branchWithFix(t, root)
+	candidate := gitT(t, root, "rev-parse", "HEAD")
+	realGit, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bin := t.TempDir()
+	script := `#!/bin/sh
+if [ "$3" = merge ] && [ "$4" = --ff-only ]; then
+    "$TEST_REAL_GIT" "$@" || exit
+    printf '%s\n' '<!-- поздний коммит доски -->' >> "$2/docs/TASKS.md" || exit
+    unset GIT_REFLOG_ACTION
+    exec "$TEST_REAL_GIT" -C "$2" -c commit.gpgsign=false commit -qm 'docs(tasks): XR-002 поздняя запись' -- docs/TASKS.md
+fi
+exec "$TEST_REAL_GIT" "$@"
+`
+	write(t, bin, "git", script)
+	if err := os.Chmod(filepath.Join(bin, "git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("TEST_REAL_GIT", realGit)
+
+	if _, err := cmdMerge(root, MergeParams{ID: "XR-001", Test: "true"}); err != nil {
+		t.Fatal(err)
+	}
+	late := gitT(t, root, "log", "-1", "--format=%H", "--grep=XR-002 поздняя запись", "main")
+	if late == "" {
+		t.Fatal("поздний коммит доски не появился в истории main")
+	}
+	recorded, err := mergedShas(root, "XR-001")
+	if err != nil || len(recorded) != 1 || !inRecord(recorded, candidate) {
+		t.Errorf("ждал в записи только кандидата %s, получил %v, %v", candidate, recorded, err)
+	}
+}
+
 func TestMergeRecordPreservesLateCardEdit(t *testing.T) {
 	root, _ := setup(t, rowInProg, "")
 	realGit, err := exec.LookPath("git")

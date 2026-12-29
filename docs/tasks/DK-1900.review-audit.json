@@ -13,8 +13,8 @@
     ]
   },
   "base_sha": "16469b7693ffd42ffa7f711198a452b5f8aa6169",
-  "code_hash": "d9366dc6fcad1acdaff5c41b9494390877a3a80d368067ea5bf175b7cb758fa4",
-  "head_sha": "eb51dd8fc28c36d5690da41523ca4e2623df847a",
+  "code_hash": "f5a0f7b0908686933132d184ea421051f1657ddc64727698f39318459e43040d",
+  "head_sha": "7e4675658e34f6ee3438c620bf0b40c917f00bb0",
   "id": "DK-1900",
   "rules": [
     {
@@ -4553,7 +4553,7 @@
               {
                 "location": "kit/skills/board-groom/SKILL.md:129",
                 "text": "До выхода из отдельного клона публикация отвергается",
-                "quote": "Для чата панели найди проект в `DEVKIT_CHAT_PROJECTS`. Клон вне списка"
+                "quote": "Если задана переменная `DEVKIT_CHAT_PROJECTS`, найди в ней проект."
               }
             ],
             "implementation": [
@@ -5812,8 +5812,8 @@
   "static_review": {
     "checker": "95f2dcdd0ad4976c30af179407cf268d2cc106c5014daf7b454af857440f1348",
     "config": "c1bd071ca69efc4c8b3864d9958e131eade850f493ae98b4f464a0be548545aa",
-    "head": "eb51dd8fc28c36d5690da41523ca4e2623df847a",
-    "code": "d9366dc6fcad1acdaff5c41b9494390877a3a80d368067ea5bf175b7cb758fa4",
+    "head": "7e4675658e34f6ee3438c620bf0b40c917f00bb0",
+    "code": "f5a0f7b0908686933132d184ea421051f1657ddc64727698f39318459e43040d",
     "packages": {
       "tools/dashboard": "",
       "tools/taskctl": ""
@@ -5822,223 +5822,223 @@
   "task_hash": "cf3b6e99ecfd520234d6082ac08c8563a95800076ff26847ab2917b16ffaf4f0",
   "version": 1,
   "refresh": {
-    "previous_sha": "062717983b24d7164068588754913db6e7adfa4c",
+    "previous_sha": "eb51dd8fc28c36d5690da41523ca4e2623df847a",
     "checks": [
       {
         "object": "tools/dashboard/appchat.go:601#server.appSpawn",
         "check": "meaning",
         "result": "recheck",
-        "reason": "Изменились база, постановка или правила."
+        "reason": "Изменились файлы вне Go-исходников."
       },
       {
         "object": "tools/dashboard/appchat.go:601#server.appSpawn",
         "check": "result",
         "result": "recheck",
-        "reason": "Изменились база, постановка или правила."
+        "reason": "Изменились файлы вне Go-исходников."
       },
       {
         "object": "tools/dashboard/appchat.go:601#server.appSpawn",
         "check": "writes",
         "result": "recheck",
-        "reason": "Изменились база, постановка или правила."
+        "reason": "Изменились файлы вне Go-исходников."
       },
       {
         "object": "tools/dashboard/appchat.go:834#server.appSend",
         "check": "meaning",
         "result": "recheck",
-        "reason": "Изменились база, постановка или правила."
+        "reason": "Изменились файлы вне Go-исходников."
       },
       {
         "object": "tools/dashboard/appchat.go:834#server.appSend",
         "check": "result",
         "result": "recheck",
-        "reason": "Изменились база, постановка или правила."
+        "reason": "Изменились файлы вне Go-исходников."
       },
       {
         "object": "tools/dashboard/appchat.go:834#server.appSend",
         "check": "writes",
         "result": "recheck",
-        "reason": "Изменились база, постановка или правила."
+        "reason": "Изменились файлы вне Go-исходников."
       },
       {
         "object": "tools/dashboard/appchat.go:838#server.appSendTracked",
         "check": "meaning",
         "result": "recheck",
-        "reason": "Изменились база, постановка или правила."
+        "reason": "Изменились файлы вне Go-исходников."
       },
       {
         "object": "tools/dashboard/appchat.go:838#server.appSendTracked",
         "check": "result",
         "result": "recheck",
-        "reason": "Изменились база, постановка или правила."
+        "reason": "Изменились файлы вне Go-исходников."
       },
       {
         "object": "tools/dashboard/appchat.go:838#server.appSendTracked",
         "check": "writes",
         "result": "recheck",
-        "reason": "Изменились база, постановка или правила."
+        "reason": "Изменились файлы вне Go-исходников."
       },
       {
         "object": "tools/dashboard/appchat.go:1946#server.appCarrier",
         "check": "meaning",
         "result": "recheck",
-        "reason": "Изменились база, постановка или правила."
+        "reason": "Изменились файлы вне Go-исходников."
       },
       {
         "object": "tools/dashboard/appchat.go:1946#server.appCarrier",
         "check": "result",
         "result": "recheck",
-        "reason": "Изменились база, постановка или правила."
+        "reason": "Изменились файлы вне Go-исходников."
       },
       {
         "object": "tools/dashboard/appchat.go:1946#server.appCarrier",
         "check": "writes",
         "result": "recheck",
-        "reason": "Изменились база, постановка или правила."
+        "reason": "Изменились файлы вне Go-исходников."
       },
       {
         "object": "tools/dashboard/appchat.go:1974#server.appCarrierTurn",
         "check": "meaning",
         "result": "recheck",
-        "reason": "Изменились база, постановка или правила."
+        "reason": "Изменились файлы вне Go-исходников."
       },
       {
         "object": "tools/dashboard/appchat.go:1974#server.appCarrierTurn",
         "check": "result",
         "result": "recheck",
-        "reason": "Изменились база, постановка или правила."
+        "reason": "Изменились файлы вне Go-исходников."
       },
       {
         "object": "tools/dashboard/appchat.go:1974#server.appCarrierTurn",
         "check": "writes",
         "result": "recheck",
-        "reason": "Изменились база, постановка или правила."
+        "reason": "Изменились файлы вне Go-исходников."
       },
       {
         "object": "tools/dashboard/appchat_test.go:1268#TestAppChatApprovalPolicy",
         "check": "meaning",
         "result": "recheck",
-        "reason": "Изменились база, постановка или правила."
+        "reason": "Изменились файлы вне Go-исходников."
       },
       {
         "object": "tools/dashboard/appchat_test.go:1268#TestAppChatApprovalPolicy",
         "check": "result",
         "result": "recheck",
-        "reason": "Изменились база, постановка или правила."
+        "reason": "Изменились файлы вне Go-исходников."
       },
       {
         "object": "tools/dashboard/appchat_test.go:1268#TestAppChatApprovalPolicy",
         "check": "writes",
         "result": "recheck",
-        "reason": "Изменились база, постановка или правила."
+        "reason": "Изменились файлы вне Go-исходников."
       },
       {
         "object": "tools/dashboard/appchat_test.go:1404#TestAppGroomPreparedAgreement",
         "check": "meaning",
         "result": "recheck",
-        "reason": "Изменились база, постановка или правила."
+        "reason": "Изменились файлы вне Go-исходников."
       },
       {
         "object": "tools/dashboard/appchat_test.go:1404#TestAppGroomPreparedAgreement",
         "check": "result",
         "result": "recheck",
-        "reason": "Изменились база, постановка или правила."
+        "reason": "Изменились файлы вне Go-исходников."
       },
       {
         "object": "tools/dashboard/appchat_test.go:1404#TestAppGroomPreparedAgreement",
         "check": "writes",
         "result": "recheck",
-        "reason": "Изменились база, постановка или правила."
+        "reason": "Изменились файлы вне Go-исходников."
       },
       {
         "object": "tools/dashboard/chatproposal.go:111#server.handleProposalSay",
         "check": "meaning",
         "result": "recheck",
-        "reason": "Изменились база, постановка или правила."
+        "reason": "Изменились файлы вне Go-исходников."
       },
       {
         "object": "tools/dashboard/chatproposal.go:111#server.handleProposalSay",
         "check": "result",
         "result": "recheck",
-        "reason": "Изменились база, постановка или правила."
+        "reason": "Изменились файлы вне Go-исходников."
       },
       {
         "object": "tools/dashboard/chatproposal.go:111#server.handleProposalSay",
         "check": "writes",
         "result": "recheck",
-        "reason": "Изменились база, постановка или правила."
+        "reason": "Изменились файлы вне Go-исходников."
       },
       {
         "object": "tools/dashboard/chatproposal.go:440#dirtyBoardRefusal",
         "check": "meaning",
         "result": "recheck",
-        "reason": "Изменились база, постановка или правила."
+        "reason": "Изменились файлы вне Go-исходников."
       },
       {
         "object": "tools/dashboard/chatproposal.go:440#dirtyBoardRefusal",
         "check": "result",
         "result": "recheck",
-        "reason": "Изменились база, постановка или правила."
+        "reason": "Изменились файлы вне Go-исходников."
       },
       {
         "object": "tools/dashboard/chatproposal.go:440#dirtyBoardRefusal",
         "check": "writes",
         "result": "recheck",
-        "reason": "Изменились база, постановка или правила."
+        "reason": "Изменились файлы вне Go-исходников."
       },
       {
         "object": "tools/dashboard/chatproposal.go:450#server.forwardDeferredAnswer",
         "check": "meaning",
         "result": "recheck",
-        "reason": "Изменились база, постановка или правила."
+        "reason": "Изменились файлы вне Go-исходников."
       },
       {
         "object": "tools/dashboard/chatproposal.go:450#server.forwardDeferredAnswer",
         "check": "result",
         "result": "recheck",
-        "reason": "Изменились база, постановка или правила."
+        "reason": "Изменились файлы вне Go-исходников."
       },
       {
         "object": "tools/dashboard/chatproposal.go:450#server.forwardDeferredAnswer",
         "check": "writes",
         "result": "recheck",
-        "reason": "Изменились база, постановка или правила."
+        "reason": "Изменились файлы вне Go-исходников."
       },
       {
         "object": "tools/taskctl/preparedchat.go:100#cmdPreparedChatAsk",
         "check": "meaning",
         "result": "recheck",
-        "reason": "Изменились база, постановка или правила."
+        "reason": "Изменились файлы вне Go-исходников."
       },
       {
         "object": "tools/taskctl/preparedchat.go:100#cmdPreparedChatAsk",
         "check": "result",
         "result": "recheck",
-        "reason": "Изменились база, постановка или правила."
+        "reason": "Изменились файлы вне Go-исходников."
       },
       {
         "object": "tools/taskctl/preparedchat.go:100#cmdPreparedChatAsk",
         "check": "writes",
         "result": "recheck",
-        "reason": "Изменились база, постановка или правила."
+        "reason": "Изменились файлы вне Go-исходников."
       },
       {
         "object": "tools/taskctl/preparedchat_test.go:189#TestPreparedPanelOutsideProjects",
         "check": "meaning",
         "result": "recheck",
-        "reason": "Изменились база, постановка или правила."
+        "reason": "Изменились файлы вне Go-исходников."
       },
       {
         "object": "tools/taskctl/preparedchat_test.go:189#TestPreparedPanelOutsideProjects",
         "check": "result",
         "result": "recheck",
-        "reason": "Изменились база, постановка или правила."
+        "reason": "Изменились файлы вне Go-исходников."
       },
       {
         "object": "tools/taskctl/preparedchat_test.go:189#TestPreparedPanelOutsideProjects",
         "check": "writes",
         "result": "recheck",
-        "reason": "Изменились база, постановка или правила."
+        "reason": "Изменились файлы вне Go-исходников."
       }
     ]
   }

@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/dronrider/devkit/internal/drafttx"
 	"github.com/dronrider/devkit/internal/plans"
@@ -205,6 +206,26 @@ func (c *CommitOpts) loadBoardForCommit(root, id string, withPlan bool) (*Board,
 	}
 	if status != "" {
 		return nil, fmt.Errorf("сначала сохраните правки файлов доски:\n%s", status)
+	}
+	// Если индекс уже занят, не переносим этапы и не меняем статус строки.
+	// При публикации CommitSnapshot всё равно берёт собственную блокировку.
+	index, err := gitRun(root, "rev-parse", "--path-format=absolute", "--git-path", "index")
+	if err != nil {
+		return nil, err
+	}
+	lock := strings.TrimSuffix(index, "\n") + ".lock"
+	for attempt := 1; ; attempt++ {
+		_, err := os.Lstat(lock)
+		if errors.Is(err, os.ErrNotExist) {
+			break
+		}
+		if err != nil {
+			return nil, err
+		}
+		if attempt == 4 {
+			return nil, fmt.Errorf("индекс занят (%s), повторите команду после освобождения", lock)
+		}
+		time.Sleep(50 * time.Millisecond)
 	}
 	c.cleanSnapshot = &boardCommitSnapshot{base: base, branch: branch, files: files}
 	return parseLines(path, strings.Split(string(before.Data), "\n"))

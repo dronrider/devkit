@@ -267,6 +267,19 @@ func wakeRow(root string, w waiter, o wakeOpts) (string, bool) {
 	if w.rowLine != "" && (row.Sect != w.rowSection || b.Lines[row.LineIdx] != w.rowLine) {
 		return w.ID + ": строка изменилась после выбора, повторите обход", false
 	}
+	// После прерванной публикации строка уже могла сменить секцию.
+	// Без исходного снимка нельзя снять вопрос или подтвердить успех.
+	if o.cleanCommit && w.Class != classAsk {
+		asks, err := captureWakeAsks(root, w.ID)
+		if err != nil {
+			return fmt.Sprintf("%s: вопрос не прочитан: %v", w.ID, err), false
+		}
+		for _, ask := range asks {
+			if ask.info != nil {
+				return fmt.Sprintf("%s: в %s остался вопрос, строка в %s. Сверьте вопрос, git status и git log -1 перед продолжением", w.ID, ask.tree, row.Sect), false
+			}
+		}
+	}
 	if !wakeFrom(w.Class, row.Sect) {
 		return fmt.Sprintf("%s: подъём не нужен, строка в %s", w.ID, row.Sect), true
 	}

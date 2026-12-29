@@ -643,6 +643,55 @@ exec "$TEST_REAL_GIT" "$@"
 	}
 }
 
+func TestCleanWakeQuestionInterruptedPublication(t *testing.T) {
+	bin := buildTaskctl(t)
+	for _, phase := range []string{"empty-reflog", "after-commit"} {
+		t.Run(phase, func(t *testing.T) {
+			root, ask := cleanWakeQuestionFixture(t)
+			base := gitOut(t, root, "rev-parse", "HEAD")
+			want := SectBlocked
+			if phase == "empty-reflog" {
+				gitOut(t, root, "reflog", "expire", "--expire=all", "--all")
+				writeHook(t, root, "pre-commit", "#!/bin/sh\nexit 1\n")
+			} else {
+				want = SectBacklog
+				cleanWakeGitWrapper(t, `#!/bin/sh
+"$TEST_REAL_GIT" "$@" || exit $?
+if [ "$3" = commit ]; then exit 1; fi
+exit 0
+`)
+			}
+			var first string
+			for attempt := 1; attempt <= 2; attempt++ {
+				out, err := exec.Command(bin, "-C", root, "wake", "XR-005", "--clean-commit").CombinedOutput()
+				if err == nil {
+					t.Fatalf("попытка %d сообщила об успехе при оставшемся вопросе: %s", attempt, out)
+				}
+				if phase == "empty-reflog" && !strings.Contains(string(out), "reflog") {
+					t.Fatalf("нет причины отказа до записи: %s", out)
+				}
+				if phase == "after-commit" && !strings.Contains(string(out), "вопрос") {
+					t.Fatalf("нет указания сверить вопрос: %s", out)
+				}
+				if saved, ok := chat.ReadAsk(ask); !ok || saved.From != SectBacklog {
+					t.Fatalf("вопрос потерян: %+v", saved)
+				}
+				if got := sectOf(t, root, "XR-005"); got != want {
+					t.Fatalf("секция %s, ожидалась %s", got, want)
+				}
+				if got := gitOut(t, root, "status", "--porcelain", "--", "docs"); got != "" {
+					t.Fatalf("остались правки: %s", got)
+				}
+				head := gitOut(t, root, "rev-parse", "HEAD")
+				if (head == base) != (phase == "empty-reflog") || attempt == 2 && head != first {
+					t.Fatalf("неожиданный коммит при попытке %d: %s", attempt, head)
+				}
+				first = head
+			}
+		})
+	}
+}
+
 func TestCleanWakeQuestionRefusesProtectedParking(t *testing.T) {
 	bin := buildTaskctl(t)
 	root := setup(t)

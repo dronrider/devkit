@@ -179,6 +179,15 @@ func (c *CommitOpts) loadBoardForCommit(root, id string, withPlan bool) (*Board,
 	if err != nil {
 		return nil, err
 	}
+	// Для возврата после отказа Git нужно подтвердить, что ветка не
+	// двигалась. Проверяем наличие записи до первой правки на диске.
+	last, err := gitRun(root, "reflog", "show", "-1", "--format=%H", "refs/heads/"+branch)
+	if err != nil {
+		return nil, fmt.Errorf("не удалось проверить reflog ветки %s: %w", branch, err)
+	}
+	if strings.TrimSpace(last) != base {
+		return nil, fmt.Errorf("в reflog ветки %s нет записи о текущем коммите, проверьте git reflog show %s перед повтором --clean-commit", branch, branch)
+	}
 	paths := []string{boardPath(""), filepath.Join("docs", "tasks", id+".md")}
 	if withPlan {
 		path, err := plans.TaskPath(id)

@@ -207,6 +207,9 @@ func CommitSnapshot(root, message, destination, expectedBase string, changes []d
 	}
 	installed = true
 	if commitErr != nil || logErr != nil || ctx.Err() != nil {
+		if onReject != nil {
+			return "", fmt.Errorf("коммит %s создан, индекс обновлён. Сверьте коммит, журнал этапов и оставшиеся вопросы перед продолжением: %w", fields[0], errors.Join(commitErr, logErr, ctx.Err()))
+		}
 		return "", fmt.Errorf("коммит %s создан, индекс обновлён, повторите публикацию: %w", fields[0], errors.Join(commitErr, logErr, ctx.Err()))
 	}
 	return fields[0], nil

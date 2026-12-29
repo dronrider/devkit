@@ -793,17 +793,20 @@ func moveTask(root, id, target, reason string, c CommitOpts, context moveContext
 	if err := c.validate(); err != nil {
 		return "", err
 	}
+	target = normalizeStatus(target)
+	if c.cleanCommit && target == SectBlocked && strings.HasPrefix(reason, "вопрос:") {
+		return "", fmt.Errorf("парковка вопроса требует taskctl move без --clean-commit")
+	}
 	if err := tasklink.AdmitMove(taskMainRoot(root), id, os.Getenv("DEVKIT_CLONE_TOKEN")); err != nil {
 		return "", err
 	}
 	if err := boardGuard(root, "move"); err != nil {
 		return "", err
 	}
-	b, err := c.loadBoardForCommit(root, id, normalizeStatus(target) == SectInProgress)
+	b, err := c.loadBoardForCommit(root, id, target == SectInProgress)
 	if err != nil {
 		return "", err
 	}
-	target = normalizeStatus(target)
 	if _, ok := b.Sects[target]; !ok {
 		return "", fmt.Errorf("неизвестный статус %q, жду backlog / in-progress / check / blocked", target)
 	}

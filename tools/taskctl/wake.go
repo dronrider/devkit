@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -334,11 +335,12 @@ func wakeRow(root string, w waiter, o wakeOpts) (string, bool) {
 	to := SectInProgress
 	var beforeWrite func() error
 	if w.Class == classAsk {
-		if a, ok := chat.ReadAsk(chat.AskPath(taskMainRoot(root), chat.TaskName(w.ID))); ok && a.From != "" {
+		if a, ok := chat.ParseAsk(string(asks[0].raw)); ok && a.From != "" {
 			to = a.From
 		}
 		beforeWrite = func() error {
-			if err := dropWakeAsks(w.ID, asks); err != nil {
+			// При записи снимка вопрос нужен до конца публикации.
+			if err := updateWakeAsks(w.ID, asks, !o.cleanCommit); err != nil {
 				return fmt.Errorf("вопрос изменился при подъёме: %w", err)
 			}
 			return nil
@@ -369,6 +371,12 @@ func wakeRow(root string, w waiter, o wakeOpts) (string, bool) {
 		return fmt.Sprintf("%s: %v", w.ID, err), false
 	}
 
+	if o.cleanCommit && w.Class == classAsk {
+		if err := dropWakeAsks(w.ID, asks); err != nil {
+			return fmt.Sprintf("%s: строка в %s%s. Вопрос не снят: %v", w.ID, to, tail, err), false
+		}
+	}
+
 	if goal {
 		logWake(root, w, 0)
 		return fmt.Sprintf("%s: %s, строка в %s; голову не поднимаю, это цель: её цикл переживает ожидание сам%s", w.ID, w.cause(), to, tail), true
@@ -397,31 +405,52 @@ func wakeRow(root string, w waiter, o wakeOpts) (string, bool) {
 type wakeAskSnapshot struct {
 	tree string
 	raw  []byte
+	info os.FileInfo
+}
+
+func readWakeAsk(tree, name string) (wakeAskSnapshot, error) {
+	snapshot := wakeAskSnapshot{tree: tree}
+	file, err := os.Open(chat.AskPath(tree, name))
+	if os.IsNotExist(err) {
+		return snapshot, nil
+	}
+	if err != nil {
+		return snapshot, err
+	}
+	defer file.Close()
+	snapshot.info, err = file.Stat()
+	if err != nil {
+		return snapshot, err
+	}
+	snapshot.raw, err = io.ReadAll(file)
+	return snapshot, err
 }
 
 func captureWakeAsks(root, id string) ([]wakeAskSnapshot, error) {
 	top := filepath.Clean(taskMainRoot(root))
 	tree := filepath.Join(filepath.Dir(top), filepath.Base(top)+"-"+strings.ToLower(id))
+	name := chat.TaskName(id)
 	var out []wakeAskSnapshot
 	for _, dir := range []string{top, tree} {
-		data, err := os.ReadFile(chat.AskPath(dir, chat.TaskName(id)))
-		if os.IsNotExist(err) {
-			out = append(out, wakeAskSnapshot{tree: dir})
-			continue
-		}
+		snapshot, err := readWakeAsk(dir, name)
 		if err != nil {
 			return nil, err
 		}
-		_, ok := chat.ParseAsk(string(data))
-		if !ok {
-			return nil, fmt.Errorf("не удалось точно прочитать вопрос в %s", dir)
+		if snapshot.info != nil {
+			if _, ok := chat.ParseAsk(string(snapshot.raw)); !ok {
+				return nil, fmt.Errorf("не удалось точно прочитать вопрос в %s", dir)
+			}
 		}
-		out = append(out, wakeAskSnapshot{tree: dir, raw: data})
+		out = append(out, snapshot)
 	}
 	return out, nil
 }
 
 func dropWakeAsks(id string, asks []wakeAskSnapshot) error {
+	return updateWakeAsks(id, asks, true)
+}
+
+func updateWakeAsks(id string, asks []wakeAskSnapshot, remove bool) error {
 	name := chat.TaskName(id)
 	var locks []*os.File
 	defer func() {
@@ -445,13 +474,17 @@ func dropWakeAsks(id string, asks []wakeAskSnapshot) error {
 		}
 	}
 	for _, a := range asks {
-		data, err := os.ReadFile(chat.AskPath(a.tree, name))
-		if os.IsNotExist(err) {
-			data, err = nil, nil
+		current, err := readWakeAsk(a.tree, name)
+		if err != nil {
+			return err
 		}
-		if err != nil || !bytes.Equal(data, a.raw) {
+		if (current.info == nil) != (a.info == nil) || !bytes.Equal(current.raw, a.raw) ||
+			(a.info != nil && !os.SameFile(current.info, a.info)) {
 			return fmt.Errorf("признак изменён в %s", a.tree)
 		}
+	}
+	if !remove {
+		return nil
 	}
 	for _, a := range asks {
 		if a.raw == nil {

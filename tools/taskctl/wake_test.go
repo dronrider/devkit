@@ -514,3 +514,139 @@ func TestWakeCodexProfile(t *testing.T) {
 }
 
 // regcheck:test-end
+
+func cleanWakeQuestionFixture(t *testing.T) (root, ask string) {
+	t.Helper()
+	root = setup(t)
+	const id = "XR-005"
+	replaceInBoard(t, root, "| XR-005 | Задача в работе |", "| XR-005 | Цель: задача в работе |")
+	parkRow(t, root, id, "вопрос: нужна схема")
+	ask = chat.AskPath(root, chat.TaskName(id))
+	if err := chat.WriteAsk(root, chat.TaskName(id), chat.Ask{Task: id, From: SectBacklog}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, ".gitignore"), []byte(".devkit/\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gitSetup(t, root)
+	return root, ask
+}
+
+func cleanWakeGitWrapper(t *testing.T, script string) {
+	t.Helper()
+	git, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	wrapper := t.TempDir()
+	if err := os.WriteFile(filepath.Join(wrapper, "git"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", wrapper+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("TEST_REAL_GIT", git)
+	t.Setenv("TEST_WRAPPER", wrapper)
+}
+
+func TestCleanWakeQuestionRetryAfterCardConflict(t *testing.T) {
+	bin := buildTaskctl(t)
+	root, ask := cleanWakeQuestionFixture(t)
+	const id = "XR-005"
+	const card = "docs/tasks/XR-005.md"
+	base := gitOut(t, root, "rev-parse", "HEAD")
+	cleanWakeGitWrapper(t, `#!/bin/sh
+if [ "$3" = status ] && [ "$#" -gt 5 ] && [ ! -e "$TEST_WRAPPER/fired" ]; then
+    "$TEST_REAL_GIT" "$@" || exit
+    touch "$TEST_WRAPPER/fired" || exit
+    printf '%s\n' '<!-- чужая правка -->' >> "$2/docs/tasks/XR-005.md"
+    exit
+fi
+exec "$TEST_REAL_GIT" "$@"
+`)
+	args := []string{"-C", root, "wake", id, "--clean-commit"}
+	if out, err := exec.Command(bin, args...).CombinedOutput(); err == nil || !strings.Contains(string(out), card) {
+		t.Fatalf("ждал отказ из-за чужой правки карточки: %v\n%s", err, out)
+	}
+	if got := sectOf(t, root, id); got != SectBlocked {
+		t.Errorf("после отказа строка в %s", got)
+	}
+	if head := gitOut(t, root, "rev-parse", "HEAD"); head != base {
+		t.Errorf("отказ сдвинул HEAD с %s на %s", base, head)
+	}
+	if saved, ok := chat.ReadAsk(ask); !ok || saved.From != SectBacklog {
+		t.Errorf("после отказа потерялась секция возврата вопроса: %+v", saved)
+	}
+	gitOut(t, root, "restore", "--worktree", "--", card)
+	if out, err := exec.Command(bin, args...).CombinedOutput(); err != nil {
+		t.Fatalf("повтор: %v\n%s", err, out)
+	}
+	if got := sectOf(t, root, id); got != SectBacklog {
+		t.Errorf("после повтора строка в %s", got)
+	}
+	if _, err := os.Stat(ask); !os.IsNotExist(err) {
+		t.Errorf("успешный повтор оставил отвеченный вопрос: %v", err)
+	}
+}
+
+func TestCleanWakeQuestionPreservesAskOnPublicationFailureOrReplacement(t *testing.T) {
+	bin := buildTaskctl(t)
+	for _, action := range []string{"reject", "replace"} {
+		t.Run(action, func(t *testing.T) {
+			root, ask := cleanWakeQuestionFixture(t)
+			base := gitOut(t, root, "rev-parse", "HEAD")
+			t.Setenv("TEST_ASK", ask)
+			t.Setenv("TEST_ACTION", action)
+			cleanWakeGitWrapper(t, `#!/bin/sh
+if [ "$3" = commit ]; then
+    case "$TEST_ACTION" in
+        reject) exit 1 ;;
+        replace) cp "$TEST_ASK" "$TEST_ASK.new" && mv "$TEST_ASK.new" "$TEST_ASK" || exit ;;
+    esac
+fi
+exec "$TEST_REAL_GIT" "$@"
+`)
+			out, err := exec.Command(bin, "-C", root, "wake", "XR-005", "--clean-commit").CombinedOutput()
+			if err == nil {
+				t.Errorf("ждал сообщения об отказе: %s", out)
+			}
+			headChanged := gitOut(t, root, "rev-parse", "HEAD") != base
+			if headChanged != (action == "replace") {
+				t.Errorf("неверный результат публикации: %v\n%s", err, out)
+			}
+			if saved, ok := chat.ReadAsk(ask); !ok || saved.From != SectBacklog {
+				t.Errorf("вопрос должен остаться на диске: %+v", saved)
+			}
+		})
+	}
+}
+
+func TestCleanWakeQuestionRefusesProtectedParking(t *testing.T) {
+	bin := buildTaskctl(t)
+	root := setup(t)
+	gitSetup(t, root)
+	const id = "XR-004"
+	ask := chat.AskPath(root, chat.TaskName(id))
+	base := gitOut(t, root, "rev-parse", "HEAD")
+	args := []string{"-C", root, "move", id, "blocked", "--reason", "вопрос: нужна схема", "-m", "docs(tasks): XR-004 ждёт ответа"}
+	out, err := exec.Command(bin, append(args, "--clean-commit")...).CombinedOutput()
+	if err == nil || !strings.Contains(string(out), "без --clean-commit") {
+		t.Errorf("ждал отказ защищённой парковки: %v\n%s", err, out)
+	}
+	if _, err := os.Stat(ask); !os.IsNotExist(err) {
+		t.Errorf("отказ создал вопрос: %v", err)
+	}
+	if got := sectOf(t, root, id); got != SectBacklog {
+		t.Errorf("отказ переместил строку в %s", got)
+	}
+	if head := gitOut(t, root, "rev-parse", "HEAD"); head != base {
+		t.Errorf("отказ сдвинул HEAD с %s на %s", base, head)
+	}
+	if out, err := exec.Command(bin, args...).CombinedOutput(); err != nil {
+		t.Fatalf("обычная парковка: %v\n%s", err, out)
+	}
+	if got := sectOf(t, root, id); got != SectBlocked {
+		t.Errorf("обычная парковка оставила строку в %s", got)
+	}
+	if saved, ok := chat.ReadAsk(ask); !ok || saved.From != SectBacklog {
+		t.Errorf("обычная парковка не сохранила секцию возврата: %+v", saved)
+	}
+}

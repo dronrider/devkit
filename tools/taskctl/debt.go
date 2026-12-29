@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/dronrider/devkit/internal/drafttx"
 	"github.com/dronrider/devkit/internal/taskform"
 )
 
@@ -98,20 +99,36 @@ func cmdDebt(root, id string, p DebtParams) (string, error) {
 // Возврат это относительный путь файла, если отметка легла. Файла нет значит и
 // читателя нет, а ронять перевод из-за отметки нельзя, поэтому ошибка пишется
 // в хвост сообщения самим вызывающим.
-func openDebtMark(root, id string, now time.Time) (string, error) {
-	path := taskFilePath(root, id)
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return "", err
+func openDebtMark(root, id string, now time.Time, snapshot *boardCommitSnapshot) (string, error) {
+	rel := filepath.Join("docs", "tasks", id+".md")
+	path := filepath.Join(root, rel)
+	var before drafttx.Image
+	if snapshot != nil {
+		before = snapshot.files[rel].After
+		if !before.Exists {
+			return "", fmt.Errorf("файл задачи %s отсутствует", rel)
+		}
+	} else {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return "", err
+		}
+		before.Data = data
 	}
-	if taskform.DebtHeld(string(data)) {
+	if taskform.DebtHeld(string(before.Data)) {
 		return "", nil
 	}
 	line := fmt.Sprintf("- %s у диффа, %s.", taskform.DebtOpenNote, now.Format("2006-01-02 15:04"))
-	if err := os.WriteFile(path, []byte(taskform.InsertIntoSection(string(data), stageSection, line)), 0o644); err != nil {
+	after := before
+	after.Data = []byte(taskform.InsertIntoSection(string(before.Data), stageSection, line))
+	if snapshot != nil {
+		if err := snapshot.install(root, []drafttx.Change{{Path: rel, Before: before, After: after}}); err != nil {
+			return "", err
+		}
+	} else if err := os.WriteFile(path, after.Data, 0o644); err != nil {
 		return "", err
 	}
-	return filepath.Join("docs", "tasks", id+".md"), nil
+	return rel, nil
 }
 
 // DebtDoneParams это аргументы команды `taskctl debt-done`.

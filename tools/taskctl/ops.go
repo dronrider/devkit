@@ -789,7 +789,7 @@ type moveContext struct {
 	beforeWrite func() error
 }
 
-func moveTask(root, id, target, reason string, c CommitOpts, context moveContext) (string, error) {
+func moveTask(root, id, target, reason string, c CommitOpts, context moveContext) (_ string, finalErr error) {
 	if err := c.validate(); err != nil {
 		return "", err
 	}
@@ -968,6 +968,20 @@ func moveTask(root, id, target, reason string, c CommitOpts, context moveContext
 	if err != nil {
 		return "", err
 	}
+	snapshot := c.cleanSnapshot
+	paths := []string{boardPath("")}
+	if plan != nil {
+		planPath, _ := plans.TaskPath(id)
+		paths = append(paths, planPath)
+	}
+	if snapshot != nil {
+		rollbackPaths := paths[:len(paths):len(paths)]
+		defer func() {
+			if finalErr != nil {
+				finalErr = errors.Join(finalErr, snapshot.rollback(root, rollbackPaths))
+			}
+		}()
+	}
 	if disarmed != "" {
 		dropArmRefusal(root, id)
 	}
@@ -982,15 +996,13 @@ func moveTask(root, id, target, reason string, c CommitOpts, context moveContext
 	case SectBlocked:
 		note = notify(root, reasonBlocked, id, fmt.Sprintf("%s: %s на блокере", filepath.Base(root), id), reason)
 	}
-	// Пакет этапов уезжает в файл задачи до открытия нового: смена статуса
-	// закрывает всё, что накопил конвейер, и ожидание начинается уже
-	// новым пакетом.
-	doc, stages := flushStagesWithUI(root, id, now, c.uiCapture)
-	openWait(root, id, target, reason, now)
-	paths := []string{filepath.Join("docs", "TASKS.md")}
-	if plan != nil {
-		planPath, _ := plans.TaskPath(id)
-		paths = append(paths, planPath)
+	// Пакет этапов уезжает в карточку до открытия нового ожидания.
+	doc, stages, stageErr := flushMoveStages(root, id, now, c.uiCapture, snapshot)
+	if snapshot != nil && stageErr != nil {
+		return "", fmt.Errorf("перенос этапов: %w", stageErr)
+	}
+	if snapshot == nil {
+		openWait(root, id, target, reason, now)
 	}
 	if card != "" {
 		paths = append(paths, card)
@@ -1003,7 +1015,10 @@ func moveTask(root, id, target, reason string, c CommitOpts, context moveContext
 	// у конвейерной. Отметка не пишется только в обход файла задачи, и молчать
 	// об этом нельзя: невидимый хвост это тот же потерянный.
 	if target == SectCheck {
-		if p, err := openDebtMark(root, id, now); err != nil {
+		if p, err := openDebtMark(root, id, now, snapshot); err != nil {
+			if snapshot != nil {
+				return "", fmt.Errorf("отметка долга: %w", err)
+			}
 			note += fmt.Sprintf("\n%s: отметка долга не записана: %v", id, err)
 		} else if p != "" && p != doc && p != card {
 			paths = append(paths, p)
@@ -1012,6 +1027,12 @@ func moveTask(root, id, target, reason string, c CommitOpts, context moveContext
 	tail, err := c.apply(root, paths)
 	if err != nil {
 		return "", err
+	}
+	if snapshot != nil {
+		cliAfterUnlock = append(cliAfterUnlock, func() string {
+			openWait(root, id, target, reason, now)
+			return ""
+		})
 	}
 	// Правка промптов доезжает до пользователя иначе, чем правка кода: она
 	// меняет поведение агентов, и проверяется прогоном стенда, а не тестами

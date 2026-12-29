@@ -323,9 +323,15 @@ func saveMove(root, id string, board *Board, plan *plans.Snapshot, admission uig
 	var cardPath string
 	if admission.Proof != nil && admission.Enforced {
 		cardPath = filepath.Join("docs", "tasks", id+".md")
-		before, err := drafttx.Read(filepath.Join(root, cardPath))
-		if err != nil {
-			return "", err
+		var before drafttx.Image
+		if commit.cleanSnapshot != nil {
+			before = commit.cleanSnapshot.files[cardPath].After
+		} else {
+			var err error
+			before, err = drafttx.Read(filepath.Join(root, cardPath))
+			if err != nil {
+				return "", err
+			}
 		}
 		next, err := uigate.DocumentWithAdmission(string(before.Data), *admission.Proof)
 		if err != nil {
@@ -348,7 +354,15 @@ func saveMove(root, id string, board *Board, plan *plans.Snapshot, admission uig
 	}
 	if plan != nil {
 		plan.Start = startCapture(changes)
-		change, err := snapshotChange(plan, drafttx.Image{})
+		var before drafttx.Image
+		if commit.cleanSnapshot != nil {
+			planPath, err := plans.TaskPath(id)
+			if err != nil {
+				return "", err
+			}
+			before = commit.cleanSnapshot.files[planPath].After
+		}
+		change, err := snapshotChange(plan, before)
 		if err != nil {
 			return "", err
 		}
@@ -380,7 +394,11 @@ func saveMove(root, id string, board *Board, plan *plans.Snapshot, admission uig
 		if err := tasklink.AdmitMove(taskMainRoot(root), id, os.Getenv("DEVKIT_CLONE_TOKEN")); err != nil {
 			return "", err
 		}
-		if err := lock.Apply(root, changes); err != nil {
+		if commit.cleanSnapshot != nil {
+			if err := commit.cleanSnapshot.install(root, changes); err != nil {
+				return "", err
+			}
+		} else if err := lock.Apply(root, changes); err != nil {
 			return "", err
 		}
 		if commit.Msg != "" && admission.NeedsImplementationReceipt() {

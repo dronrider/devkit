@@ -1,11 +1,16 @@
 package main
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
+
+	"github.com/dronrider/devkit/internal/stage"
 )
 
 // gitSetup превращает временную доску в git-репозиторий с начальным коммитом.
@@ -115,6 +120,141 @@ exec "$TEST_REAL_GIT" "$@"
 				t.Errorf("поздняя чужая правка потерялась: %q, %v", got, err)
 			}
 		})
+	}
+}
+
+func TestCleanBoardCommitRefusesCardEditBeforeStageFlush(t *testing.T) {
+	bin := buildTaskctl(t)
+	t.Run("move", func(t *testing.T) {
+		checkLateCardEdit(t, bin, false)
+	})
+	t.Run("wake", func(t *testing.T) {
+		checkLateCardEdit(t, bin, true)
+	})
+}
+
+func checkLateCardEdit(t *testing.T, bin string, wake bool) {
+	t.Helper()
+	root := setup(t)
+	const id = "XR-005"
+	const rel = "docs/tasks/XR-005.md"
+	const marker = "<!-- чужая правка карточки при переводе -->"
+	card := "# XR-005\n" + fixtureTaskBody + "\n## Ход работы\n\n- Исключение: обкатка (тест поздней правки).\n" + fixtureScenario
+	path := filepath.Join(root, rel)
+	if err := os.WriteFile(path, []byte(card), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	from, into := SectInProgress, SectCheck
+	args := []string{"move", id, "check", "-m", "docs(tasks): XR-005 в Check", "--clean-commit"}
+	if wake {
+		replaceInBoard(t, root, "| XR-005 | Задача в работе |", "| XR-005 | Цель: задача в работе |")
+		parkRow(t, root, id, "закрытие: XR-002")
+		from, into = SectBlocked, SectInProgress
+		args = []string{"wake", id, "--clean-commit"}
+	}
+	gitSetup(t, root)
+	base := gitOut(t, root, "rev-parse", "HEAD")
+	home, main := stage.Home(), stage.MainRoot(root)
+	if err := stage.Open(home, main, id, stage.Review, "проверка", time.Now().Add(-time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	lock, err := os.Open(stage.Path(home, main, id) + ".lock")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lock.Close()
+	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, bin, append([]string{"-C", root}, args...)...)
+	type result struct {
+		out []byte
+		err error
+	}
+	done := make(chan result, 1)
+	go func() {
+		out, err := cmd.CombinedOutput()
+		done <- result{out, err}
+	}()
+	ticker := time.NewTicker(10 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		board, err := LoadBoard(boardPath(root))
+		if err == nil && board.find(id) != nil && board.find(id).Sect == into {
+			break
+		}
+		select {
+		case res := <-done:
+			t.Fatalf("перевод завершился раньше переноса этапов: %v\n%s", res.err, res.out)
+		case <-ctx.Done():
+			t.Fatalf("доска не дошла до записи %s", into)
+		case <-ticker.C:
+		}
+	}
+	foreign := card + "\n" + marker + "\n"
+	if err := os.WriteFile(path, []byte(foreign), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_UN); err != nil {
+		t.Fatal(err)
+	}
+	res := <-done
+	if res.err == nil || !strings.Contains(string(res.out), rel) {
+		t.Errorf("ожидал отказ с путём карточки: %v\n%s", res.err, res.out)
+	}
+	if head := gitOut(t, root, "rev-parse", "HEAD"); head != base {
+		t.Errorf("конфликтный перевод сдвинул HEAD с %s на %s", base, head)
+	}
+	if got, err := os.ReadFile(path); err != nil || string(got) != foreign {
+		t.Errorf("чужая правка карточки изменилась: %q, %v", got, err)
+	}
+	if got := sectOf(t, root, id); got != from {
+		t.Errorf("отказ оставил строку в %s", got)
+	}
+	if rec, err := stage.Load(stage.Path(home, main, id)); err != nil || len(rec.Stages) == 0 {
+		t.Error("отказ потерял ещё не перенесённые этапы")
+	}
+}
+
+func TestCleanBoardCommitRefusesCardCreatedDuringStatus(t *testing.T) {
+	bin := buildTaskctl(t)
+	root := setup(t)
+	const card = "docs/tasks/XR-004.md"
+	if err := os.Remove(filepath.Join(root, card)); err != nil {
+		t.Fatal(err)
+	}
+	gitSetup(t, root)
+	base := gitOut(t, root, "rev-parse", "HEAD")
+	realGit, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	wrapper := t.TempDir()
+	const marker = "# Карточка из соседней сессии"
+	script := `#!/bin/sh
+if [ "$3" = status ] && [ ! -e "$2/` + card + `" ]; then
+    "$TEST_REAL_GIT" "$@" || exit
+    printf '%s\n' '` + marker + `' > "$2/` + card + `"
+    exit
+fi
+exec "$TEST_REAL_GIT" "$@"
+`
+	if err := os.WriteFile(filepath.Join(wrapper, "git"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", wrapper+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("TEST_REAL_GIT", realGit)
+	out, err := exec.Command(bin, "-C", root, "file", "XR-004", "-m", "docs(tasks): XR-004 карточка", "--clean-commit").CombinedOutput()
+	if err == nil || !strings.Contains(string(out), card) {
+		t.Errorf("ожидал отказ с путём карточки: %v\n%s", err, out)
+	}
+	if head := gitOut(t, root, "rev-parse", "HEAD"); head != base {
+		t.Errorf("конфликтное создание сдвинуло HEAD с %s на %s", base, head)
+	}
+	if got, err := os.ReadFile(filepath.Join(root, card)); err != nil || string(got) != marker+"\n" {
+		t.Errorf("чужая карточка изменилась: %q, %v", got, err)
 	}
 }
 

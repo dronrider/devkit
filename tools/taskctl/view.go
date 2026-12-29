@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -37,19 +38,23 @@ func ensureTaskFile(root, id string, row *Row) (bool, error) {
 	} else if !os.IsNotExist(err) {
 		return false, err
 	}
+	if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
+		return false, err
+	}
+	if err := os.WriteFile(abs, taskFileSkeleton(id, row), 0o644); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+func taskFileSkeleton(id string, row *Row) []byte {
 	base, deps, _, _, _, _, _, _, _, _, _ := splitTitle(row.Title)
 	title := joinTitle(base, deps, "", "", "", "", "", "", "", "", "")
 	body := fmt.Sprintf("# %s: %s\n", id, title)
 	if needsDoD(row.Type, row.Title) {
 		body += taskFormSkeleton()
 	}
-	if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
-		return false, err
-	}
-	if err := os.WriteFile(abs, []byte(body), 0o644); err != nil {
-		return false, err
-	}
-	return true, nil
+	return []byte(body)
 }
 
 // dodHeading это пустой заголовок болванки файла задачи: пометка «конец работы
@@ -134,6 +139,9 @@ func cmdFile(root, id string, c CommitOpts) (string, error) {
 	if row == nil {
 		return "", fmt.Errorf("%s нет на доске", id)
 	}
+	if c.cleanSnapshot != nil {
+		return commitCleanTaskFile(root, id, b, row, c)
+	}
 	rel := fmt.Sprintf("tasks/%s.md", id)
 	var done []string
 	created, err := ensureTaskFile(root, id, row)
@@ -158,20 +166,11 @@ func cmdFile(root, id string, c CommitOpts) (string, error) {
 			done = append(done, "раздел «Ход работы» дописан по форме")
 		}
 	}
-	paths := []string{filepath.Join("docs", rel)}
-	if !c.cleanCommit {
-		paths = append([]string{boardPath("")}, paths...)
-	}
+	paths := []string{boardPath(""), filepath.Join("docs", rel)}
 	if want := fmt.Sprintf("[%s](%s)", rel, rel); row.Link != want {
 		row.Link = want
 		b.updateLine(row.LineIdx, formatRow(row))
-		if c.cleanSnapshot != nil {
-			change := c.cleanSnapshot.boardChange(b)
-			if err := cliTx.Apply(root, []drafttx.Change{change}); err != nil {
-				return "", err
-			}
-			paths = append([]string{boardPath("")}, paths...)
-		} else if err := b.Save(); err != nil {
+		if err := b.Save(); err != nil {
 			return "", err
 		}
 		done = append(done, "ссылка в строке обновлена")
@@ -184,6 +183,55 @@ func cmdFile(root, id string, c CommitOpts) (string, error) {
 		return "", err
 	}
 	return strings.Join(done, ", ") + tail, nil
+}
+
+func commitCleanTaskFile(root, id string, b *Board, row *Row, c CommitOpts) (string, error) {
+	snapshot := c.cleanSnapshot
+	rel := filepath.Join("tasks", id+".md")
+	card := filepath.Join("docs", rel)
+	before := snapshot.files[card].After
+	after := before
+	var done []string
+	if !before.Exists {
+		after = drafttx.Image{Exists: true, Mode: 0o644, Data: taskFileSkeleton(id, row)}
+		done = append(done, card+" создан")
+	} else if wantsTaskStageSection(row, string(before.Data)) {
+		after.Data = []byte(taskform.InsertSection(string(before.Data), stageSection, ""))
+		done = append(done, "раздел «Ход работы» дописан по форме")
+	}
+	var writes []drafttx.Change
+	if !captureImageMatches(before, after) {
+		writes = append(writes, drafttx.Change{Path: card, Before: before, After: after})
+	}
+	if want := fmt.Sprintf("[%s](%s)", rel, rel); row.Link != want {
+		row.Link = want
+		b.updateLine(row.LineIdx, formatRow(row))
+		writes = append(writes, snapshot.boardChange(b))
+		done = append(done, "ссылка в строке обновлена")
+	}
+	if len(writes) == 0 {
+		if err := snapshot.capture(root, nil); err != nil {
+			return "", err
+		}
+		return fmt.Sprintf("у %s уже есть и файл, и ссылка на него", id), nil
+	}
+	if err := snapshot.install(root, writes); err != nil {
+		return "", err
+	}
+	var paths []string
+	for _, write := range writes {
+		paths = append(paths, write.Path)
+	}
+	tail, err := c.apply(root, paths)
+	if err != nil {
+		return "", errors.Join(err, snapshot.rollback(root, paths))
+	}
+	return strings.Join(done, ", ") + tail, nil
+}
+
+func wantsTaskStageSection(row *Row, data string) bool {
+	_, found, ok := readSectionFromText(data, stageSection)
+	return needsDoD(row.Type, row.Title) && ok && !found
 }
 
 // cmdList печатает доску по секциям без прозы; без аргумента Backlog обрезан

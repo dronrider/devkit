@@ -158,8 +158,7 @@ func syncBoardBeforePublication(root, branch, originalHead string, lock *drafttx
 
 type boardCommitSnapshot struct {
 	base, branch string
-	before       drafttx.Image
-	board        []byte
+	files        map[string]drafttx.Change
 	changes      []drafttx.Change
 }
 
@@ -179,13 +178,6 @@ func (c *CommitOpts) loadBoardForCommit(root, id string, withPlan bool) (*Board,
 	if err != nil {
 		return nil, err
 	}
-	before, err := drafttx.Read(path)
-	if err != nil {
-		return nil, err
-	}
-	if !before.Exists {
-		return nil, fmt.Errorf("файл доски %s исчез до записи", path)
-	}
 	paths := []string{boardPath(""), filepath.Join("docs", "tasks", id+".md")}
 	if withPlan {
 		path, err := plans.TaskPath(id)
@@ -193,6 +185,18 @@ func (c *CommitOpts) loadBoardForCommit(root, id string, withPlan bool) (*Board,
 			return nil, err
 		}
 		paths = append(paths, path)
+	}
+	files := make(map[string]drafttx.Change, len(paths))
+	for _, rel := range paths {
+		image, err := drafttx.Read(filepath.Join(root, rel))
+		if err != nil {
+			return nil, err
+		}
+		files[rel] = drafttx.Change{Path: rel, Before: image, After: image}
+	}
+	before := files[boardPath("")].Before
+	if !before.Exists {
+		return nil, fmt.Errorf("файл доски %s исчез до записи", path)
 	}
 	args := []string{"status", "--porcelain", "--untracked-files=all", "--ignored", "--no-renames", "--"}
 	status, err := gitRun(root, append(args, paths...)...)
@@ -202,30 +206,60 @@ func (c *CommitOpts) loadBoardForCommit(root, id string, withPlan bool) (*Board,
 	if status != "" {
 		return nil, fmt.Errorf("сначала сохраните правки файлов доски:\n%s", status)
 	}
-	c.cleanSnapshot = &boardCommitSnapshot{base: base, branch: branch, before: before}
+	c.cleanSnapshot = &boardCommitSnapshot{base: base, branch: branch, files: files}
 	return parseLines(path, strings.Split(string(before.Data), "\n"))
 }
 
 func (s *boardCommitSnapshot) boardChange(b *Board) drafttx.Change {
-	s.board = []byte(strings.Join(b.Lines, "\n"))
-	after := s.before
-	after.Data = s.board
-	return drafttx.Change{Path: boardPath(""), Before: s.before, After: after}
+	before := s.files[boardPath("")].After
+	after := before
+	after.Data = []byte(strings.Join(b.Lines, "\n"))
+	return drafttx.Change{Path: boardPath(""), Before: before, After: after}
+}
+
+func (s *boardCommitSnapshot) install(root string, writes []drafttx.Change) error {
+	if err := cliTx.Apply(root, writes); err != nil {
+		return err
+	}
+	for _, change := range writes {
+		file := s.files[change.Path]
+		file.After = change.After
+		s.files[change.Path] = file
+	}
+	return nil
 }
 
 func (s *boardCommitSnapshot) capture(root string, paths []string) error {
-	for _, path := range paths {
-		image := s.before
-		if path == boardPath("") {
-			image.Data = s.board
-		} else {
-			var err error
-			image, err = drafttx.Read(filepath.Join(root, path))
-			if err != nil {
-				return err
-			}
+	for path, file := range s.files {
+		actual, err := drafttx.Read(filepath.Join(root, path))
+		if err != nil {
+			return err
 		}
-		s.changes = append(s.changes, drafttx.Change{Path: path, After: image})
+		if !captureImageMatches(actual, file.After) {
+			return fmt.Errorf("конфликт %s: файл изменён", path)
+		}
+	}
+	for _, path := range paths {
+		file, ok := s.files[path]
+		if !ok {
+			return fmt.Errorf("%s отсутствует в снимке операции", path)
+		}
+		s.changes = append(s.changes, file)
 	}
 	return nil
+}
+
+func (s *boardCommitSnapshot) rollback(root string, paths []string) error {
+	var result error
+	for _, path := range paths {
+		file := s.files[path]
+		if captureImageMatches(file.Before, file.After) {
+			continue
+		}
+		change := drafttx.Change{Path: path, Before: file.After, After: file.Before}
+		if err := cliTx.Apply(root, []drafttx.Change{change}); err != nil {
+			result = errors.Join(result, fmt.Errorf("не удалось вернуть %s: %w", path, err))
+		}
+	}
+	return result
 }

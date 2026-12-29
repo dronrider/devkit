@@ -23,17 +23,25 @@ const stageSection = "## Ход работы"
 // Возврат: относительный путь файла задачи, если он изменился, и хвост для
 // сообщения команды.
 func flushStages(root, id string, now time.Time) (string, string) {
-	return flushStagesWithUI(root, id, now, nil)
+	doc, tail, _ := flushMoveStages(root, id, now, nil, nil)
+	return doc, tail
 }
 
-func flushStagesWithUI(root, id string, now time.Time, capture *uiCaptureCommit) (string, string) {
-	path := taskFilePath(root, id)
+func flushMoveStages(root, id string, now time.Time, capture *uiCaptureCommit, snapshot *boardCommitSnapshot) (string, string, error) {
+	rel := filepath.Join("docs", "tasks", id+".md")
+	path := filepath.Join(root, rel)
 	var data, next []byte
 	var written int
 	_, err := stage.FlushTo(stage.Home(), taskMainRoot(root), id, func(batch stage.Record) error {
-		before, err := drafttx.Read(path)
-		if err != nil {
-			return err
+		var before drafttx.Image
+		if snapshot != nil {
+			before = snapshot.files[rel].After
+		} else {
+			var err error
+			before, err = drafttx.Read(path)
+			if err != nil {
+				return err
+			}
 		}
 		if !before.Exists {
 			return fmt.Errorf("файл задачи %s отсутствует", path)
@@ -44,7 +52,13 @@ func flushStagesWithUI(root, id string, now time.Time, capture *uiCaptureCommit)
 			return nil
 		}
 		next = []byte(stage.InsertIntoSection(string(data), stageSection, append(lines, batch.BatchMarker())...))
-		if err := drafttx.ReplaceLocal(path, next, os.FileMode(before.Mode)); err != nil {
+		if snapshot != nil {
+			after := before
+			after.Data = next
+			if err := snapshot.install(root, []drafttx.Change{{Path: rel, Before: before, After: after}}); err != nil {
+				return err
+			}
+		} else if err := drafttx.ReplaceLocal(path, next, os.FileMode(before.Mode)); err != nil {
 			return err
 		}
 		written = len(lines)
@@ -55,9 +69,8 @@ func flushStagesWithUI(root, id string, now time.Time, capture *uiCaptureCommit)
 		tail = fmt.Sprintf(", перенос этапов не завершён: %v", err)
 	}
 	if written == 0 {
-		return "", tail
+		return "", tail, err
 	}
-	rel := filepath.Join("docs", "tasks", id+".md")
 	if capture != nil {
 		for i := range capture.changes {
 			change := &capture.changes[i]
@@ -67,7 +80,7 @@ func flushStagesWithUI(root, id string, now time.Time, capture *uiCaptureCommit)
 			}
 		}
 	}
-	return rel, fmt.Sprintf(", этапов в ход работы: %d", written) + tail
+	return rel, fmt.Sprintf(", этапов в ход работы: %d", written) + tail, err
 }
 
 // openWait отмечает ожидание. Статусы Check и Blocked значат ровно это: работа

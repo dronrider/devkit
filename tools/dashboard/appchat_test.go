@@ -1299,9 +1299,9 @@ func TestAppChatApprovalPolicy(t *testing.T) {
 					t.Fatal(err)
 				}
 				config, ok := p["config"].(map[string]any)
-				count := 3
+				count := 4
 				if grooming {
-					count = 6
+					count = 7
 				}
 				if !ok || len(config) != count+1 || config["tools.update_plan.enabled"] != true {
 					t.Fatalf("не узкая конфигурация окружения: %v", p)
@@ -1402,8 +1402,9 @@ func TestAppChatPolicyIndependentOfBinding(t *testing.T) {
 }
 
 func TestAppGroomPreparedAgreement(t *testing.T) {
-	for _, form := range []bool{false, true} {
-		t.Run(fmt.Sprint(form), func(t *testing.T) {
+	for _, mode := range []string{"chat", "form", "behind"} {
+		form := mode == "form"
+		t.Run(mode, func(t *testing.T) {
 			e, c := appEnv(t)
 			appDraftFixture(t, e, "XR-77")
 			r := doReq(t, c, "POST", e.srv.URL+"/api/projects/demo/drafts/XR-77/groom", `{"harness":"codextest","mode":"run","effort":"high"}`)
@@ -1426,7 +1427,7 @@ func TestAppGroomPreparedAgreement(t *testing.T) {
 					}
 				}
 			}
-			if len(effective) != 6 || effective["DEVKIT_CHAT_SESSION_ID"] != sid || effective["DEVKIT_HARNESS"] != "codextest" || effective["DEVKIT_TASK"] != "XR-77" || effective["DEVKIT_GROOM_SOURCE"] != "XR-77" || effective["DEVKIT_GROOM_MODE"] != "run" {
+			if len(effective) != 7 || !strings.Contains(effective["DEVKIT_CHAT_PROJECTS"], e.proj) || effective["DEVKIT_CHAT_SESSION_ID"] != sid || effective["DEVKIT_HARNESS"] != "codextest" || effective["DEVKIT_TASK"] != "XR-77" || effective["DEVKIT_GROOM_SOURCE"] != "XR-77" || effective["DEVKIT_GROOM_MODE"] != "run" {
 				t.Fatalf("effective command env: %v", effective)
 			}
 			bin := buildTaskctl(t)
@@ -1439,7 +1440,7 @@ func TestAppGroomPreparedAgreement(t *testing.T) {
 			cli := func(input string, args ...string) string {
 				t.Helper()
 				cmd := exec.Command(bin, append([]string{"-C", e.proj}, args...)...)
-				cmd.Env = standSpawnEnv("DEVKIT_CHAT_SESSION_ID="+effective["DEVKIT_CHAT_SESSION_ID"], "DEVKIT_TASK="+effective["DEVKIT_TASK"], "DEVKIT_HARNESS="+effective["DEVKIT_HARNESS"], "DEVKIT_GROOM_SOURCE="+effective["DEVKIT_GROOM_SOURCE"], "DEVKIT_GROOM_MODE="+effective["DEVKIT_GROOM_MODE"], "CLAUDE_CODE_SESSION_ID=", "DEVKIT_TMUX=", "DEVKIT_HOME="+kit, "HOME="+e.home)
+				cmd.Env = standSpawnEnv("DEVKIT_CHAT_PROJECTS="+effective["DEVKIT_CHAT_PROJECTS"], "DEVKIT_CHAT_SESSION_ID="+effective["DEVKIT_CHAT_SESSION_ID"], "DEVKIT_TASK="+effective["DEVKIT_TASK"], "DEVKIT_HARNESS="+effective["DEVKIT_HARNESS"], "DEVKIT_GROOM_SOURCE="+effective["DEVKIT_GROOM_SOURCE"], "DEVKIT_GROOM_MODE="+effective["DEVKIT_GROOM_MODE"], "CLAUDE_CODE_SESSION_ID=", "DEVKIT_TMUX=", "DEVKIT_HOME="+kit, "HOME="+e.home)
 				cmd.Stdin = strings.NewReader(input)
 				out, err := cmd.CombinedOutput()
 				if err != nil {
@@ -1474,6 +1475,35 @@ func TestAppGroomPreparedAgreement(t *testing.T) {
 			if form {
 				data, _ = json.Marshal(req)
 				url = e.srv.URL + "/api/projects/demo/drafts/prepared/confirm"
+			}
+			if mode == "behind" {
+				wrapper := filepath.Join(t.TempDir(), "taskctl")
+				script := "#!/bin/sh\nif [ \"$3\" = answer ]; then echo 'ошибка: запись доски отложена: main отстаёт от origin/main, в дереве есть рабочие правки' >&2; exit 1; fi\nexec '" + bin + "' \"$@\"\n"
+				if err := os.WriteFile(wrapper, []byte(script), 0755); err != nil {
+					t.Fatal(err)
+				}
+				taskctlBin = wrapper
+				before := readFile(t, draftproposal.PreparedPath(e.proj, "XR-77"))
+				path := draftproposal.PreparedPath(e.proj, "XR-77")
+				if err := os.WriteFile(path, []byte("изменённый разбор"), 0644); err != nil {
+					t.Fatal(err)
+				}
+				r = doReq(t, c, "POST", url, string(data))
+				if out := body(t, r); r.StatusCode != 409 {
+					t.Fatalf("stale: %d %s", r.StatusCode, out)
+				}
+				if err := os.WriteFile(path, []byte(before), 0644); err != nil {
+					t.Fatal(err)
+				}
+				r = doReq(t, c, "POST", url, string(data))
+				if out := body(t, r); r.StatusCode != 200 || !strings.Contains(out, "запись доски отложена") {
+					t.Fatalf("deferred: %d %s", r.StatusCode, out)
+				}
+				appWaitFeed(t, e, sid, source.Basis)
+				if _, ok := chat.ReadAsk(chat.AskPath(e.proj, chat.TaskName("XR-77"))); ok || before != readFile(t, draftproposal.PreparedPath(e.proj, "XR-77")) {
+					t.Fatal("вопрос остался или изменился разбор")
+				}
+				return
 			}
 			appMode(t, e, "mute")
 			comment, _ := json.Marshal(map[string]any{"text": "пояснить перед согласием", "proposal": proposalAnswer{Mode: "comment", Anchor: "XR-77", Tree: e.proj, Snapshots: req.Snapshots}})

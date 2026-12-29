@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"reflect"
 	"strings"
 
 	"github.com/dronrider/devkit/internal/chat"
@@ -243,6 +244,10 @@ func (s *server) handleProposalSay(w http.ResponseWriter, p *Project, sid, claim
 	}
 	result, code, err := s.taskctlWriteIn(answer.Tree, string(data), args...)
 	if err != nil {
+		if match != nil && s.chatStoreRead(sid).Protocol != "" && dirtyBoardRefusal(err.Error()) {
+			s.forwardDeferredAnswer(w, p, sid, claim, *match, answer, deliverySources)
+			return
+		}
 		writeJSON(w, code, map[string]string{"error": err.Error()})
 		return
 	}
@@ -429,4 +434,47 @@ func (s *server) proposalContinuation(root, sid string) string {
 		blocks = append(blocks, "Подготовленные задачи "+one.id+"\n\n"+strings.Join(lines, "\n"))
 	}
 	return strings.Join(blocks, "\n\n")
+}
+
+// Only a refusal before any mutation permits handing the decision to the agent.
+func dirtyBoardRefusal(message string) bool {
+	message = strings.TrimPrefix(strings.TrimSpace(message), "ошибка: ")
+	for _, branch := range []string{"main", "master"} {
+		if message == fmt.Sprintf("запись доски отложена: %s отстаёт от origin/%s, в дереве есть рабочие правки", branch, branch) {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *server) forwardDeferredAnswer(w http.ResponseWriter, p *Project, sid, claim string, match handedAsk, answer proposalAnswer, sources []draftproposal.Snapshot) {
+	raw, _, err := s.taskctlDo(answer.Tree, "draft", "prepared", "check-ask", answer.Anchor)
+	var current chat.PreparedQuestion
+	if err != nil || json.Unmarshal([]byte(raw), &current) != nil || !reflect.DeepEqual(&current, preparedFromAsk(match.Ask)) {
+		writeJSON(w, http.StatusConflict, map[string]string{"error": "Не удалось сверить показанный разбор. Обновите вопрос."})
+		return
+	}
+	release, err := proposalDeliveryReservation(answer.Tree, sources)
+	if err != nil {
+		writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
+		return
+	}
+	defer release()
+	payload, _ := json.Marshal(answer)
+	wire := "Выбор по " + answer.Anchor + " передан агенту, запись доски отложена из-за местных правок. В чистой актуальной копии проверь квитанцию и примени через taskctl draft prepared confirm только указанные snapshots и decisions. При изменении состава запроси новое согласие. Сохрани местные правки. " + string(payload)
+	if live := s.appLive(sid); live != nil {
+		err = s.appSend(live, wire)
+	} else {
+		err = s.appCarrierTurn(p, sid, wire)
+	}
+	if err != nil {
+		writeJSON(w, http.StatusBadGateway, map[string]string{"error": procErr(err)})
+		return
+	}
+	s.chatSayDone(sid, claim, "ask")
+	s.saidSay(saidSessionKey(sid), wire, "ask")
+	if _, err := chat.DropAskIf(match.Tree, match.Name, match.Ask); err != nil {
+		s.logf("вопрос %s после передачи выбора: %v", answer.Anchor, err)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"way": "ask", "task": answer.Anchor, "wire": wire})
 }

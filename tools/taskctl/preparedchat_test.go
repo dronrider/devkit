@@ -185,3 +185,13 @@ func TestPreparedChatApplyAndReplay(t *testing.T) {
 		t.Fatalf("state %+v", view.State)
 	}
 }
+
+func TestPreparedPanelOutsideProjects(t *testing.T) {
+	root := t.TempDir()
+	env := func(k string) string {
+		return map[string]string{"DEVKIT_CHAT_SESSION_ID": "asdemo", "DEVKIT_CHAT_PROJECTS": "[]"}[k]
+	}
+	if _, err := cmdPreparedChatAsk(root, "XR-001", nil, askDeps{}, env); err == nil || !strings.Contains(err.Error(), "дашборд не видит") {
+		t.Fatalf("невидимая копия: %v", err)
+	}
+}

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -97,6 +98,22 @@ func preparedChatQuestion(root, anchor string, also []string) (chat.Question, er
 }
 
 func cmdPreparedChatAsk(root, anchor string, also []string, d askDeps, env func(string) string) (string, error) {
+	if raw := env("DEVKIT_CHAT_PROJECTS"); AskPanel(env) && raw != "" {
+		var projects []string
+		if err := json.Unmarshal([]byte(raw), &projects); err != nil {
+			return "", err
+		}
+		main, err := os.Stat(stage.MainRoot(root))
+		if err != nil {
+			return "", err
+		}
+		if !slices.ContainsFunc(projects, func(path string) bool {
+			info, err := os.Stat(path)
+			return err == nil && os.SameFile(main, info)
+		}) {
+			return "", fmt.Errorf("дашборд не видит %s. Сверьте исходник и разбор в проекте панели, повторите prepared ask из него. Проекты: %s", root, strings.Join(projects, ", "))
+		}
+	}
 	// Этот JSON уезжает спрашивающему агенту. Каждый показанный источник
 	// держится под тем же резервированием, что и клиент облака, включая
 	// основное дерево.

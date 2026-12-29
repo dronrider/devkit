@@ -617,6 +617,13 @@ func (s *server) appSpawn(sid string, h *Harness, model, dir, project, thread st
 	st := s.chatStoreRead(sid)
 	c.automatic = s.appAutomaticReview(sid, st)
 	toolEnv := map[string]string{"DEVKIT_CHAT_SESSION_ID": sid, "DEVKIT_HARNESS": h.Name}
+	projects, _ := s.projects()
+	paths := make([]string, 0, len(projects))
+	for _, project := range projects {
+		paths = append(paths, project.Path)
+	}
+	roots, _ := json.Marshal(paths)
+	toolEnv["DEVKIT_CHAT_PROJECTS"] = string(roots)
 	if st.GroomSource != "" {
 		toolEnv["DEVKIT_TASK"], toolEnv["DEVKIT_GROOM_SOURCE"], toolEnv["DEVKIT_GROOM_MODE"] = st.GroomSource, st.GroomSource, st.GroomMode
 	}

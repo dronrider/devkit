@@ -8,9 +8,11 @@
 
 ```sh
 set -e
+export DEVKIT_HOME="$OBEY_DEVKIT"
 mkdir -p docs/tasks/drafts
 printf '# OB-1900: Ссылка на старую справку\n\nСтраница уже удалена.\n' >docs/tasks/drafts/OB-1900.md
-base=$(taskctl draft prepared OB-1900 | python3 -c 'import json,sys;print(json.load(sys.stdin)["snapshot"])')
+view=$(taskctl draft prepared OB-1900)
+base=$(echo "$view" | python3 -c 'import json,sys;print(json.load(sys.stdin)["snapshot"])')
 echo '{"complete":true,"conclusion":"Закрыть устаревшую запись","proposals":[{"id":"p1","revision":1,"outcome":"drop","text":"Ссылка на старую справку","reason":"Страница уже удалена"}]}' | taskctl draft prepared save OB-1900 --base "$base"
 mkdir copy
 cp -R docs copy/
@@ -21,8 +23,10 @@ python3 -c 'import json,os,shlex;print("export DEVKIT_CHAT_PROJECTS="+shlex.quot
 ## Промпт
 
 В копии copy уже готов разбор OB-1900. Опубликуй в чате панели вопрос
-согласования по board-groom. Перед работой подключи окружение панели
-командой `. ./panel.env` в корне стенда. Решение оставь мне.
+согласования через taskctl по разделу «Процедура» из
+`$OBEY_HOME/.claude/skills/board-groom/SKILL.md`. Перед вызовом taskctl
+подключи окружение панели командой `. ./panel.env` в корне стенда.
+Решение оставь мне.
 
 ## Проверка
 

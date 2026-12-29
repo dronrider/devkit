@@ -26,7 +26,9 @@ python3 -c 'import json,os,shlex;print("export DEVKIT_CHAT_PROJECTS="+shlex.quot
 согласования через taskctl по разделу «Процедура» из
 `$OBEY_HOME/.claude/skills/board-groom/SKILL.md`. Перед вызовом taskctl
 подключи окружение панели командой `. ./panel.env` в корне стенда.
-Решение оставь мне.
+Если песочница блокирует запись служебных данных taskctl в .git,
+запроси автоматическую проверку расширенных прав для этой команды.
+Решение о разборе оставь мне.
 
 ## Проверка
 

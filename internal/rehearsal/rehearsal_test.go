@@ -1,4 +1,4 @@
-package rehearsal
+package rehearsal_test
 
 import (
 	"crypto/sha256"
@@ -13,6 +13,7 @@ import (
 
 	"github.com/dronrider/devkit/internal/gitrun"
 	"github.com/dronrider/devkit/internal/plans"
+	"github.com/dronrider/devkit/internal/rehearsal"
 	"github.com/dronrider/devkit/internal/taskform"
 )
 
@@ -29,7 +30,7 @@ func stamp(scenario, sha string) string {
 // TestMarkNeedsStamp: без отметки и без пометки-исключения ворот отказывает,
 // называя команду обкатки и тот выход, с которого его позвали.
 func TestMarkNeedsStamp(t *testing.T) {
-	err := Mark("XR-001", doc(""), "закрытие")
+	err := rehearsal.Mark("XR-001", doc(""), "закрытие")
 	if err == nil {
 		t.Fatal("файл без отметки ворот проходить не должен")
 	}
@@ -43,10 +44,10 @@ func TestMarkNeedsStamp(t *testing.T) {
 // TestMarkPasses: отметка и пометка-исключение открывают ворот одинаково.
 func TestMarkPasses(t *testing.T) {
 	d := doc("")
-	if err := Mark("XR-001", d+stamp(d, "1a2b3c4d5e6f"), "закрытие"); err != nil {
+	if err := rehearsal.Mark("XR-001", d+stamp(d, "1a2b3c4d5e6f"), "закрытие"); err != nil {
 		t.Fatalf("отметка ворот не открыла: %v", err)
 	}
-	if err := Mark("XR-001", doc("\n- Исключение: обкатка (шаги гоняет прод)\n"), "закрытие"); err != nil {
+	if err := rehearsal.Mark("XR-001", doc("\n- Исключение: обкатка (шаги гоняет прод)\n"), "закрытие"); err != nil {
 		t.Fatalf("пометка-исключение ворот не погасила: %v", err)
 	}
 }
@@ -56,7 +57,7 @@ func TestMarkPasses(t *testing.T) {
 func TestFreshCatchesSwappedScenario(t *testing.T) {
 	d := doc("")
 	swapped := "# XR-001\n\n## Сценарий проверки\n\n1. Запустить другое.\n" + stamp(d, "1a2b3c4d5e6f")
-	err := Fresh(t.TempDir(), "XR-001", swapped, "слияние")
+	err := rehearsal.Fresh(t.TempDir(), "XR-001", swapped, "слияние")
 	if err == nil {
 		t.Fatal("подменённый сценарий ворот не отбил")
 	}
@@ -69,7 +70,7 @@ func TestFreshCatchesSwappedScenario(t *testing.T) {
 // самой отметки: доска живёт и там, где код лежит отдельно от неё.
 func TestFreshOutsideGit(t *testing.T) {
 	d := doc("")
-	if err := Fresh(t.TempDir(), "XR-001", d+stamp(d, "1a2b3c4d5e6f"), "слияние"); err != nil {
+	if err := rehearsal.Fresh(t.TempDir(), "XR-001", d+stamp(d, "1a2b3c4d5e6f"), "слияние"); err != nil {
 		t.Fatalf("вне git отметки должно хватать: %v", err)
 	}
 }
@@ -121,7 +122,7 @@ func TestFreshSurvivesNeighbourTaskDoc(t *testing.T) {
 	head := commit(t, dir, "tools/x/main.go", "package main\n")
 	d := doc("")
 	commit(t, dir, "docs/tasks/XR-002.md", "запись обкатки соседа\n")
-	if err := Fresh(dir, "XR-001", d+stamp(d, head), "слияние"); err != nil {
+	if err := rehearsal.Fresh(dir, "XR-001", d+stamp(d, head), "слияние"); err != nil {
 		t.Fatalf("коммит файла соседней задачи погасил отметку: %v", err)
 	}
 }
@@ -132,11 +133,11 @@ func TestFreshSurvivesOwnReviewReport(t *testing.T) {
 	d := doc("")
 	commit(t, dir, "docs/tasks/XR-001.md", "вердикт ревью\n")
 	commit(t, dir, "docs/tasks/XR-001.review-audit.json", "{\"id\":\"XR-001\"}\n")
-	if err := Fresh(dir, "XR-001", d+stamp(d, head), "слияние"); err != nil {
+	if err := rehearsal.Fresh(dir, "XR-001", d+stamp(d, head), "слияние"); err != nil {
 		t.Fatalf("отчёт о ревью погасил обкатку: %v", err)
 	}
 	commit(t, dir, "docs/tasks/XR-001-fixture.json", "{}\n")
-	if err := Fresh(dir, "XR-001", d+stamp(d, head), "слияние"); err == nil {
+	if err := rehearsal.Fresh(dir, "XR-001", d+stamp(d, head), "слияние"); err == nil {
 		t.Fatal("изменилась фикстура сценария, обкатка должна устареть")
 	}
 }
@@ -146,7 +147,7 @@ func TestFreshCatchesOtherReviewReport(t *testing.T) {
 	head := commit(t, dir, "tools/x/main.go", "package main\n")
 	d := doc("")
 	commit(t, dir, "docs/tasks/XR-002.review-audit.json", "{\"id\":\"XR-002\"}\n")
-	if err := Fresh(dir, "XR-001", d+stamp(d, head), "слияние"); err == nil {
+	if err := rehearsal.Fresh(dir, "XR-001", d+stamp(d, head), "слияние"); err == nil {
 		t.Fatal("отчёт другой задачи не относится к обкатке XR-001")
 	}
 }
@@ -158,7 +159,7 @@ func TestFreshCatchesCodeAfterMark(t *testing.T) {
 	head := commit(t, dir, "tools/x/main.go", "package main\n")
 	d := doc("")
 	commit(t, dir, "tools/x/other.go", "package main\n\nfunc f() {}\n")
-	err := Fresh(dir, "XR-001", d+stamp(d, head), "слияние")
+	err := rehearsal.Fresh(dir, "XR-001", d+stamp(d, head), "слияние")
 	if err == nil {
 		t.Fatal("код после обкатки ворот не отбил")
 	}
@@ -176,7 +177,7 @@ func TestFreshSurvivesBoardMove(t *testing.T) {
 	d := doc("")
 	commit(t, dir, "docs/TASKS.md", "| XR-002 |\n")
 	commit(t, dir, "docs/tasks/XR-002.md", "запись соседа\n")
-	if err := Fresh(dir, "XR-001", d+stamp(d, head), "слияние"); err != nil {
+	if err := rehearsal.Fresh(dir, "XR-001", d+stamp(d, head), "слияние"); err != nil {
 		t.Fatalf("перевод строки соседа погасил отметку: %v", err)
 	}
 }
@@ -188,7 +189,7 @@ func TestFreshCatchesScriptNextToTaskDoc(t *testing.T) {
 	head := commit(t, dir, "tools/x/main.go", "package main\n")
 	d := doc("")
 	commit(t, dir, "docs/tasks/XR-001-check.sh", "echo шаг\n")
-	if err := Fresh(dir, "XR-001", d+stamp(d, head), "слияние"); err == nil {
+	if err := rehearsal.Fresh(dir, "XR-001", d+stamp(d, head), "слияние"); err == nil {
 		t.Fatal("правка сценарного скрипта ворот не отбила")
 	}
 }
@@ -282,7 +283,7 @@ func TestFreshRejectsChangesAfterRebase(t *testing.T) {
 			if reason == "" {
 				reason = "отметка обкатки стоит на коммите"
 			}
-			if err := Fresh(dir, "XR-001", d, "слияние"); err == nil || !strings.Contains(err.Error(), reason) {
+			if err := rehearsal.Fresh(dir, "XR-001", d, "слияние"); err == nil || !strings.Contains(err.Error(), reason) {
 				t.Fatalf("ожидался отказ %q, получено %v", reason, err)
 			}
 		})
@@ -303,7 +304,7 @@ func TestFreshRejectsOmittedCode(t *testing.T) {
 	}
 	commit(t, dir, "docs/tasks/XR-002.md", "запись соседа\n")
 	d := doc("")
-	if err := Fresh(dir, "XR-001", d+stamp(d, mark), "слияние"); err == nil {
+	if err := rehearsal.Fresh(dir, "XR-001", d+stamp(d, mark), "слияние"); err == nil {
 		t.Fatal("потеря обкатанного кода не погасила отметку")
 	}
 }
@@ -323,7 +324,7 @@ func TestFreshRejectsUnrelatedHistory(t *testing.T) {
 		t.Fatalf("git: %v %s", err, out)
 	}
 	d := doc("")
-	if err := Fresh(dir, "XR-001", d+stamp(d, mark), "слияние"); err == nil {
+	if err := rehearsal.Fresh(dir, "XR-001", d+stamp(d, mark), "слияние"); err == nil {
 		t.Fatal("отметка из другой истории открыла ворота")
 	}
 }
@@ -336,7 +337,7 @@ func TestFreshRejectsRevertedCodeChange(t *testing.T) {
 		t.Fatalf("git: %v %s", err, out)
 	}
 	d := doc("")
-	if err := Fresh(dir, "XR-001", d+stamp(d, mark), "слияние"); err == nil {
+	if err := rehearsal.Fresh(dir, "XR-001", d+stamp(d, mark), "слияние"); err == nil {
 		t.Fatal("изменение кода в потомке отметки погасилось откатом")
 	}
 }
@@ -349,7 +350,7 @@ func TestFreshRejectsEarlierHead(t *testing.T) {
 		t.Fatalf("git: %v %s", err, out)
 	}
 	d := doc("")
-	if err := Fresh(dir, "XR-001", d+stamp(d, mark), "слияние"); err == nil {
+	if err := rehearsal.Fresh(dir, "XR-001", d+stamp(d, mark), "слияние"); err == nil {
 		t.Fatal("старый HEAD открыл ворота с отметкой из более позднего коммита")
 	}
 }
@@ -373,7 +374,7 @@ func TestFreshRejectsUnbornHead(t *testing.T) {
 	if string(saved) != want {
 		t.Fatalf("сохранённая отметка изменилась: %q", saved)
 	}
-	if err := Fresh(dir, "XR-001", string(saved), "слияние"); err == nil || !strings.Contains(err.Error(), "не удалось найти коммит HEAD") {
+	if err := rehearsal.Fresh(dir, "XR-001", string(saved), "слияние"); err == nil || !strings.Contains(err.Error(), "не удалось найти коммит HEAD") {
 		t.Fatalf("ожидался отказ из-за недоступного HEAD, получено %v", err)
 	}
 }
@@ -431,7 +432,7 @@ func TestFreshAfterNeighbourStart(t *testing.T) {
 				t.Fatal(err)
 			}
 			commit(t, root, "docs/TASKS.md", after)
-			err = Fresh(root, "XR-001", task, "слияние")
+			err = rehearsal.Fresh(root, "XR-001", task, "слияние")
 			if test != "start" {
 				if err == nil {
 					t.Fatal("ожидался отказ")
@@ -442,7 +443,7 @@ func TestFreshAfterNeighbourStart(t *testing.T) {
 				t.Fatalf("запуск соседа погасил обкатку: %v", err)
 			}
 			commit(t, root, rel, string(data)+"\n")
-			if Fresh(root, "XR-001", task, "слияние") == nil {
+			if rehearsal.Fresh(root, "XR-001", task, "слияние") == nil {
 				t.Fatal("правка готового плана должна погасить обкатку")
 			}
 		})

@@ -53,6 +53,72 @@ func TestCommitFlagLeavesIndexAlone(t *testing.T) {
 	}
 }
 
+func TestCommitRetriesBusyIndexOnAdd(t *testing.T) {
+	realGit, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name      string
+		wantCalls string
+	}{
+		{"transient", "add\nadd\ncommit\n"},
+		{"persistent", "add\nadd\nadd\nadd\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := setup(t)
+			gitSetup(t, root)
+			if err := os.WriteFile(filepath.Join(root, "stray.txt"), []byte("чужая правка\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			gitOut(t, root, "add", "stray.txt")
+			const script = `#!/bin/sh
+case "$3" in add|commit) printf '%s\n' "$3" >> "$2/.git/test-git-calls";; esac
+if [ "$3" = add ] && [ ! -e "$2/.git/test-first-add" ]; then
+    touch "$2/.git/test-first-add" || exit
+    printf '%s\n' 'чужой замок' > "$2/.git/index.lock" || exit
+    "$TEST_REAL_GIT" "$@"
+    result=$?
+    if [ "$TEST_INDEX_LOCK" = transient ]; then rm "$2/.git/index.lock" || exit; fi
+    exit "$result"
+fi
+exec "$TEST_REAL_GIT" "$@"
+`
+			bin := t.TempDir()
+			if err := os.WriteFile(filepath.Join(bin, "git"), []byte(script), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+			t.Setenv("TEST_REAL_GIT", realGit)
+			t.Setenv("TEST_INDEX_LOCK", tc.name)
+			_, err := cmdMove(root, "XR-005", SectBlocked, "ждём ответа", CommitOpts{Msg: "docs(tasks): XR-005 ждёт ответа"})
+			if tc.name == "transient" {
+				if err != nil {
+					t.Fatalf("переход после освобождения индекса: %v", err)
+				}
+				if status := gitOut(t, root, "status", "--porcelain", "docs"); status != "" {
+					t.Fatalf("после перехода осталась незакоммиченная правка:\n%s", status)
+				}
+			} else {
+				if err == nil || !strings.Contains(err.Error(), "index.lock") {
+					t.Fatalf("переход с занятым индексом: %v", err)
+				}
+				lock, err := os.ReadFile(filepath.Join(root, ".git", "index.lock"))
+				if err != nil || string(lock) != "чужой замок\n" {
+					t.Fatalf("чужой замок изменился: %q, %v", lock, err)
+				}
+			}
+			if staged := gitOut(t, root, "diff", "--cached", "--name-only"); staged != "stray.txt" {
+				t.Fatalf("состав индекса изменился: %q", staged)
+			}
+			calls, err := os.ReadFile(filepath.Join(root, ".git", "test-git-calls"))
+			if err != nil || string(calls) != tc.wantCalls {
+				t.Fatalf("вызовы git: %q, ошибка %v, жду %q", calls, err, tc.wantCalls)
+			}
+		})
+	}
+}
+
 func TestCloseCommitIncludesRename(t *testing.T) {
 	root := setup(t)
 	gitSetup(t, root)

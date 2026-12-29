@@ -24,7 +24,7 @@ import (
 	"github.com/dronrider/devkit/internal/trace"
 )
 
-// gitRun это единственная дорога к git из taskctl: закрытый запрос учётки и
+// gitRun оборачивает обычные вызовы git из taskctl: закрытый запрос учётки и
 // предел времени на разговоре с remote живут в общем пакете (DK-697), и второй
 // копии списка переменных тут заводить незачем.
 func gitRun(root string, args ...string) (string, error) {
@@ -346,6 +346,23 @@ func (c CommitOpts) validate() error {
 	return nil
 }
 
+var addIndexLockBusy = regexp.MustCompile(`fatal: Unable to create '[^\r\n]*/index\.lock': File exists\.?(?:[\r\n)]|$)`)
+
+func addBoardPaths(root string, paths []string) error {
+	if _, err := gitrun.Timeout(); err != nil {
+		return err
+	}
+	args := append([]string{"add", "--"}, paths...)
+	const attempts = 4
+	for attempt := 1; ; attempt++ {
+		_, err := gitrun.RunRawEnv(root, args, []string{"LC_ALL=C"}, 0)
+		if err == nil || attempt == attempts || !addIndexLockBusy.MatchString(err.Error()) {
+			return err
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
 // apply возвращает хвост для сообщения команды («, коммит abc1234») либо
 // пустую строку, когда -m не передан.
 func (c CommitOpts) apply(root string, paths []string) (result string, finalErr error) {
@@ -414,7 +431,7 @@ func (c CommitOpts) apply(root string, paths []string) (result string, finalErr 
 				}
 			}
 			if len(addPaths) > 0 {
-				if _, err := git(append([]string{"add", "--"}, addPaths...)...); err != nil {
+				if err := addBoardPaths(root, addPaths); err != nil {
 					return "", err
 				}
 			}

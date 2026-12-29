@@ -10,7 +10,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/dronrider/devkit/internal/drafttx"
 	"github.com/dronrider/devkit/internal/merged"
+	"github.com/dronrider/devkit/internal/publication"
 	"github.com/dronrider/devkit/internal/sessions"
 	"github.com/dronrider/devkit/internal/taskform"
 )
@@ -119,6 +121,35 @@ func inRecord(rec []string, sha string) bool {
 	return false
 }
 
+func requireMergeRecordOnRetry(root, main, branch, id string) error {
+	if _, err := git(root, "merge-base", "--is-ancestor", branch, main); err != nil {
+		return nil
+	}
+	sha, err := git(root, "rev-parse", branch)
+	if err != nil {
+		return err
+	}
+	entries, err := git(root, "reflog", "show", "--format=%H%x09%gs", main)
+	if err != nil {
+		return err
+	}
+	fastForward := ": Fast-forward"
+	if !slices.Contains(strings.Split(entries, "\n"), sha+"\t"+mergeReflogAction(id)+fastForward) &&
+		!slices.Contains(strings.Split(entries, "\n"), sha+"\tmerge "+branch+fastForward) {
+		return nil
+	}
+	recorded, err := mergedShasAt(root, main, id)
+	if err != nil {
+		return err
+	}
+	if !inRecord(recorded, sha) {
+		return fmt.Errorf("ветка %s уже входит в %s, а в %s нет записи её вершины %s. "+
+			"Ветка сохранена. Найдите прежнюю вершину %s в git reflog и сверьте диапазон до %s перед восстановлением раздела «Выкат»",
+			branch, main, taskFileRel(id), sha, main, sha)
+	}
+	return nil
+}
+
 // mergeRecordPreflight берёт карточку из кандидата на слияние. Доска нужна
 // для ссылки на новую карточку и для перевода бескодовой задачи в Check.
 func mergeRecordPreflight(root, from, to, id string) (docsRange bool, err error) {
@@ -138,30 +169,78 @@ func mergeRecordPreflight(root, from, to, id string) (docsRange bool, err error)
 	return docsRange, requireCleanPaths(root, paths...)
 }
 
-// recordMerge дописывает в карточку коммиты слитого диапазона. Доску
-// добавляет только при создании карточки через taskctl file, который ставит
-// ссылку в строке. При отказе taskctl дописывает запись под простым заголовком.
+// recordMerge дописывает в карточку коммиты слитого диапазона. Для старой
+// строки без карточки создание файла и ссылку коммитит taskctl file.
 func recordMerge(root, id string, shas []string) (string, error) {
 	if len(shas) == 0 {
 		return "", nil
 	}
+	if _, err := os.Stat(taskFilePath(root, id)); os.IsNotExist(err) {
+		msg := fmt.Sprintf("docs(tasks): %s карточка для записи слияния", id)
+		out, err := exec.Command("taskctl", "-C", root, "file", id, "-m", msg, "--clean-commit").CombinedOutput()
+		if err != nil {
+			return "", fmt.Errorf("создание карточки %s: %w (%s)", id, err, strings.TrimSpace(string(out)))
+		}
+	}
 	card := taskFileRel(id)
+	lock, err := drafttx.Acquire(root)
+	if err != nil {
+		return "", err
+	}
+	defer func() {
+		if lock != nil {
+			lock.Close()
+		}
+	}()
+	branch, err := git(root, "symbolic-ref", "--short", "HEAD")
+	if err != nil {
+		return "", err
+	}
+	base, err := git(root, "rev-parse", "HEAD")
+	if err != nil {
+		return "", err
+	}
+	before, err := drafttx.Read(taskFilePath(root, id))
+	if err != nil {
+		return "", err
+	}
+	if !before.Exists {
+		return "", fmt.Errorf("карточка %s исчезла до записи слияния", card)
+	}
 	if err := requireCleanPaths(root, card); err != nil {
 		return "", err
 	}
-	paths := []string{card}
-	if _, err := os.Stat(taskFilePath(root, id)); os.IsNotExist(err) {
-		if err := requireCleanPaths(root, mergeBoardPath); err != nil {
-			return "", err
-		}
-		if err := exec.Command("taskctl", "-C", root, "file", id).Run(); err == nil {
-			paths = append(paths, mergeBoardPath)
-		}
-	}
-	if err := appendRecord(root, id, "слито: "+strings.Join(shas, ", ")); err != nil {
+	line := "- " + time.Now().Format("2006-01-02") + " слито: " + strings.Join(shas, ", ")
+	after := before
+	after.Data = []byte(appendToSection(string(before.Data), line))
+	changes := []drafttx.Change{{Path: card, Before: before, After: after}}
+	if err := lock.Apply(root, changes); err != nil {
 		return "", err
 	}
-	return commitPaths(root, fmt.Sprintf("docs(tasks): %s коммиты слияния", id), paths)
+	token, err := lock.BeginPublication()
+	if err != nil {
+		return "", err
+	}
+	closeErr := lock.Close()
+	lock = nil
+	if closeErr != nil {
+		return "", errors.Join(closeErr, drafttx.FinishPublication(root, token))
+	}
+	hash, err := publishMergeRecord(root, id, branch, base, changes)
+	if err := errors.Join(err, drafttx.FinishPublication(root, token)); err != nil {
+		return "", err
+	}
+	return git(root, "rev-parse", "--short", hash)
+}
+
+func publishMergeRecord(root, id, branch, base string, changes []drafttx.Change) (string, error) {
+	unlock, err := publication.LockLocal(root)
+	if err != nil {
+		return "", err
+	}
+	defer unlock()
+	msg := fmt.Sprintf("docs(tasks): %s коммиты слияния", id)
+	return drafttx.CommitSnapshot(root, msg, branch, base, changes)
 }
 
 // Пометки о переводе в Check после выката. Строка «выкачено» без перевода это

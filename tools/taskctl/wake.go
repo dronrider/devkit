@@ -183,8 +183,8 @@ func parkedWaiters(root string, b *Board, arch *Archive) ([]waiter, []string) {
 // метит голову, поднятую без человека (DK-847), quiet гасит отчёт, когда будить
 // некого.
 type wakeOpts struct {
-	start                       string
-	commit, push, hidden, quiet bool
+	start                                    string
+	commit, push, hidden, quiet, cleanCommit bool
 }
 
 // raiseHead поднимает голову строки лестницей `taskctl run`. Тесты подменяют её
@@ -347,7 +347,7 @@ func wakeRow(root string, w waiter, o wakeOpts) (string, bool) {
 	if row.Sect != to {
 		var commit CommitOpts
 		if o.commit {
-			commit = CommitOpts{Msg: fmt.Sprintf("docs(tasks): %s %s", w.ID, wakeWords(w.Class)), Push: o.push}
+			commit = CommitOpts{Msg: fmt.Sprintf("docs(tasks): %s %s", w.ID, wakeWords(w.Class)), Push: o.push, cleanCommit: o.cleanCommit}
 		}
 		if _, err := moveTask(root, w.ID, to, "", commit, moveContext{start: o.start, beforeWrite: beforeWrite}); err != nil {
 			return fmt.Sprintf("%s: %s, а строка из %s не вышла: %v", w.ID, w.cause(), row.Sect, err), false
@@ -511,6 +511,9 @@ func namedWaiter(b *Board, id string) waiter {
 // сторожке, он читает вход разговора). Второй возврат это признак, что
 // какая-то строка осталась стоять.
 func cmdWake(root string, ids []string, o wakeOpts) (string, bool, error) {
+	if o.cleanCommit && (!o.commit || o.push) {
+		return "", false, fmt.Errorf("--clean-commit требует локальных коммитов")
+	}
 	if o.push && !o.commit {
 		return "", false, fmt.Errorf("--push без коммита не имеет смысла")
 	}

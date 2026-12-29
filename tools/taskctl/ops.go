@@ -325,6 +325,8 @@ func allocIDChecked(root string, b *Board, a *Archive, drafts []Draft, check fun
 type CommitOpts struct {
 	Msg               string
 	Push              bool
+	cleanCommit       bool
+	cleanSnapshot     *boardCommitSnapshot
 	uiCapture         *uiCaptureCommit
 	originalDraftPath string
 	requireRepeated   bool
@@ -333,6 +335,9 @@ type CommitOpts struct {
 // validate зовётся до первой записи на диск, чтобы кривая пара флагов не
 // оставляла доску изменённой, но не закоммиченной.
 func (c CommitOpts) validate() error {
+	if c.cleanCommit && (c.Msg == "" || c.Push) {
+		return fmt.Errorf("--clean-commit требует локального коммита с -m")
+	}
 	if c.Push && c.Msg == "" {
 		return fmt.Errorf("--push работает только вместе с -m")
 	}
@@ -371,6 +376,11 @@ func (c CommitOpts) apply(root string, paths []string) (result string, finalErr 
 	}
 	if c.Msg == "" {
 		return "", nil
+	}
+	if c.cleanSnapshot != nil && cliTx != nil {
+		if err := c.cleanSnapshot.capture(root, paths); err != nil {
+			return "", err
+		}
 	}
 	if cliQueuePublication(root, paths, c) {
 		return "", nil
@@ -415,6 +425,14 @@ func (c CommitOpts) apply(root string, paths []string) (result string, finalErr 
 			return "", err
 		}
 		defer unlock()
+		if c.cleanSnapshot != nil {
+			snapshot := c.cleanSnapshot
+			hash, err := drafttx.CommitSnapshot(root, c.Msg, snapshot.branch, snapshot.base, snapshot.changes)
+			if err != nil {
+				return "", err
+			}
+			return git("rev-parse", "--short", hash)
+		}
 		if c.uiCapture != nil {
 			if err := c.uiCapture.commit(root, c.Msg, paths); err != nil {
 				return "", err
@@ -781,7 +799,7 @@ func moveTask(root, id, target, reason string, c CommitOpts, context moveContext
 	if err := boardGuard(root, "move"); err != nil {
 		return "", err
 	}
-	b, err := LoadBoard(boardPath(root))
+	b, err := c.loadBoardForCommit(root, id, normalizeStatus(target) == SectInProgress)
 	if err != nil {
 		return "", err
 	}
@@ -844,6 +862,9 @@ func moveTask(root, id, target, reason string, c CommitOpts, context moveContext
 	admission, err := moveUIAdmission(root, context.start, id, target)
 	if err != nil {
 		return "", err
+	}
+	if c.cleanCommit && admission.NeedsImplementationReceipt() {
+		return "", fmt.Errorf("для %s нужна квитанция UI, перевод выполнит штатный обход ждущих", id)
 	}
 	if target == SectCheck {
 		if err := checkGate(root, row); err != nil {

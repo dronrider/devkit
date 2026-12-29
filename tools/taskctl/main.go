@@ -815,6 +815,7 @@ func main() {
 		dry := fs.Bool("dry-run", false, "прогнать ворота перевода и ничего не менять")
 		var c CommitOpts
 		commitFlags(fs, &c)
+		fs.BoolVar(&c.cleanCommit, "clean-commit", false, "коммитить снимок чистых файлов доски")
 		pos := frame.ParseArgs(fs, args[1:])
 		needArgs(pos, 2, 2, "move <ID> <статус> [--reason ...] [--dry-run]")
 		if !*dry {
@@ -1077,6 +1078,7 @@ func main() {
 			dir := fs.String("C", gdir, "стартовая директория")
 			var c CommitOpts
 			commitFlags(fs, &c)
+			fs.BoolVar(&c.cleanCommit, "clean-commit", false, "коммитить снимок чистых файлов доски")
 			pos := frame.ParseArgs(fs, args[1:])
 			needArgs(pos, 1, 1, "file <ID>")
 			msg, err = cmdFile(root(*dir), pos[0], c)
@@ -1194,9 +1196,10 @@ func main() {
 		dir := fs.String("C", gdir, "стартовая директория")
 		push := fs.Bool("push", false, "запушить коммиты доски")
 		noCommit := fs.Bool("no-commit", false, "не коммитить перевод строк")
+		cleanCommit := fs.Bool("clean-commit", false, "коммитить снимок чистых файлов доски")
 		quiet := fs.Bool("quiet", false, "молчать, когда будить некого")
 		pos := frame.ParseArgs(fs, args[1:])
-		out, failed, werr := cmdWake(root(*dir), pos, wakeOpts{start: *dir, commit: !*noCommit, push: *push, quiet: *quiet})
+		out, failed, werr := cmdWake(root(*dir), pos, wakeOpts{start: *dir, commit: !*noCommit, push: *push, quiet: *quiet, cleanCommit: *cleanCommit})
 		if werr != nil {
 			fail(werr)
 		}

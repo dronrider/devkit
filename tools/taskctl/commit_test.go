@@ -53,6 +53,71 @@ func TestCommitFlagLeavesIndexAlone(t *testing.T) {
 	}
 }
 
+func TestCleanBoardCommitPreservesLateForeignEdit(t *testing.T) {
+	bin := buildTaskctl(t)
+	realGit, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name string
+		args []string
+		card string
+	}{
+		{name: "file", args: []string{"file", "XR-004"}, card: "docs/tasks/XR-004.md"},
+		{name: "move", args: []string{"move", "XR-005", "check"}, card: "docs/tasks/XR-005.md"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := setup(t)
+			if tc.name == "file" {
+				if err := os.Remove(filepath.Join(root, tc.card)); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				card := "# XR-005\n" + fixtureTaskBody + "\n## Ход работы\n\n- Исключение: обкатка (тест поздней правки).\n" + fixtureScenario
+				if err := os.WriteFile(filepath.Join(root, tc.card), []byte(card), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			gitSetup(t, root)
+			if err := os.WriteFile(filepath.Join(root, "stray.txt"), []byte("чужой индекс\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			gitOut(t, root, "add", "stray.txt")
+			wrapper := t.TempDir()
+			script := `#!/bin/sh
+if [ "$3" = commit ]; then
+    printf '%s\n' '<!-- late foreign change -->' >> "$2/docs/TASKS.md" || exit
+fi
+exec "$TEST_REAL_GIT" "$@"
+`
+			if err := os.WriteFile(filepath.Join(wrapper, "git"), []byte(script), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("PATH", wrapper+string(os.PathListSeparator)+os.Getenv("PATH"))
+			t.Setenv("TEST_REAL_GIT", realGit)
+			args := append([]string{"-C", root}, tc.args...)
+			args = append(args, "-m", "docs(tasks): проверка снимка", "--clean-commit")
+			if out, err := exec.Command(bin, args...).CombinedOutput(); err != nil {
+				t.Fatalf("taskctl %s: %v\n%s", tc.name, err, out)
+			}
+			const marker = "<!-- late foreign change -->"
+			if files := gitOut(t, root, "show", "--name-only", "--pretty="); files != "docs/TASKS.md\n"+tc.card {
+				t.Errorf("состав коммита: %s", files)
+			}
+			if got := gitOut(t, root, "show", "HEAD:docs/TASKS.md"); strings.Contains(got, marker) {
+				t.Errorf("чужая правка попала в коммит: %s", got)
+			}
+			if got := gitOut(t, root, "diff", "--cached", "--name-only"); got != "stray.txt" {
+				t.Errorf("чужой индекс изменился: %s", got)
+			}
+			if got, err := os.ReadFile(boardPath(root)); err != nil || !strings.Contains(string(got), marker) {
+				t.Errorf("поздняя чужая правка потерялась: %q, %v", got, err)
+			}
+		})
+	}
+}
+
 func TestCommitRetriesBusyIndexOnAdd(t *testing.T) {
 	realGit, err := exec.LookPath("git")
 	if err != nil {

@@ -2,6 +2,7 @@ package main
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -108,6 +109,61 @@ func TestMergeRecordRefusesDirtyBoardBeforeDocsFastForward(t *testing.T) {
 	}
 	if got, err := os.ReadFile(filepath.Join(root, board)); err != nil || string(got) != working {
 		t.Errorf("доска в рабочем дереве изменилась: %q, %v", got, err)
+	}
+}
+
+func TestMergeRecordRefusesFastForwardWithoutRecord(t *testing.T) {
+	t.Parallel()
+	root, _ := setup(t, rowInProg, "")
+	branchWithFix(t, root)
+	branch := gitT(t, root, "rev-parse", "HEAD")
+	gitT(t, root, "checkout", "main")
+	gitT(t, root, "merge", "--ff-only", "xr-001-fix")
+	gitT(t, root, "checkout", "xr-001-fix")
+
+	if _, err := cmdMerge(root, MergeParams{ID: "XR-001", Test: "true"}); err == nil ||
+		!strings.Contains(err.Error(), "git reflog") || !strings.Contains(err.Error(), branch) {
+		t.Fatalf("ожидал подсказку по восстановлению записи слияния, получил %v", err)
+	}
+	if got := gitT(t, root, "rev-parse", "xr-001-fix"); got != branch {
+		t.Errorf("ветка задачи сдвинулась с %s на %s", branch, got)
+	}
+}
+
+func TestMergeRecordPreservesLateCardEdit(t *testing.T) {
+	root, _ := setup(t, rowInProg, "")
+	realGit, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const card = "docs/tasks/XR-001.md"
+	const marker = "Незавершённая поздняя правка карточки."
+	sha := gitT(t, root, "rev-parse", "--short", "HEAD")
+	bin := t.TempDir()
+	script := `#!/bin/sh
+if [ "$3" = commit ]; then
+    printf '\n%s\n' '` + marker + `' >> "$2/` + card + `" || exit
+fi
+exec "$TEST_REAL_GIT" "$@"
+`
+	write(t, bin, "git", script)
+	if err := os.Chmod(filepath.Join(bin, "git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("TEST_REAL_GIT", realGit)
+
+	if _, err := recordMerge(root, "XR-001", []string{sha}); err != nil {
+		t.Fatal(err)
+	}
+	if doc := gitT(t, root, "show", "HEAD:"+card); strings.Contains(doc, marker) || !strings.Contains(doc, "слито: "+sha) {
+		t.Errorf("в коммите неверное содержимое карточки: %s", doc)
+	}
+	if got := gitT(t, root, "diff", "--cached", "--name-only"); got != "" {
+		t.Errorf("индекс разошёлся с коммитом: %s", got)
+	}
+	if got, err := os.ReadFile(filepath.Join(root, card)); err != nil || !strings.Contains(string(got), marker) {
+		t.Errorf("поздняя правка потерялась: %q, %v", got, err)
 	}
 }
 

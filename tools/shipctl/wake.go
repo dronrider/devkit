@@ -24,7 +24,7 @@ const wakeTimeout = 3 * time.Minute
 // wakeNote обходит ждущих и возвращает строки для отчёта merge. Пусто, когда
 // будить некого. Провал обхода слияние не роняет: слова идут в отчёт, а строку
 // следующим заходом поднимет тик сторожка.
-func wakeNote(root string, push bool) string {
+func wakeNote(root string) string {
 	if err := requireCleanPaths(root, mergeBoardPath, ":(glob)docs/tasks/*.md"); err != nil {
 		return "обход ждущих отложен до чистой доски и карточек. Его повторит тик сторожка. " + err.Error()
 	}
@@ -32,10 +32,7 @@ func wakeNote(root string, push bool) string {
 	if err != nil {
 		return "ждущих слияния не обошёл: taskctl не нашёлся в PATH, их поднимет тик сторожка либо `taskctl wake`"
 	}
-	args := []string{"-C", root, "wake", "--quiet"}
-	if push {
-		args = append(args, "--push")
-	}
+	args := []string{"-C", root, "wake", "--quiet", "--clean-commit"}
 	ctx, cancel := context.WithTimeout(context.Background(), wakeTimeout)
 	defer cancel()
 	out, err := exec.CommandContext(ctx, bin, args...).CombinedOutput()

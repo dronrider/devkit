@@ -373,8 +373,9 @@ func requireCleanScoped(root string, taskPaths []string) error {
 		cmdoutFrame(root, "git-status", strings.Join(hit, "\n")))
 }
 
-func taskMove(root, id, target string) (string, error) {
-	out, err := exec.Command("taskctl", "-C", root, "move", id, target).CombinedOutput()
+func taskMove(root, id, target string, flags ...string) (string, error) {
+	args := append([]string{"-C", root, "move", id, target}, flags...)
+	out, err := exec.Command("taskctl", args...).CombinedOutput()
 	if err != nil {
 		return "", fmt.Errorf("taskctl move: %v (%s)", err, strings.TrimSpace(string(out)))
 	}
@@ -1198,6 +1199,9 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 		// ID переданной задачи. Ветка задачи называется по ID (RULES.board.md).
 		return "", fmt.Errorf("стоишь на %s, а сливается %s: перейти на ветку задачи и повторить", branch, p.ID)
 	}
+	if err := requireMergeRecordOnRetry(root, main, branch, p.ID); err != nil {
+		return "", err
+	}
 	if err := failureGate(b, p.ID); err != nil {
 		return "", err
 	}
@@ -1440,13 +1444,11 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 		msg = append(msg, recNote)
 	}
 	if docsRange {
-		if err := requireCleanPaths(root, mergeBoardPath, taskFileRel(p.ID)); err != nil {
+		subject := fmt.Sprintf("docs(tasks): %s в Check", p.ID)
+		if _, err := taskMove(root, p.ID, "check", "-m", subject, "--clean-commit"); err != nil {
 			return "", fmt.Errorf("слито, но доска не переведена: %w", err)
 		}
-		if _, err := taskMove(root, p.ID, "check"); err != nil {
-			return "", fmt.Errorf("слито, но доска не переведена: %v", err)
-		}
-		hash, err := commitBoard(root, fmt.Sprintf("docs(tasks): %s в Check", p.ID), p.ID)
+		hash, err := git(root, "rev-parse", "--short", "HEAD")
 		if err != nil {
 			return "", err
 		}
@@ -1470,7 +1472,7 @@ func cmdMerge(root string, p MergeParams) (string, error) {
 			msg = append(msg, "очередь занята: "+strings.Join(busy, ", ")+"; она удерживает публикацию и выкат")
 		}
 	}
-	if note := wakeNote(root, false); note != "" {
+	if note := wakeNote(root); note != "" {
 		msg = append(msg, note)
 	}
 	if note := syncWindowTree(root, main); note != "" {
@@ -2037,6 +2039,19 @@ func rangeDocsOnly(root, from, to string) (bool, error) {
 // меняется быстрее, чем идёт слияние, и повторять его бесконечно бессмысленно.
 const catchUpLimit = 3
 
+func mergeReflogAction(id string) string {
+	return "shipctl merge " + id
+}
+
+func mergeFastForward(root, candidate, id string) (string, error) {
+	limit, err := gitrun.Timeout()
+	if err != nil {
+		return "", err
+	}
+	return gitrun.RunRawEnv(root, []string{"merge", "--ff-only", candidate},
+		[]string{"GIT_REFLOG_ACTION=" + mergeReflogAction(id)}, limit)
+}
+
 // ffCatchUp уводит main на ветку fast-forward, переживая коммиты доски, легшие
 // в main за время прогона тестов: такой коммит идёт мимо замка конвейера
 // (его кладёт taskctl соседней сессии) и оставляет ветку позади. Пока уехавшее
@@ -2055,11 +2070,11 @@ func ffCatchUp(root, workDir, wt, main, branch, id string) (string, int, error) 
 		if _, err := mergeRecordPreflight(root, preSha, branch, id); err != nil {
 			return "", catchUps, err
 		}
-		out, ffErr := git(root, "merge", "--ff-only", branch)
+		out, ffErr := mergeFastForward(root, branch, id)
 		if ffErr == nil {
 			return preSha, catchUps, nil
 		}
-		refused := fmt.Errorf("fast-forward не прошёл:\n%s", cmdoutFrame(root, "git-merge", out))
+		refused := fmt.Errorf("fast-forward не прошёл:\n%s", cmdoutFrame(root, "git-merge", strings.TrimSpace(out+"\n"+ffErr.Error())))
 		if catchUps == catchUpLimit {
 			return "", catchUps, fmt.Errorf("%v\nдоборов ребейза сделано %d, main меняется быстрее, чем идёт слияние: повторить merge", refused, catchUps)
 		}

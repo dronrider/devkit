@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/dronrider/devkit/internal/drafttx"
 	"github.com/dronrider/devkit/internal/taskform"
 )
 
@@ -125,7 +126,7 @@ func cmdFile(root, id string, c CommitOpts) (string, error) {
 	if err := boardGuard(root, "file"); err != nil {
 		return "", err
 	}
-	b, err := LoadBoard(boardPath(root))
+	b, err := c.loadBoardForCommit(root, id, false)
 	if err != nil {
 		return "", err
 	}
@@ -157,10 +158,20 @@ func cmdFile(root, id string, c CommitOpts) (string, error) {
 			done = append(done, "раздел «Ход работы» дописан по форме")
 		}
 	}
+	paths := []string{filepath.Join("docs", rel)}
+	if !c.cleanCommit {
+		paths = append([]string{boardPath("")}, paths...)
+	}
 	if want := fmt.Sprintf("[%s](%s)", rel, rel); row.Link != want {
 		row.Link = want
 		b.updateLine(row.LineIdx, formatRow(row))
-		if err := b.Save(); err != nil {
+		if c.cleanSnapshot != nil {
+			change := c.cleanSnapshot.boardChange(b)
+			if err := cliTx.Apply(root, []drafttx.Change{change}); err != nil {
+				return "", err
+			}
+			paths = append([]string{boardPath("")}, paths...)
+		} else if err := b.Save(); err != nil {
 			return "", err
 		}
 		done = append(done, "ссылка в строке обновлена")
@@ -168,7 +179,7 @@ func cmdFile(root, id string, c CommitOpts) (string, error) {
 	if len(done) == 0 {
 		return fmt.Sprintf("у %s уже есть и файл, и ссылка на него", id), nil
 	}
-	tail, err := c.apply(root, []string{filepath.Join("docs", "TASKS.md"), filepath.Join("docs", rel)})
+	tail, err := c.apply(root, paths)
 	if err != nil {
 		return "", err
 	}

@@ -335,7 +335,9 @@ func saveMove(root, id string, board *Board, plan *plans.Snapshot, admission uig
 		after.Data = []byte(next)
 		changes = append(changes, drafttx.Change{Path: cardPath, Before: before, After: after})
 	}
-	if board != nil && (plan != nil || len(changes) != 0) {
+	if commit.cleanSnapshot != nil {
+		changes = append(changes, commit.cleanSnapshot.boardChange(board))
+	} else if board != nil && (plan != nil || len(changes) != 0) {
 		before, err := drafttx.Read(board.Path)
 		if err != nil {
 			return "", err

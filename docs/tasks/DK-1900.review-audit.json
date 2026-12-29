@@ -12,9 +12,9 @@
       "tools/dashboard/chatproposal.go:265 сохраняет чтение обычной квитанции как на базе, tools/dashboard/appchat.go:835 сохраняет обычный старт чата."
     ]
   },
-  "base_sha": "8f8b5d077dfe30764f3e0d4a231461723d05ec86",
-  "code_hash": "dc2f8f682f2924c45c04350c375f0c6c3dd40e2b203e675c036d1f1c30fc67a7",
-  "head_sha": "a20958dd03c499c76063da25e26ed63810ff4505",
+  "base_sha": "1aab8ceee6c4e2f454e2c37984d895f57e6deab4",
+  "code_hash": "30427cb66994aeb9de7bf186a73495fc5c591e5a5ce93cdbbb6af9f007512f05",
+  "head_sha": "062717983b24d7164068588754913db6e7adfa4c",
   "id": "DK-1900",
   "rules": [
     {
@@ -5811,14 +5811,235 @@
   ],
   "static_review": {
     "checker": "4c6227f95ee62d57a7ffa9b71022a860143a62783bf642e28c2b3181f93ac3aa",
+    "code": "30427cb66994aeb9de7bf186a73495fc5c591e5a5ce93cdbbb6af9f007512f05",
     "config": "c1bd071ca69efc4c8b3864d9958e131eade850f493ae98b4f464a0be548545aa",
-    "head": "a20958dd03c499c76063da25e26ed63810ff4505",
-    "code": "dc2f8f682f2924c45c04350c375f0c6c3dd40e2b203e675c036d1f1c30fc67a7",
+    "head": "062717983b24d7164068588754913db6e7adfa4c",
     "packages": {
       "tools/dashboard": "",
       "tools/taskctl": ""
     }
   },
   "task_hash": "cf3b6e99ecfd520234d6082ac08c8563a95800076ff26847ab2917b16ffaf4f0",
-  "version": 1
+  "version": 1,
+  "refresh": {
+    "checks": [
+      {
+        "check": "meaning",
+        "object": "tools/dashboard/appchat.go:601#server.appSpawn",
+        "reason": "Изменились база, постановка или правила.",
+        "result": "recheck"
+      },
+      {
+        "check": "result",
+        "object": "tools/dashboard/appchat.go:601#server.appSpawn",
+        "reason": "Изменились база, постановка или правила.",
+        "result": "recheck"
+      },
+      {
+        "check": "writes",
+        "object": "tools/dashboard/appchat.go:601#server.appSpawn",
+        "reason": "Изменились база, постановка или правила.",
+        "result": "recheck"
+      },
+      {
+        "check": "meaning",
+        "object": "tools/dashboard/appchat.go:834#server.appSend",
+        "reason": "Изменились база, постановка или правила.",
+        "result": "recheck"
+      },
+      {
+        "check": "result",
+        "object": "tools/dashboard/appchat.go:834#server.appSend",
+        "reason": "Изменились база, постановка или правила.",
+        "result": "recheck"
+      },
+      {
+        "check": "writes",
+        "object": "tools/dashboard/appchat.go:834#server.appSend",
+        "reason": "Изменились база, постановка или правила.",
+        "result": "recheck"
+      },
+      {
+        "check": "meaning",
+        "object": "tools/dashboard/appchat.go:838#server.appSendTracked",
+        "reason": "Изменились база, постановка или правила.",
+        "result": "recheck"
+      },
+      {
+        "check": "result",
+        "object": "tools/dashboard/appchat.go:838#server.appSendTracked",
+        "reason": "Изменились база, постановка или правила.",
+        "result": "recheck"
+      },
+      {
+        "check": "writes",
+        "object": "tools/dashboard/appchat.go:838#server.appSendTracked",
+        "reason": "Изменились база, постановка или правила.",
+        "result": "recheck"
+      },
+      {
+        "check": "meaning",
+        "object": "tools/dashboard/appchat.go:1946#server.appCarrier",
+        "reason": "Изменились база, постановка или правила.",
+        "result": "recheck"
+      },
+      {
+        "check": "result",
+        "object": "tools/dashboard/appchat.go:1946#server.appCarrier",
+        "reason": "Изменились база, постановка или правила.",
+        "result": "recheck"
+      },
+      {
+        "check": "writes",
+        "object": "tools/dashboard/appchat.go:1946#server.appCarrier",
+        "reason": "Изменились база, постановка или правила.",
+        "result": "recheck"
+      },
+      {
+        "check": "meaning",
+        "object": "tools/dashboard/appchat.go:1974#server.appCarrierTurn",
+        "reason": "Изменились база, постановка или правила.",
+        "result": "recheck"
+      },
+      {
+        "check": "result",
+        "object": "tools/dashboard/appchat.go:1974#server.appCarrierTurn",
+        "reason": "Изменились база, постановка или правила.",
+        "result": "recheck"
+      },
+      {
+        "check": "writes",
+        "object": "tools/dashboard/appchat.go:1974#server.appCarrierTurn",
+        "reason": "Изменились база, постановка или правила.",
+        "result": "recheck"
+      },
+      {
+        "check": "meaning",
+        "object": "tools/dashboard/appchat_test.go:1268#TestAppChatApprovalPolicy",
+        "reason": "Изменились база, постановка или правила.",
+        "result": "recheck"
+      },
+      {
+        "check": "result",
+        "object": "tools/dashboard/appchat_test.go:1268#TestAppChatApprovalPolicy",
+        "reason": "Изменились база, постановка или правила.",
+        "result": "recheck"
+      },
+      {
+        "check": "writes",
+        "object": "tools/dashboard/appchat_test.go:1268#TestAppChatApprovalPolicy",
+        "reason": "Изменились база, постановка или правила.",
+        "result": "recheck"
+      },
+      {
+        "check": "meaning",
+        "object": "tools/dashboard/appchat_test.go:1404#TestAppGroomPreparedAgreement",
+        "reason": "Изменились база, постановка или правила.",
+        "result": "recheck"
+      },
+      {
+        "check": "result",
+        "object": "tools/dashboard/appchat_test.go:1404#TestAppGroomPreparedAgreement",
+        "reason": "Изменились база, постановка или правила.",
+        "result": "recheck"
+      },
+      {
+        "check": "writes",
+        "object": "tools/dashboard/appchat_test.go:1404#TestAppGroomPreparedAgreement",
+        "reason": "Изменились база, постановка или правила.",
+        "result": "recheck"
+      },
+      {
+        "check": "meaning",
+        "object": "tools/dashboard/chatproposal.go:111#server.handleProposalSay",
+        "reason": "Изменились база, постановка или правила.",
+        "result": "recheck"
+      },
+      {
+        "check": "result",
+        "object": "tools/dashboard/chatproposal.go:111#server.handleProposalSay",
+        "reason": "Изменились база, постановка или правила.",
+        "result": "recheck"
+      },
+      {
+        "check": "writes",
+        "object": "tools/dashboard/chatproposal.go:111#server.handleProposalSay",
+        "reason": "Изменились база, постановка или правила.",
+        "result": "recheck"
+      },
+      {
+        "check": "meaning",
+        "object": "tools/dashboard/chatproposal.go:440#dirtyBoardRefusal",
+        "reason": "Изменились база, постановка или правила.",
+        "result": "recheck"
+      },
+      {
+        "check": "result",
+        "object": "tools/dashboard/chatproposal.go:440#dirtyBoardRefusal",
+        "reason": "Изменились база, постановка или правила.",
+        "result": "recheck"
+      },
+      {
+        "check": "writes",
+        "object": "tools/dashboard/chatproposal.go:440#dirtyBoardRefusal",
+        "reason": "Изменились база, постановка или правила.",
+        "result": "recheck"
+      },
+      {
+        "check": "meaning",
+        "object": "tools/dashboard/chatproposal.go:450#server.forwardDeferredAnswer",
+        "reason": "Изменились база, постановка или правила.",
+        "result": "recheck"
+      },
+      {
+        "check": "result",
+        "object": "tools/dashboard/chatproposal.go:450#server.forwardDeferredAnswer",
+        "reason": "Изменились база, постановка или правила.",
+        "result": "recheck"
+      },
+      {
+        "check": "writes",
+        "object": "tools/dashboard/chatproposal.go:450#server.forwardDeferredAnswer",
+        "reason": "Изменились база, постановка или правила.",
+        "result": "recheck"
+      },
+      {
+        "check": "meaning",
+        "object": "tools/taskctl/preparedchat.go:100#cmdPreparedChatAsk",
+        "reason": "Изменились база, постановка или правила.",
+        "result": "recheck"
+      },
+      {
+        "check": "result",
+        "object": "tools/taskctl/preparedchat.go:100#cmdPreparedChatAsk",
+        "reason": "Изменились база, постановка или правила.",
+        "result": "recheck"
+      },
+      {
+        "check": "writes",
+        "object": "tools/taskctl/preparedchat.go:100#cmdPreparedChatAsk",
+        "reason": "Изменились база, постановка или правила.",
+        "result": "recheck"
+      },
+      {
+        "check": "meaning",
+        "object": "tools/taskctl/preparedchat_test.go:189#TestPreparedPanelOutsideProjects",
+        "reason": "Изменились база, постановка или правила.",
+        "result": "recheck"
+      },
+      {
+        "check": "result",
+        "object": "tools/taskctl/preparedchat_test.go:189#TestPreparedPanelOutsideProjects",
+        "reason": "Изменились база, постановка или правила.",
+        "result": "recheck"
+      },
+      {
+        "check": "writes",
+        "object": "tools/taskctl/preparedchat_test.go:189#TestPreparedPanelOutsideProjects",
+        "reason": "Изменились база, постановка или правила.",
+        "result": "recheck"
+      }
+    ],
+    "previous_sha": "a20958dd03c499c76063da25e26ed63810ff4505"
+  }
 }

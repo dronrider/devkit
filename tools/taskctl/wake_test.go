@@ -615,6 +615,30 @@ exec "$TEST_REAL_GIT" "$@"
 			if saved, ok := chat.ReadAsk(ask); !ok || saved.From != SectBacklog {
 				t.Errorf("вопрос должен остаться на диске: %+v", saved)
 			}
+			if action == "reject" {
+				if got := sectOf(t, root, "XR-005"); got != SectBlocked {
+					t.Errorf("отказ сдвинул строку в %s", got)
+				}
+				if got := gitOut(t, root, "status", "--porcelain", "--", "docs"); got != "" {
+					t.Errorf("отказ оставил правки: %s", got)
+				}
+				t.Setenv("TEST_ACTION", "retry")
+				if out, err := exec.Command(bin, "-C", root, "wake", "XR-005", "--clean-commit").CombinedOutput(); err != nil {
+					t.Fatalf("повтор пробуждения: %v\n%s", err, out)
+				}
+				if got := sectOf(t, root, "XR-005"); got != SectBacklog {
+					t.Errorf("повтор не вернул строку в Backlog, она в %s", got)
+				}
+				if _, err := os.Stat(ask); !os.IsNotExist(err) {
+					t.Errorf("успешный повтор оставил вопрос: %v", err)
+				}
+				if got := gitOut(t, root, "status", "--porcelain", "--", "docs"); got != "" {
+					t.Errorf("повтор оставил правки: %s", got)
+				}
+				if gitOut(t, root, "rev-parse", "HEAD") == base {
+					t.Error("повтор не записал коммит")
+				}
+			}
 		})
 	}
 }

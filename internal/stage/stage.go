@@ -9,6 +9,7 @@ package stage
 
 import (
 	"crypto/rand"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -967,6 +968,9 @@ func Flush(home, root, id string) ([]Stage, error) {
 	return FlushTo(home, root, id, nil)
 }
 
+// ErrKeepBatch keeps the sealed journal until the caller confirms publication.
+var ErrKeepBatch = errors.New("пакет этапов ожидает подтверждения публикации")
+
 // FlushTo removes the journal after the destination accepts the batch.
 // The journal lock covers the callback. A linked task also holds its writer lock.
 // Sealing freezes the prefix at the status change. New entries can still open
@@ -1001,7 +1005,9 @@ func FlushTo(home, root, id string, persist func(Record) error) ([]Stage, error)
 				return nil, err
 			}
 		}
-		if err := persist(rec); err != nil {
+		if err := persist(rec); errors.Is(err, ErrKeepBatch) {
+			return rec.Stages, nil
+		} else if err != nil {
 			return nil, err
 		}
 	}
@@ -1009,6 +1015,33 @@ func FlushTo(home, root, id string, persist func(Record) error) ([]Stage, error)
 		return nil, err
 	}
 	return rec.Stages, nil
+}
+
+// ConfirmBatch removes the transferred journal only while it still equals the
+// sealed batch. A later transfer can skip its published prefix using the marker.
+func ConfirmBatch(home, root, id string, batch Record) error {
+	release, err := tasklink.LockWriter(root, id)
+	if err != nil {
+		return err
+	}
+	defer release()
+	path := Path(home, root, id)
+	lock, err := acquireRecordLock(path)
+	if err != nil {
+		return err
+	}
+	defer lock.Close()
+	rec, err := LoadChecked(path)
+	if err != nil {
+		return err
+	}
+	if batch.Batch == "" || body(rec) != body(batch) {
+		return nil
+	}
+	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	return nil
 }
 
 // List собирает записи всех задач проекта: дашборду нужна карта «задача ->

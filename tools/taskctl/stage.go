@@ -32,7 +32,9 @@ func flushMoveStages(root, id string, now time.Time, capture *uiCaptureCommit, s
 	path := filepath.Join(root, rel)
 	var data, next []byte
 	var written int
-	_, err := stage.FlushTo(stage.Home(), taskMainRoot(root), id, func(batch stage.Record) error {
+	var retained stage.Record
+	home, main := stage.Home(), taskMainRoot(root)
+	_, err := stage.FlushTo(home, main, id, func(batch stage.Record) error {
 		var before drafttx.Image
 		if snapshot != nil {
 			before = snapshot.files[rel].After
@@ -48,22 +50,33 @@ func flushMoveStages(root, id string, now time.Time, capture *uiCaptureCommit, s
 		}
 		data = before.Data
 		lines := stage.Lines(batch.UntransferredStages(string(data)), now)
-		if len(lines) == 0 {
-			return nil
-		}
-		next = []byte(stage.InsertIntoSection(string(data), stageSection, append(lines, batch.BatchMarker())...))
-		if snapshot != nil {
-			after := before
-			after.Data = next
-			if err := snapshot.install(root, []drafttx.Change{{Path: rel, Before: before, After: after}}); err != nil {
+		if len(lines) != 0 {
+			next = []byte(stage.InsertIntoSection(string(data), stageSection, append(lines, batch.BatchMarker())...))
+			if snapshot != nil {
+				after := before
+				after.Data = next
+				if err := snapshot.install(root, []drafttx.Change{{Path: rel, Before: before, After: after}}); err != nil {
+					return err
+				}
+			} else if err := drafttx.ReplaceLocal(path, next, os.FileMode(before.Mode)); err != nil {
 				return err
 			}
-		} else if err := drafttx.ReplaceLocal(path, next, os.FileMode(before.Mode)); err != nil {
-			return err
+			written = len(lines)
 		}
-		written = len(lines)
+		if snapshot != nil {
+			retained = batch
+			return stage.ErrKeepBatch
+		}
 		return nil
 	})
+	if err == nil && retained.Batch != "" {
+		cliAfterUnlock = append(cliAfterUnlock, func() string {
+			if err := stage.ConfirmBatch(home, main, id, retained); err != nil {
+				return fmt.Sprintf("\n%s: пакет этапов сохранён в журнале: %v", id, err)
+			}
+			return ""
+		})
+	}
 	tail := ""
 	if err != nil {
 		tail = fmt.Sprintf(", перенос этапов не завершён: %v", err)

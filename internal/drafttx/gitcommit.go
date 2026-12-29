@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"strings"
@@ -16,7 +17,8 @@ import (
 
 // CommitSnapshot коммитит известное содержимое файлов через отдельный
 // индекс. Изменения, появившиеся позже на диске, остаются рабочими правками.
-func CommitSnapshot(root, message, destination, expectedBase string, changes []Change) (revision string, finalErr error) {
+// При подтверждённом отказе onReject вызывается под замком реального индекса.
+func CommitSnapshot(root, message, destination, expectedBase string, changes []Change, onReject func() error) (revision string, finalErr error) {
 	limit, err := gitrun.Timeout()
 	if err != nil {
 		return "", err
@@ -155,6 +157,12 @@ func CommitSnapshot(root, message, destination, expectedBase string, changes []C
 	if err != nil || !os.SameFile(owned, beforeCommit) {
 		return "", errors.Join(fmt.Errorf("блокировка индекса изменилась до коммита"), err)
 	}
+	reflogArgs := []string{"reflog", "show", "-2", "--format=%H%x09%gs", ref}
+	var beforeLog string
+	var beforeLogErr error
+	if onReject != nil {
+		beforeLog, beforeLogErr = gitrun.RunRawEnvContext(ctx, root, reflogArgs, nil, limit)
+	}
 	_, commitErr := gitrun.RunRawEnvContext(ctx, root, []string{"commit", "-m", message}, env, limit)
 	// Even an interrupted commit or a failed query can have advanced the ref.
 	// Inspect the pinned branch independently, before releasing the index lock.
@@ -176,6 +184,15 @@ func CommitSnapshot(root, message, destination, expectedBase string, changes []C
 	}
 	if len(fields) != 3 || fields[1] != strings.TrimSpace(tree) || fields[2] != base {
 		if len(fields) > 0 && fields[0] == base && commitErr != nil {
+			var exit *exec.ExitError
+			if onReject != nil && logErr == nil && ctx.Err() == nil && beforeLogErr == nil && beforeLog != "" &&
+				errors.As(commitErr, &exit) && exit.ExitCode() > 0 {
+				currentLock, lockErr := os.Lstat(path)
+				afterLog, reflogErr := gitrun.RunRaw(root, reflogArgs, limit)
+				if lockErr == nil && os.SameFile(owned, currentLock) && reflogErr == nil && afterLog == beforeLog {
+					return "", errors.Join(commitErr, onReject())
+				}
+			}
 			return "", errors.Join(commitErr, logErr)
 		}
 		return "", errors.Join(fmt.Errorf("состав или основание коммита изменились при публикации, проверьте ветку и индекс"), commitErr, logErr)

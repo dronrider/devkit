@@ -284,3 +284,26 @@ func (s *boardCommitSnapshot) rollback(root string, paths []string) error {
 	}
 	return result
 }
+
+func (s *boardCommitSnapshot) restoreRejected(root string) (finalErr error) {
+	lock, err := drafttx.Acquire(root)
+	if err != nil {
+		return err
+	}
+	defer func() { finalErr = errors.Join(finalErr, lock.Close()) }()
+	head, err := gitRevParse(root, "HEAD")
+	if err != nil {
+		return err
+	}
+	if head != s.base || headBranch(root) != s.branch || gitBusy(root) {
+		return fmt.Errorf("ветка или вершина изменилась, рабочие файлы сохранены")
+	}
+	reverse := make([]drafttx.Change, 0, len(s.files))
+	for _, file := range s.files {
+		reverse = append(reverse, drafttx.Change{Path: file.Path, Before: file.After, After: file.Before})
+	}
+	if err := lock.Apply(root, reverse); err != nil {
+		return fmt.Errorf("рабочие файлы не возвращены после отказа публикации: %w", err)
+	}
+	return nil
+}

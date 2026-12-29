@@ -344,7 +344,7 @@ func cliFinishDraftLock(success bool) (result string, finalErr error) {
 		tail, err := p.opts.apply(p.root, paths)
 		if err != nil {
 			cliAfterUnlock = nil
-			if p.opts.uiCapture != nil {
+			if p.opts.uiCapture != nil || p.opts.cleanSnapshot != nil {
 				return tails, err
 			}
 			return tails, fmt.Errorf("применено, публикация не завершена: %w", err)

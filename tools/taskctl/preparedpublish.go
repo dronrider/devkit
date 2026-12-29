@@ -302,7 +302,7 @@ func refreshRetryBranch(root, branch string, request draftproposal.ConfirmReques
 }
 
 func commitRepeatedAnswer(root, message, destination string, changes []drafttx.Change) (string, error) {
-	return drafttx.CommitSnapshot(root, message, destination, "", changes)
+	return drafttx.CommitSnapshot(root, message, destination, "", changes, nil)
 }
 
 func readPublicationGit(ctx context.Context, root string, args ...string) (string, error) {

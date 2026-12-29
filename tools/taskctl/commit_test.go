@@ -258,6 +258,87 @@ exec "$TEST_REAL_GIT" "$@"
 	}
 }
 
+func TestCleanBoardCommitRetriesRejectedPublication(t *testing.T) {
+	bin := buildTaskctl(t)
+	for _, action := range []string{"file", "move", "late edit"} {
+		t.Run(action, func(t *testing.T) {
+			root := setup(t)
+			const id = "XR-004"
+			const card = "docs/tasks/XR-004.md"
+			const marker = "Ревью из журнала"
+			const late = "<!-- поздняя правка карточки -->"
+			args := []string{"-C", root, "move", id, "in-progress"}
+			if action == "file" {
+				args = []string{"-C", root, "file", id}
+				if err := os.Remove(filepath.Join(root, card)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			gitSetup(t, root)
+			base := gitOut(t, root, "rev-parse", "HEAD")
+			home, main := stage.Home(), stage.MainRoot(root)
+			if action != "file" {
+				if err := stage.Open(home, main, id, stage.Review, marker, time.Now().Add(-time.Minute)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			args = append(args, "-m", "docs(tasks): XR-004 проверка отказа", "--clean-commit")
+			t.Setenv("TEST_COMMIT_FAILURE", action)
+			cleanWakeGitWrapper(t, `#!/bin/sh
+if [ "$3" = commit ] && [ -n "$TEST_COMMIT_FAILURE" ]; then
+    if [ "$TEST_COMMIT_FAILURE" = "late edit" ]; then
+        printf '\n%s\n' '<!-- поздняя правка карточки -->' >> "$2/docs/tasks/XR-004.md" || exit
+    fi
+    exit 1
+fi
+exec "$TEST_REAL_GIT" "$@"
+`)
+			if out, err := exec.Command(bin, args...).CombinedOutput(); err == nil {
+				t.Fatalf("ожидал отказ публикации: %s", out)
+			}
+			if head := gitOut(t, root, "rev-parse", "HEAD"); head != base {
+				t.Errorf("отказ сдвинул HEAD с %s на %s", base, head)
+			}
+			if action == "late edit" {
+				if data, err := os.ReadFile(filepath.Join(root, card)); err != nil || !strings.Contains(string(data), late) {
+					t.Errorf("при отказе исчезла поздняя правка: %q, %v", data, err)
+				}
+				if got := sectOf(t, root, id); got != SectInProgress {
+					t.Errorf("при конфликте откатил часть рабочего состояния: %s", got)
+				}
+				return
+			}
+			if status := gitOut(t, root, "status", "--porcelain", "--", "docs"); status != "" {
+				t.Errorf("отказ оставил правки доски, карточки или плана: %s", status)
+			}
+			if action == "move" {
+				record, err := stage.Load(stage.Path(home, main, id))
+				if err != nil || len(record.Stages) != 1 || record.Stages[0].Note != marker {
+					t.Errorf("отказ потерял этап: %+v, %v", record, err)
+				}
+			}
+			t.Setenv("TEST_COMMIT_FAILURE", "")
+			if out, err := exec.Command(bin, args...).CombinedOutput(); err != nil {
+				t.Fatalf("повтор после отказа: %v\n%s", err, out)
+			}
+			if status := gitOut(t, root, "status", "--porcelain", "--", "docs"); status != "" {
+				t.Errorf("повтор оставил рабочие правки: %s", status)
+			}
+			if head := gitOut(t, root, "rev-parse", "HEAD"); head == base {
+				t.Error("повтор не создал коммит")
+			}
+			if action == "move" {
+				if got := gitOut(t, root, "show", "HEAD:"+card); strings.Count(got, marker) != 1 {
+					t.Errorf("этап потерялся или повторился в карточке: %s", got)
+				}
+				if _, err := os.Stat(stage.Path(home, main, id)); !os.IsNotExist(err) {
+					t.Errorf("успех оставил перенесённый пакет этапов: %v", err)
+				}
+			}
+		})
+	}
+}
+
 func TestCommitRetriesBusyIndexOnAdd(t *testing.T) {
 	realGit, err := exec.LookPath("git")
 	if err != nil {

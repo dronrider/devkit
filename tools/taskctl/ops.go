@@ -417,7 +417,15 @@ func (c CommitOpts) apply(root string, paths []string) (result string, finalErr 
 		defer unlock()
 		if c.cleanSnapshot != nil {
 			snapshot := c.cleanSnapshot
-			hash, err := drafttx.CommitSnapshot(root, c.Msg, snapshot.branch, snapshot.base, snapshot.changes)
+			restored := false
+			hash, err := drafttx.CommitSnapshot(root, c.Msg, snapshot.branch, snapshot.base, snapshot.changes, func() error {
+				err := snapshot.restoreRejected(root)
+				restored = err == nil
+				return err
+			})
+			if restored {
+				return "", fmt.Errorf("Git отклонил публикацию, правки операции возвращены: %w", err)
+			}
 			if err != nil {
 				return "", err
 			}

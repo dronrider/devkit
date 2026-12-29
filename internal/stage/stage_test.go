@@ -57,6 +57,43 @@ func TestFlushToKeepsJournalUntilAccepted(t *testing.T) {
 	}
 }
 
+func TestConfirmBatchKeepsLaterStages(t *testing.T) {
+	home, root := t.TempDir(), t.TempDir()
+	const id = "XR-005"
+	if err := Open(home, root, id, WaitEvent, "ожидание", at(10, 0)); err != nil {
+		t.Fatal(err)
+	}
+	var published Record
+	if _, err := FlushTo(home, root, id, func(batch Record) error {
+		published = batch
+		return ErrKeepBatch
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := Open(home, root, id, Review, "позднее ревью", at(10, 10)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ConfirmBatch(home, root, id, published); err != nil {
+		t.Fatal(err)
+	}
+	var next Record
+	if _, err := FlushTo(home, root, id, func(batch Record) error {
+		next = batch
+		return ErrKeepBatch
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if pending := next.UntransferredStages(published.BatchMarker()); len(pending) != 1 || pending[0].Note != "позднее ревью" {
+		t.Fatalf("неверный остаток после подтверждения первого пакета: %+v", pending)
+	}
+	if err := ConfirmBatch(home, root, id, next); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(Path(home, root, id)); !os.IsNotExist(err) {
+		t.Errorf("подтверждённый пакет остался в журнале: %v", err)
+	}
+}
+
 // at собирает момент времени по часам и минутам одного дня: тесты про этапы
 // целиком про порядок и длительность, и полная дата в каждом вызове только
 // мешала бы читать.

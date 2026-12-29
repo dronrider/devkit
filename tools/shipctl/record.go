@@ -251,7 +251,7 @@ func publishMergeRecord(root, id, branch, base string, changes []drafttx.Change)
 	}
 	defer unlock()
 	msg := fmt.Sprintf("docs(tasks): %s коммиты слияния", id)
-	return drafttx.CommitSnapshot(root, msg, branch, base, changes)
+	return drafttx.CommitSnapshot(root, msg, branch, base, changes, nil)
 }
 
 // Пометки о переводе в Check после выката. Строка «выкачено» без перевода это

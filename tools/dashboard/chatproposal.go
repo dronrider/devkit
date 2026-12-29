@@ -468,7 +468,7 @@ func (s *server) forwardDeferredAnswer(w http.ResponseWriter, p *Project, sid, c
 		err = s.appCarrierTurn(p, sid, wire)
 	}
 	if err != nil {
-		writeJSON(w, http.StatusBadGateway, map[string]string{"error": procErr(err)})
+		s.appSendResponse(w, sid, claim, err)
 		return
 	}
 	s.chatSayDone(sid, claim, "ask")

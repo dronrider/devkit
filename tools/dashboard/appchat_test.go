@@ -1402,7 +1402,7 @@ func TestAppChatPolicyIndependentOfBinding(t *testing.T) {
 }
 
 func TestAppGroomPreparedAgreement(t *testing.T) {
-	for _, mode := range []string{"chat", "form", "behind"} {
+	for _, mode := range []string{"chat", "form", "behind", "behind-uncertain"} {
 		form := mode == "form"
 		t.Run(mode, func(t *testing.T) {
 			e, c := appEnv(t)
@@ -1470,13 +1470,13 @@ func TestAppGroomPreparedAgreement(t *testing.T) {
 			}
 			source := q.Prepared.Sources[0]
 			req := draftproposal.ConfirmRequest{Snapshots: []draftproposal.Snapshot{{Source: source.Source, Digest: source.Basis, Revision: source.Revision}}, Decisions: []draftproposal.Decision{{Source: source.Source, Proposal: source.Proposals[0].ID, Revision: source.Proposals[0].Revision, Action: "accept"}}}
-			data, _ := json.Marshal(map[string]any{"text": "принять", "proposal": proposalAnswer{Mode: "apply", Anchor: "XR-77", Tree: e.proj, Snapshots: req.Snapshots, Decisions: req.Decisions}})
+			data, _ := json.Marshal(map[string]any{"msg_id": "confirm-77", "text": "принять", "proposal": proposalAnswer{Mode: "apply", Anchor: "XR-77", Tree: e.proj, Snapshots: req.Snapshots, Decisions: req.Decisions}})
 			url := e.srv.URL + "/api/projects/demo/chats/" + sid + "/say"
 			if form {
 				data, _ = json.Marshal(req)
 				url = e.srv.URL + "/api/projects/demo/drafts/prepared/confirm"
 			}
-			if mode == "behind" {
+			if strings.HasPrefix(mode, "behind") {
 				git := func(dir string, args ...string) {
 					t.Helper()
 					cmd := exec.Command("git", append([]string{"-C", dir, "-c", "user.name=Test", "-c", "user.email=test@example.test"}, args...)...)
@@ -1504,6 +1504,28 @@ func TestAppGroomPreparedAgreement(t *testing.T) {
 				}
 				if err := os.WriteFile(path, []byte(before), 0644); err != nil {
 					t.Fatal(err)
+				}
+				if mode == "behind-uncertain" {
+					appMode(t, e, "mute")
+					if err := e.s.appCarrierTurn(&Project{Path: e.proj, Name: "demo"}, sid, "продолжай"); err != nil {
+						t.Fatal(err)
+					}
+					appWaitBusy(t, e, c, sid, true)
+					appMode(t, e, "steer-wrong-ack")
+					var previous string
+					for range 2 {
+						r = doReq(t, c, "POST", url, string(data))
+						got := body(t, r)
+						if r.StatusCode != 502 || !strings.Contains(got, `"refused"`) || previous != "" && previous != got {
+							t.Fatalf("ответ при потере подтверждения: %d %s", r.StatusCode, got)
+						}
+						previous = got
+					}
+					log := readFile(t, filepath.Join(e.proj, "fake-app-log"))
+					if strings.Count(log, "\nsteer ") != 1 {
+						t.Fatal("ожидается ровно одна передача выбора")
+					}
+					return
 				}
 				r = doReq(t, c, "POST", url, string(data))
 				if out := body(t, r); r.StatusCode != 200 || !strings.Contains(out, "запись доски отложена") {

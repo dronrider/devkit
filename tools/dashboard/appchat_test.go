@@ -1402,7 +1402,7 @@ func TestAppChatPolicyIndependentOfBinding(t *testing.T) {
 }
 
 func TestAppGroomPreparedAgreement(t *testing.T) {
-	for _, mode := range []string{"chat", "form", "behind", "behind-uncertain"} {
+	for _, mode := range []string{"chat", "form", "behind", "behind-uncertain", "behind-start", "behind-resume"} {
 		form := mode == "form"
 		t.Run(mode, func(t *testing.T) {
 			e, c := appEnv(t)
@@ -1505,13 +1505,22 @@ func TestAppGroomPreparedAgreement(t *testing.T) {
 				if err := os.WriteFile(path, []byte(before), 0644); err != nil {
 					t.Fatal(err)
 				}
-				if mode == "behind-uncertain" {
-					appMode(t, e, "mute")
-					if err := e.s.appCarrierTurn(&Project{Path: e.proj, Name: "demo"}, sid, "продолжай"); err != nil {
-						t.Fatal(err)
+				if mode != "behind" {
+					if mode == "behind-uncertain" {
+						appMode(t, e, "mute")
+						if err := e.s.appCarrierTurn(&Project{Path: e.proj, Name: "demo"}, sid, "продолжай"); err != nil {
+							t.Fatal(err)
+						}
+						appWaitBusy(t, e, c, sid, true)
+						appMode(t, e, "steer-wrong-ack")
+					} else {
+						if mode == "behind-resume" {
+							e.s.appDrop(sid, "возобновление")
+						}
+						appMode(t, e, "wait-missing-ack")
 					}
-					appWaitBusy(t, e, c, sid, true)
-					appMode(t, e, "steer-wrong-ack")
+					logPath := filepath.Join(e.proj, "fake-app-log")
+					prior := len(readFile(t, logPath))
 					var previous string
 					for range 2 {
 						r = doReq(t, c, "POST", url, string(data))
@@ -1521,8 +1530,11 @@ func TestAppGroomPreparedAgreement(t *testing.T) {
 						}
 						previous = got
 					}
-					log := readFile(t, filepath.Join(e.proj, "fake-app-log"))
-					if strings.Count(log, "\nsteer ") != 1 {
+					log := readFile(t, logPath)[prior:]
+					if _, ok := chat.ReadAsk(chat.AskPath(e.proj, chat.TaskName("XR-77"))); !ok {
+						t.Fatal("вопрос снят без подтверждения")
+					}
+					if strings.Count(log, "steer ")+strings.Count(log, "params ") != 1 {
 						t.Fatal("ожидается ровно одна передача выбора")
 					}
 					return

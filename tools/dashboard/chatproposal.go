@@ -462,10 +462,9 @@ func (s *server) forwardDeferredAnswer(w http.ResponseWriter, p *Project, sid, c
 	defer release()
 	payload, _ := json.Marshal(answer)
 	wire := "Выбор по " + answer.Anchor + " передан агенту, запись доски отложена из-за местных правок. В чистой актуальной копии проверь квитанцию и примени через taskctl draft prepared confirm только указанные snapshots и decisions. При изменении состава запроси новое согласие. Сохрани местные правки. " + string(payload)
-	if live := s.appLive(sid); live != nil {
-		err = s.appSend(live, wire)
-	} else {
-		err = s.appCarrierTurn(p, sid, wire)
+	carrier, err := s.appCarrier(p, sid)
+	if err == nil {
+		err = s.appSendTracked(carrier, wire, true)
 	}
 	if err != nil {
 		s.appSendResponse(w, sid, claim, err)

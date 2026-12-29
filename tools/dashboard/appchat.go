@@ -832,6 +832,10 @@ func (s *server) appUserMessageReceived(c *appChat, id, turn string) {
 }
 
 func (s *server) appSend(c *appChat, text string) error {
+	return s.appSendTracked(c, text, false)
+}
+
+func (s *server) appSendTracked(c *appChat, text string, requireAck bool) error {
 	deadline := time.NewTimer(appCallCap)
 	defer deadline.Stop()
 	followUp := false
@@ -877,7 +881,7 @@ func (s *server) appSend(c *appChat, text string) error {
 		}
 		c.mu.Unlock()
 		if err == nil {
-			if !followUp {
+			if !followUp && !requireAck {
 				record()
 				_, err := s.appRequestTurn(c, start, s.appConversationTurnParams(c, text), nil)
 				return err
@@ -1939,11 +1943,11 @@ func (s *server) appFeedStream(w http.ResponseWriter, r *http.Request, file stri
 	}
 }
 
-func (s *server) appCarrierTurn(p *Project, sid, text string) error {
+func (s *server) appCarrier(p *Project, sid string) (*appChat, error) {
 	st := s.chatStoreRead(sid)
 	h := s.chatHarnessOf(st.Model, st.Harness)
 	if h == nil || !h.foreign() {
-		return fmt.Errorf("подписка разговора %s не определилась", sid)
+		return nil, fmt.Errorf("подписка разговора %s не определилась", sid)
 	}
 	c := s.appLive(sid)
 	if c == nil {
@@ -1954,17 +1958,25 @@ func (s *server) appCarrierTurn(p *Project, sid, text string) error {
 		var err error
 		c, err = s.appSpawn(sid, h, st.Model, dir, p.Name, st.Thread)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if err := s.chatStoreUpdate(sid, func(current chatStore) chatStore {
 			current.Thread = c.thread
 			return current
 		}); err != nil {
-			return err
+			return nil, err
 		}
 	}
 	c.setEffort(st.CxEffort)
-	err := s.appTurn(c, text, true)
+	return c, nil
+}
+
+func (s *server) appCarrierTurn(p *Project, sid, text string) error {
+	c, err := s.appCarrier(p, sid)
+	if err != nil {
+		return err
+	}
+	err = s.appTurn(c, text, true)
 	if errors.Is(err, errAppTurnBusy) {
 		return fmt.Errorf("ход уже идёт: ответ согласования пока не доставлен")
 	}

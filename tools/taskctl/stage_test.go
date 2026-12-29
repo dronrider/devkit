@@ -2,6 +2,7 @@ package main
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -61,6 +62,40 @@ func TestMoveFlushesStagesIntoTaskFile(t *testing.T) {
 	}
 	if len(rec.Stages) != 0 {
 		t.Fatalf("запись пережила пакет: %+v", rec.Stages)
+	}
+}
+
+func TestMoveCommitsStageNoteWithTypographicDash(t *testing.T) {
+	root := setup(t)
+	const id = "XR-005"
+	const prose = "Авторская запись: задачи №1\u20132."
+	path := taskFilePath(root, id)
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, append(data, ("\n"+prose+"\n")...), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gitSetup(t, root)
+	hooks := filepath.Clean(filepath.Join(repoKitPlans(t), "..", "..", "hooks"))
+	gitOut(t, root, "config", "core.hooksPath", hooks)
+	const note = "подтверждены три блокера №5\u20137"
+	if err := stage.Open(stage.Home(), stage.MainRoot(root), id, stage.Review, note, stageNow); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cmdMove(root, id, SectBlocked, "ждём ответа", CommitOpts{Msg: "docs(tasks): XR-005 ждёт ответа"}); err != nil {
+		t.Fatal(err)
+	}
+	card := gitOut(t, root, "show", "HEAD:docs/tasks/XR-005.md")
+	if !strings.Contains(card, "- Ревью: подтверждены три блокера №5-7,") {
+		t.Fatalf("в коммите нет записи о ревью с дефисом:\n%s", card)
+	}
+	if !strings.Contains(card, prose) {
+		t.Fatalf("изменился авторский текст:\n%s", card)
+	}
+	if status := gitOut(t, root, "status", "--porcelain", "docs"); status != "" {
+		t.Fatalf("после перехода осталась незакоммиченная правка:\n%s", status)
 	}
 }
 

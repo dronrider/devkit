@@ -269,6 +269,7 @@ func TestCommitRetriesBusyIndexOnAdd(t *testing.T) {
 	}{
 		{"transient", "add\nadd\ncommit\n"},
 		{"persistent", "add\nadd\nadd\nadd\n"},
+		{"unrelated", "add\n"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			root := setup(t)
@@ -280,6 +281,10 @@ func TestCommitRetriesBusyIndexOnAdd(t *testing.T) {
 			const script = `#!/bin/sh
 case "$3" in add|commit) printf '%s\n' "$3" >> "$2/.git/test-git-calls";; esac
 if [ "$3" = add ] && [ ! -e "$2/.git/test-first-add" ]; then
+    if [ "$TEST_INDEX_LOCK" = unrelated ]; then
+        echo "fatal: Unable to create '$2/.git/other.lock': File exists." >&2
+        exit 128
+    fi
     touch "$2/.git/test-first-add" || exit
     printf '%s\n' 'чужой замок' > "$2/.git/index.lock" || exit
     "$TEST_REAL_GIT" "$@"
@@ -303,6 +308,10 @@ exec "$TEST_REAL_GIT" "$@"
 				}
 				if status := gitOut(t, root, "status", "--porcelain", "docs"); status != "" {
 					t.Fatalf("после перехода осталась незакоммиченная правка:\n%s", status)
+				}
+			} else if tc.name == "unrelated" {
+				if err == nil || !strings.Contains(err.Error(), "other.lock") {
+					t.Fatalf("посторонняя ошибка add не передана вызывающему коду: %v", err)
 				}
 			} else {
 				if err == nil || !strings.Contains(err.Error(), "index.lock") {

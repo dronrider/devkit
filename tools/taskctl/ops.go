@@ -353,20 +353,10 @@ func (c CommitOpts) validate() error {
 
 var addIndexLockBusy = regexp.MustCompile(`fatal: Unable to create '[^\r\n]*/index\.lock': File exists\.?(?:[\r\n)]|$)`)
 
-func addBoardPaths(root string, paths []string) error {
-	if _, err := gitrun.Timeout(); err != nil {
-		return err
-	}
-	args := append([]string{"add", "--"}, paths...)
-	const attempts = 4
-	for attempt := 1; ; attempt++ {
-		_, err := gitrun.RunRawEnv(root, args, []string{"LC_ALL=C"}, 0)
-		if err == nil || attempt == attempts || !addIndexLockBusy.MatchString(err.Error()) {
-			return err
-		}
-		time.Sleep(50 * time.Millisecond)
-	}
-}
+const (
+	boardIndexAttempts = 4
+	boardIndexPause    = 50 * time.Millisecond
+)
 
 // apply возвращает хвост для сообщения команды («, коммит abc1234») либо
 // пустую строку, когда -m не передан.
@@ -449,8 +439,22 @@ func (c CommitOpts) apply(root string, paths []string) (result string, finalErr 
 				}
 			}
 			if len(addPaths) > 0 {
-				if err := addBoardPaths(root, addPaths); err != nil {
+				// Повторяем только отказ git add из-за занятого индекса.
+				// После ошибки commit ветка уже могла сдвинуться.
+				limit, err := gitrun.Timeout()
+				if err != nil {
 					return "", err
+				}
+				args := append([]string{"add", "--"}, addPaths...)
+				for attempt := 1; ; attempt++ {
+					_, err := gitrun.RunRawEnv(root, args, []string{"LC_ALL=C"}, limit)
+					if err == nil {
+						break
+					}
+					if attempt == boardIndexAttempts || !addIndexLockBusy.MatchString(err.Error()) {
+						return "", err
+					}
+					time.Sleep(boardIndexPause)
 				}
 			}
 			if _, err := git(append([]string{"commit", "-m", c.Msg, "--"}, paths...)...); err != nil {

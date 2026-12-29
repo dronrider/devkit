@@ -222,10 +222,10 @@ func (c *CommitOpts) loadBoardForCommit(root, id string, withPlan bool) (*Board,
 		if err != nil {
 			return nil, err
 		}
-		if attempt == 4 {
+		if attempt == boardIndexAttempts {
 			return nil, fmt.Errorf("индекс занят (%s), повторите команду после освобождения", lock)
 		}
-		time.Sleep(50 * time.Millisecond)
+		time.Sleep(boardIndexPause)
 	}
 	c.cleanSnapshot = &boardCommitSnapshot{base: base, branch: branch, files: files}
 	return parseLines(path, strings.Split(string(before.Data), "\n"))

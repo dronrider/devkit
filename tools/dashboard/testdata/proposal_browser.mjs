@@ -11,6 +11,28 @@ await context.addInitScript(() => {
 
 try {
   assert.equal((await context.request.post(base+'/api/login',{data:{token}})).status(),200);
+  // Потеря подтверждения не разрешает автоматическую повторную отправку.
+  const probe = await browser.newContext({ storageState: await context.storageState() });
+  try {
+    const tab = await probe.newPage();
+    let attempts = 0;
+    const refused = 'Клиент не подтвердил приём выбора';
+    await tab.route('**/say', route => {
+      attempts++;
+      return route.fulfill({ status: 502, json: { refused } });
+    });
+    await tab.goto(base+'/#demo/chat/'+sid);
+    await tab.getByRole('button',{name:'По рекомендации',exact:true}).click();
+    const held = tab.locator('.m-local.m-held').filter({hasText:refused});
+    await held.waitFor({timeout:5000});
+    await tab.reload();
+    await held.waitFor({timeout:5000});
+    await tab.evaluate(() => window.dispatchEvent(new Event('online')));
+    await held.getByText('доставка не подтверждена', {exact:true}).waitFor({timeout:5000});
+    assert.equal(attempts,1);
+  } finally {
+    await probe.close();
+  }
   const page=await context.newPage(); const sent=[];
   page.on('request',(r)=>{ if(r.method()==='POST' && r.url().endsWith('/say')) sent.push(r.postDataJSON()); });
   await page.goto(base+'/#demo/chat/'+sid);

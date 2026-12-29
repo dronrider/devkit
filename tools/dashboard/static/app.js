@@ -14894,10 +14894,10 @@ function makeEcho(project, box, feedBox, addr, resend, once) {
       draw();
       if (out.onHeld) out.onHeld();
     },
-    refused(m, why) {
+    refused(m, why, unknown = false) {
       if (!mine.includes(m)) return;
       m.refused = true;
-      out.held(m, why);
+      out.held(m, why, undefined, unknown);
     },
     // Реплика доехала до очереди, которую разберут без человека: вход задачи,
     // очередь харнеса на сбросе подписки, очередь вставшего клиента. Пузырь
@@ -15736,6 +15736,11 @@ function chatPanel(project, st, ringWorking) {
           method: "POST", body: { text: selection ? wire : text, msg_id: m.id, ...(selection ? { selection } : scenario ? { scenario } : { proposal }) },
         }).then((r) => {
           if (!r.ok) {
+            if (r.body.refused) {
+              echo.refused(m, r.body.refused, confirmation);
+              sayResult(r.body.refused, true);
+              return;
+            }
             if (r.status >= 500) echo.bad(m, r.body.error || "реплика не ушла");
             else echo.held(m, r.body.error || "ответ не принят");
             sayResult(r.body.error || "ответ не принят", true);

@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/dronrider/devkit/internal/drafttx"
 )
 
 func TestPerfStageRecordsOnlyNumbersAndStage(t *testing.T) {
@@ -83,7 +85,7 @@ func TestPerfListPreservesAnswerAndRecordsStages(t *testing.T) {
 }
 
 func TestPerfStageDelayAppearsInTrace(t *testing.T) {
-	for _, name := range []string{"board", "archive", "edges", "board_times", "stage_view", "render"} {
+	for _, name := range []string{"board", "archive", "edges", "board_times", "stage_view", "render", "lock_wait", "lock_held", "docs_before", "docs_after"} {
 		t.Run(name, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "trace")
 			t.Setenv("DEVKIT_PERF_TRACE", path)
@@ -153,5 +155,47 @@ func TestPerfDelayOnlyTarget(t *testing.T) {
 	}
 	if sleeps != 1 {
 		t.Fatalf("задержек %d, ожидалась одна", sleeps)
+	}
+}
+
+func TestPerfLockAndDocumentPhases(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "trace")
+	t.Setenv("DEVKIT_PERF_TRACE", path)
+	t.Setenv("DEVKIT_PERF_TARGET", root)
+	oldReadOnly, oldReview, oldLinked := cliReadOnly, cliReviewFiles, cliIsLinkedWorktree
+	cliReadOnly, cliReviewFiles, cliIsLinkedWorktree = false, false, false
+	t.Cleanup(func() { cliReadOnly, cliReviewFiles, cliIsLinkedWorktree = oldReadOnly, oldReview, oldLinked })
+	lock, err := acquireCLILock(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	read := func(string) (map[string]drafttx.Image, error) {
+		return map[string]drafttx.Image{"a": {Exists: true, Data: []byte("fixture")}}, nil
+	}
+	lock, err = draftReadOutsideWith(root, "", lock, read, func() error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := perfCloseLock(lock); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(strings.TrimSpace(string(data)), "\n")
+	want := []string{"lock_wait", "docs_before", "lock_held", "lock_wait", "docs_after", "lock_held"}
+	if len(lines) != len(want) {
+		t.Fatalf("этапов %d, ожидалось %d", len(lines), len(want))
+	}
+	for i, line := range lines {
+		var record perfStageRecord
+		if err := json.Unmarshal([]byte(line), &record); err != nil {
+			t.Fatal(err)
+		}
+		if !record.Target || record.Stage != want[i] || record.DurationNS < 0 {
+			t.Fatalf("этап %d: %+v", i, record)
+		}
 	}
 }

@@ -6,12 +6,42 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/dronrider/devkit/internal/drafttx"
 )
 
 var perfReadBytes atomic.Int64
 var perfSleep = time.Sleep
+var perfLocks sync.Map
+
+type perfHeld struct {
+	root  string
+	start time.Time
+}
+
+func perfTrackLock(lock *drafttx.Lock, root string, start time.Time) {
+	if lock != nil && os.Getenv("DEVKIT_PERF_TRACE") != "" {
+		perfLocks.Store(lock, perfHeld{root: root, start: start})
+	}
+}
+
+func perfCloseLock(lock *drafttx.Lock) error {
+	value, ok := perfLocks.LoadAndDelete(lock)
+	if !ok {
+		return lock.Close()
+	}
+	held := value.(perfHeld)
+	finish := perfStageFrom(held.root, "lock_held", held.start)
+	err := lock.Close()
+	traceErr := finish()
+	if err != nil {
+		return err
+	}
+	return traceErr
+}
 
 func perfCountRead(n int) {
 	if os.Getenv("DEVKIT_PERF_TRACE") != "" {
@@ -29,11 +59,17 @@ type perfStageRecord struct {
 }
 
 func perfStage(root, stage string) func() error {
+	if os.Getenv("DEVKIT_PERF_TRACE") == "" {
+		return func() error { return nil }
+	}
+	return perfStageFrom(root, stage, time.Now())
+}
+
+func perfStageFrom(root, stage string, start time.Time) func() error {
 	path := os.Getenv("DEVKIT_PERF_TRACE")
 	if path == "" {
 		return func() error { return nil }
 	}
-	start := time.Now()
 	if name, value, ok := strings.Cut(os.Getenv("DEVKIT_PERF_DELAY"), "="); ok && name == stage && (os.Getenv("DEVKIT_PERF_TARGET") == "" || os.Getenv("DEVKIT_PERF_TARGET") == root) {
 		millis, err := strconv.Atoi(value)
 		if err != nil || millis < 0 || millis > 30000 {

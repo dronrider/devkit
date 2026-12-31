@@ -74,13 +74,22 @@ async function sample(page) {
   if (process.env.DK1879_DELAY_STAGE === "queue") assert.equal((await page.request.post(base + "/__perf_queue__")).status(), 204);
   await page.evaluate((delayBrowser) => {
     window.__perfStart = null;
+    window.__perfInjected = 0;
     document.addEventListener("click", () => {
       window.__perfStart = performance.now();
-      if (delayBrowser) { const until = performance.now() + 250; while (performance.now() < until) {} }
+      if (delayBrowser) { const start = performance.now(), until = start + 250; while (performance.now() < until) {} window.__perfInjected = performance.now() - start; }
     }, { once: true, capture: true });
     performance.clearResourceTimings();
   }, process.env.DK1879_DELAY_STAGE === "browser");
-  let requestErrors = 0, cancelledRequests = 0;
+  let requestErrors = 0, cancelledRequests = 0, actionError = null;
+  const targetPath = scenario === "list" ? "/api/projects/project1/board"
+    : scenario === "task" ? "/api/projects/project1/tasks/XR-0001"
+    : "/api/projects/project1/sessions/perf-chat";
+  const targetStarts = [];
+  const onRequest = (request) => {
+    if (request.method() === "GET" && new URL(request.url()).pathname === targetPath) targetStarts.push(request.timing().startTime);
+  };
+  page.on("request", onRequest);
   const onResponse = (response) => { if (response.url().includes("/api/") && response.status() >= 400) { requestErrors++; if (process.env.DK1879_DEBUG) process.stderr.write(`status ${response.status()} ${new URL(response.url()).pathname}\n`); } };
   const onFailure = (request) => { if (request.url().includes("/api/")) { if (request.failure()?.errorText === "net::ERR_ABORTED") cancelledRequests++; else requestErrors++; if (process.env.DK1879_DEBUG) process.stderr.write(`failure ${request.failure()?.errorText} ${new URL(request.url()).pathname}\n`); } };
   page.on("response", onResponse);
@@ -95,6 +104,8 @@ async function sample(page) {
     });
     await page.route("**/api/projects/project1/sessions/perf-chat?n=*", verifyRoute);
   }
+  const failRoute = (route) => route.fulfill({ status: 503, contentType: "application/json", body: "{}" });
+  if (process.env.DK1879_TEST_FAIL && scenario === "task") await page.route("**/api/projects/project1/tasks/XR-0001", failRoute);
   try {
     const action = act(page);
     if (feedRequested) {
@@ -104,20 +115,27 @@ async function sample(page) {
       } finally { releaseFeed(); }
     }
     await action;
+  } catch (err) {
+    if (process.env.DK1879_VERIFY_FEED) throw err;
+    actionError = err;
+    if (process.env.DK1879_DEBUG) process.stderr.write(String(err && err.stack || err) + "\n");
   } finally {
     if (verifyRoute) await page.unroute("**/api/projects/project1/sessions/perf-chat?n=*", verifyRoute);
+    if (process.env.DK1879_TEST_FAIL && scenario === "task") await page.unroute("**/api/projects/project1/tasks/XR-0001", failRoute);
+    page.off("request", onRequest);
     page.off("response", onResponse);
     page.off("requestfailed", onFailure);
   }
-  if (requestErrors) throw Error("api request failed");
+  const failed = Boolean(actionError || requestErrors);
   const measured = await page.evaluate(async () => {
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const end = performance.now(), start = window.__perfStart;
-    if (start === null) throw Error("click was not captured");
+    if (start === null) return null;
     const resources = performance.getEntriesByType("resource").filter((e) => e.name.includes("/api/") && e.responseEnd >= start && e.startTime <= end);
     return {
       start_ms: performance.timeOrigin + start, end_ms: performance.timeOrigin + end,
-      useful_ms: end - start,
+      elapsed_ms: end - start,
+      browser_injected_ms: window.__perfInjected,
       request_count: resources.length,
       request_ms: resources.reduce((n, e) => n + e.duration, 0),
       transfer_ms: resources.reduce((n, e) => n + Math.max(0, e.responseEnd - e.responseStart), 0),
@@ -125,6 +143,10 @@ async function sample(page) {
       longtask_ms: window.__longTasks.filter((e) => e.start + e.duration >= start && e.start <= end).reduce((n, e) => n + e.duration, 0),
     };
   });
+  if (!measured) return { failed: true, metrics: null };
+  if (!failed) measured.useful_ms = measured.elapsed_ms;
+  measured.api_errors = requestErrors;
+  measured.target_requests = targetStarts.filter((start) => start >= measured.start_ms && start <= measured.end_ms).length;
   measured.cancelled_requests = cancelledRequests;
   const drainUntil = Date.now() + 2000;
   while (page.__perfPending.size && Date.now() < drainUntil) await new Promise((resolve) => setTimeout(resolve, 25));
@@ -139,7 +161,12 @@ async function sample(page) {
   const serverOverlap = serverEvents.filter((e) => e.end_ms >= measured.start_ms && e.start_ms <= measured.end_ms);
   if (serverOverlap.length) measured.server_ms = serverOverlap.reduce((n, e) => n + e.execution_ms, 0);
   const targetServer = serverOverlap.filter((e) => e.target);
-  if (targetServer.length) measured.target_server_ms = targetServer.reduce((n, e) => n + e.execution_ms, 0);
+  if (targetServer.length) {
+    measured.target_server_ms = targetServer.reduce((n, e) => n + e.execution_ms, 0);
+    const injected = targetServer.reduce((n, e) => n + e.injected_ms, 0);
+    if (injected && process.env.DK1879_DELAY_STAGE === "server") measured.server_injected_ms = injected;
+    if (injected && process.env.DK1879_DELAY_STAGE === "transfer") measured.transfer_injected_ms = injected;
+  }
   const snapshots = await (await page.request.get(base + "/__perf_resources__?start=" + measured.start_ms + "&end=" + measured.end_ms)).json() || [];
   const baseline = snapshots.filter((s) => s.time_ms < measured.start_ms).at(-1);
   const inside = snapshots.filter((s) => s.time_ms >= measured.start_ms && s.time_ms <= measured.end_ms);
@@ -165,7 +192,11 @@ async function sample(page) {
   const stages = await (await page.request.get(base + "/__perf_stages__")).json() || [];
   for (const name of ["board", "archive", "edges", "board_times", "stage_view", "render", "lock_wait", "lock_held", "docs_before", "docs_after"]) {
     const matches = stages.filter((e) => e.name === name && e.end_ms >= measured.start_ms && e.start_ms <= measured.end_ms);
-    if (matches.length) measured["cli_" + name + "_ms"] = matches.reduce((n, e) => n + e.duration_ms, 0);
+    if (matches.length) {
+      measured["cli_" + name + "_ms"] = matches.reduce((n, e) => n + e.duration_ms, 0);
+      const injected = matches.reduce((n, e) => n + e.injected_ms, 0);
+      if (injected) measured["cli_" + name + "_injected_ms"] = injected;
+    }
   }
   const targetPids = new Set(stages.filter((e) => e.end_ms >= measured.start_ms && e.start_ms <= measured.end_ms).map((e) => e.pid));
   if (targetPids.size) {
@@ -183,10 +214,12 @@ async function sample(page) {
   if (gitOverlap.length) {
     measured.git_ms = gitOverlap.reduce((sum, e) => sum + (e.end_ns - e.start_ns) / 1e6, 0);
     measured.git_processes = gitOverlap.length;
+    const injected = gitOverlap.reduce((sum, e) => sum + e.injected_ns / 1e6, 0);
+    if (injected) measured.git_injected_ms = injected;
   }
   delete measured.start_ms;
   delete measured.end_ms;
-  return measured;
+  return { failed, metrics: measured };
 }
 
 function stats(values) {
@@ -200,7 +233,7 @@ try {
   if (temperature === "warm") {
     pair = await contextPage();
     for (;;) {
-      try { await sample(pair.page); break; }
+      try { const warmup = await sample(pair.page); if (warmup.failed) throw Error("warm setup failed"); break; }
       catch (err) {
         setupErrors++;
         if (process.env.DK1879_DEBUG) process.stderr.write(String(err && err.stack || err) + "\n");
@@ -213,14 +246,17 @@ try {
   for (let i = 0; i < repetitions; i++) {
     try {
       if (temperature === "cold") pair = await contextPage();
-      samples.push(await sample(pair.page));
+      const result = await sample(pair.page);
+      if (result.metrics) samples.push(result.metrics);
+      if (result.failed) errors++;
     } catch (err) {
       if (process.env.DK1879_DEBUG) process.stderr.write(String(err && err.stack || err) + "\n");
       errors++;
       if (temperature === "warm") {
         await pair.context.close();
         pair = await contextPage();
-        await sample(pair.page);
+        const warmup = await sample(pair.page);
+        if (warmup.failed) setupErrors++;
       }
     } finally {
       if (temperature === "cold" && pair) await pair.context.close();
@@ -228,7 +264,8 @@ try {
   }
   if (temperature === "warm") await pair.context.close();
   const metrics = {};
-  for (const key of ["useful_ms", "request_count", "request_ms", "server_ms", "target_server_ms", "transfer_ms", "target_transfer_ms", "longtask_ms", "queue_ms", "cli_ms", "cancelled_requests", "pending_requests", "cli_board_ms", "cli_archive_ms", "cli_edges_ms", "cli_board_times_ms", "cli_stage_view_ms", "cli_render_ms", "observed_processes", "sampled_peak_bytes", "sampled_disk_read_bytes", "resource_samples", "resource_unreadable", "cli_processes", "cli_known_read_bytes", "taskctl_peak_bytes", "taskctl_input_blocks", "git_ms", "git_processes", "cli_lock_wait_ms", "cli_lock_held_ms", "cli_docs_before_ms", "cli_docs_after_ms"]) {
+  const injectedKeys = ["board", "archive", "edges", "board_times", "stage_view", "render", "lock_wait", "lock_held", "docs_before", "docs_after"].map((name) => "cli_" + name + "_injected_ms");
+  for (const key of [...injectedKeys, "git_injected_ms", "server_injected_ms", "transfer_injected_ms", "browser_injected_ms", "useful_ms", "elapsed_ms", "api_errors", "target_requests", "request_count", "request_ms", "server_ms", "target_server_ms", "transfer_ms", "target_transfer_ms", "longtask_ms", "queue_ms", "cli_ms", "cancelled_requests", "pending_requests", "cli_board_ms", "cli_archive_ms", "cli_edges_ms", "cli_board_times_ms", "cli_stage_view_ms", "cli_render_ms", "observed_processes", "sampled_peak_bytes", "sampled_disk_read_bytes", "resource_samples", "resource_unreadable", "cli_processes", "cli_known_read_bytes", "taskctl_peak_bytes", "taskctl_input_blocks", "git_ms", "git_processes", "cli_lock_wait_ms", "cli_lock_held_ms", "cli_docs_before_ms", "cli_docs_after_ms"]) {
     const values = samples.map((s) => s[key]).filter((value) => value !== undefined);
     if (values.length) metrics[key] = stats(values);
   }

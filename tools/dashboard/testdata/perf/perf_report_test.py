@@ -41,6 +41,14 @@ class ReportTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             aggregate([{"scenario": "/private/user", "temperature": "cold", "load": "idle"}])
 
+    def test_failed_open_keeps_elapsed_and_network_metrics(self):
+        record = {"scenario": "task", "temperature": "cold", "load": "writer", "error": True,
+                  "elapsed_ms": 120, "api_errors": 1, "target_requests": 1}
+        result = aggregate([record])[0]
+        self.assertEqual(result["errors"], 1)
+        self.assertEqual(result["metrics"]["elapsed_ms"]["p50"], 120)
+        self.assertNotIn("useful_ms", result["metrics"])
+
     def test_rejects_invalid_values(self):
         with self.assertRaises(ValueError):
             aggregate([{"scenario": "list", "temperature": "cold", "load": "idle", "useful_ms": -1}])

@@ -6,14 +6,16 @@ import math
 import re
 import sys
 
-METRICS = ("useful_ms", "request_ms", "queue_ms", "lock_ms", "file_ms", "git_ms",
+METRICS = ("useful_ms", "elapsed_ms", "api_errors", "target_requests", "request_ms", "queue_ms", "lock_ms", "file_ms", "git_ms",
            "cli_ms", "server_ms", "target_server_ms", "transfer_ms", "target_transfer_ms", "longtask_ms",
            "processes", "read_bytes", "peak_bytes", "request_count", "cancelled_requests", "pending_requests",
            "observed_processes", "sampled_peak_bytes", "sampled_disk_read_bytes",
            "resource_samples", "resource_unreadable", "cli_board_ms", "cli_archive_ms",
            "cli_edges_ms", "cli_board_times_ms", "cli_stage_view_ms", "cli_render_ms",
            "cli_processes", "cli_known_read_bytes", "taskctl_peak_bytes", "taskctl_input_blocks",
-           "git_processes", "cli_lock_wait_ms", "cli_lock_held_ms", "cli_docs_before_ms", "cli_docs_after_ms")
+           "git_processes", "git_injected_ms", "server_injected_ms", "transfer_injected_ms", "browser_injected_ms", "cli_lock_wait_ms", "cli_lock_held_ms", "cli_docs_before_ms", "cli_docs_after_ms") + tuple("cli_" + name + "_injected_ms" for name in ("board", "archive", "edges", "board_times", "stage_view", "render", "lock_wait", "lock_held", "docs_before", "docs_after"))
+REQUIRED = ("useful_ms", "request_ms", "queue_ms", "lock_ms", "file_ms", "git_ms",
+            "cli_ms", "server_ms", "transfer_ms", "longtask_ms", "processes", "read_bytes", "peak_bytes")
 DIMENSIONS = ("scenario", "temperature", "load")
 ALLOWED = ({"list", "task", "chat"}, {"cold", "warm"}, {"idle", "writer", "slow"})
 
@@ -57,7 +59,7 @@ def coverage(groups):
             "complete": set(found) == expected and all(
                 item["count"] >= 30 and all(
                     metric in item["metrics"] and item["metrics"][metric]["count"] == item["count"]
-                    for metric in METRICS) for item in found.values())}
+                    for metric in REQUIRED) for item in found.values())}
 
 
 def compare(before, after):

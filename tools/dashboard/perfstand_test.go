@@ -60,6 +60,7 @@ func TestPerfTransferWriter(t *testing.T) {
 }
 
 type perfBoardEvent struct {
+	InjectedMS  float64 `json:"injected_ms"`
 	Target      bool    `json:"target"`
 	StartMS     float64 `json:"start_ms"`
 	EndMS       float64 `json:"end_ms"`
@@ -312,10 +313,11 @@ func TestPerfStandBrowser(t *testing.T) {
 	})
 	mux.HandleFunc("GET /__perf_git__", func(w http.ResponseWriter, r *http.Request) {
 		type process struct {
-			Target   bool  `json:"target"`
-			StartNS  int64 `json:"start_ns"`
-			EndNS    int64 `json:"end_ns"`
-			ExitCode int   `json:"exit_code"`
+			Target     bool  `json:"target"`
+			StartNS    int64 `json:"start_ns"`
+			EndNS      int64 `json:"end_ns"`
+			ExitCode   int   `json:"exit_code"`
+			InjectedNS int64 `json:"injected_ns"`
 		}
 		var out []process
 		f, err := os.Open(os.Getenv("DK1879_GIT_LOG"))
@@ -333,6 +335,7 @@ func TestPerfStandBrowser(t *testing.T) {
 	})
 	mux.HandleFunc("GET /__perf_stages__", func(w http.ResponseWriter, r *http.Request) {
 		type rawStage struct {
+			InjectedNS     int64  `json:"injected_ns"`
 			PID            int    `json:"pid"`
 			KnownReadBytes int64  `json:"known_read_bytes"`
 			Target         bool   `json:"target"`
@@ -341,6 +344,7 @@ func TestPerfStandBrowser(t *testing.T) {
 			DurationNS     int64  `json:"duration_ns"`
 		}
 		type stage struct {
+			InjectedMS     float64 `json:"injected_ms"`
 			PID            int     `json:"pid"`
 			KnownReadBytes int64   `json:"known_read_bytes"`
 			Name           string  `json:"name"`
@@ -363,7 +367,7 @@ func TestPerfStandBrowser(t *testing.T) {
 				default:
 					continue
 				}
-				out = append(out, stage{item.PID, item.KnownReadBytes, item.Stage, float64(item.StartNS) / 1e6, float64(item.StartNS+item.DurationNS) / 1e6, float64(item.DurationNS) / 1e6})
+				out = append(out, stage{float64(item.InjectedNS) / 1e6, item.PID, item.KnownReadBytes, item.Stage, float64(item.StartNS) / 1e6, float64(item.StartNS+item.DurationNS) / 1e6, float64(item.DurationNS) / 1e6})
 			}
 		}
 		_ = json.NewEncoder(w).Encode(out)
@@ -383,20 +387,23 @@ func TestPerfStandBrowser(t *testing.T) {
 		s := current
 		mu.Unlock()
 		target := r.URL.Path == "/api/projects/project1/tasks/XR-0001" && r.Method == http.MethodGet
+		var injected time.Duration
 		if strings.HasPrefix(r.URL.Path, "/api/") {
 			start := time.Now()
 			defer func() {
 				end := time.Now()
 				mu.Lock()
-				requestEvents = append(requestEvents, perfBoardEvent{Target: target, StartMS: float64(start.UnixNano()) / 1e6, EndMS: float64(end.UnixNano()) / 1e6, ExecutionMS: float64(end.Sub(start)) / 1e6})
+				requestEvents = append(requestEvents, perfBoardEvent{Target: target, InjectedMS: float64(injected) / 1e6, StartMS: float64(start.UnixNano()) / 1e6, EndMS: float64(end.UnixNano()) / 1e6, ExecutionMS: float64(end.Sub(start)) / 1e6})
 				mu.Unlock()
 			}()
 		}
 		if target && os.Getenv("DK1879_DELAY_STAGE") == "server" {
+			start := time.Now()
 			time.Sleep(250 * time.Millisecond)
+			injected = time.Since(start)
 		}
 		if target && os.Getenv("DK1879_DELAY_STAGE") == "transfer" {
-			w = &perfTransferWriter{ResponseWriter: w, delay: func() { time.Sleep(250 * time.Millisecond) }}
+			w = &perfTransferWriter{ResponseWriter: w, delay: func() { start := time.Now(); time.Sleep(250 * time.Millisecond); injected = time.Since(start) }}
 		}
 		s.handler.ServeHTTP(w, r)
 	})

@@ -2,8 +2,8 @@
   "version": 1,
   "id": "DK-1627",
   "base_sha": "ed2c3ccaa483510a064495acac14e9a456bed5e6",
-  "head_sha": "989e0607ce3beabb63f32ec56fb3a889e54ff6e6",
-  "code_hash": "bac31b52091771b5cea6a7128078f13bbe525798dc8996d48f19c9fd9e8ea47f",
+  "head_sha": "6093a948880b917c6d151f5384146b7a5b92eb7c",
+  "code_hash": "6946d7e579e6625e5b8147a3765eca6578e2fde6c284bcfa9b5f5655a7e946f0",
   "task_hash": "8f865cc6df0597809737a2f597f1e354f52cfb915d16b43582aa37ec12268e0f",
   "sources": [
     {
@@ -42,16 +42,14 @@
     "decision": "Владелец обхода резервирует scanFlight под s.mu. Остальные читатели ждут закрытия done. Снимок корней и время окончания входят в запись списка.",
     "boundaries": "cache.go управляет обходом и хранением результата. projects.go отбирает каталоги и хранит подтверждённые вердикты git. Обработчики продолжают получать []Project и []string. Корни загружает cmdServe.",
     "alternative": "Удержание s.mu на всём обходе сериализовало бы и несвязанные чтения памяти досок и голов. Канал завершения оставляет замок свободным на время работы с каталогами и git.",
-    "justification": "Выбор владельца и публикация защищены одним замком. Сохраняются сортировка, исключение боковых деревьев и передача ошибок в /healthz. В README требуется уточнить время применения root.",
+    "justification": "Выбор владельца и публикация защищены одним замком. По сравнению с базой сохранены сортировка, отсев боковых деревьев и ошибки в /healthz. README теперь описывает время применения root.",
     "result": "checked",
     "evidence": [
-      "docs/tasks/DK-1627.md:9,28. Ожидается один обход после TTL. cache.go:133-150 резервирует общий обход. TestScanCacheSharesConcurrentRequests получил три вызова git на четырёх читателей и три после истечения срока. Условие фактического пересечения читателей в тесте зависит от планировщика.",
-      "docs/tasks/DK-1627.md:29. После удаления alpha и добавления beta следующий обход показал beta. TestScanCacheSharesConcurrentRequests также проверил отсев side. projects.go:149-166 заново проверяет кандидатов, включая созданное между обходами боковое дерево.",
-      "docs/tasks/DK-1627.md:29. При замене загруженного набора корней старый снимок не публикуется (cache.go:152-170). TestScanCacheChangesRootsDuringScan проверил новый список и ошибку отсутствующего корня. Настройка root в файле применяется при запуске (main.go:264-268), это следует уточнить в README.",
-      "docs/tasks/DK-1627.md:30. TestScanCacheKeepsWorktreeVerdictAfterTimeout подтвердил прежние вердикты по проекту и дереву, две ошибки и восстановление. projects.go:90-95 сохраняет прежнюю классификацию отказа, server.go:564-590 передаёт ошибки обхода в /healthz.",
-      "docs/tasks/DK-1627.md:30. TestScanCacheRetriesAfterPanic через synctest дождался обеих горутин, получил ошибку обхода и повторил вызов с успешным результатом. cache.go:162-177 освобождает ожидание при восстановлении.",
-      "docs/tasks/DK-1627.md:31. Независимый regcheck с базой ed2c3ccaa и тестом TestScanCacheSharesConcurrentRequests красный на базе и зелёный на вершине. Отдельный прогон пяти тестов TestScanCache с -race зелёный. Описание в README:1640-1645 содержит ошибочный срок применения root.",
-      "docs/tasks/DK-1627.md:17-18. TestHealthzOpen, TestProjectsAfterLogin, TestResourcesView и TestScanProjects прошли на вершине. findProject сохраняет поиск по имени и 404 (server.go:759-770). Ресурсы читают тот же список (resources.go:177)."
+      "Карточка, раздел «Чего хотим» и первое условие DoD. projects под s.mu выбирает владельца одного scanFlight. Остальные ждут done. Код в cache.go:133-150. Тест зелёный с -race. Чувствительность проверки числа обходов при допустимом расписании не подтверждена, см. TEST-007.",
+      "Второе условие DoD. В TestScanCacheSharesConcurrentRequests счётчик равен 3, 3 и 6, alpha заменяется на beta после истечения срока. В projects.go:149-166 обход снова проверяет каждого кандидата. TestScanCacheChangesRootsDuringScan подтверждает смену загруженных корней и ошибку по отсутствующему корню. На штатном входе root применяется при следующем cmdServe (main.go:264-268, README.md:1644).",
+      "Третье условие DoD. TestScanCacheKeepsWorktreeVerdictAfterTimeout подтверждает прежний вердикт для проекта и бокового дерева, две ошибки и последующее восстановление. TestScanCacheRetriesAfterPanic подтверждает завершение обоих читателей с ошибкой и повторный успешный вызов. Публикация и закрытие done идут через defer в cache.go:161-184.",
+      "Четвёртое условие DoD. Повторный regcheck красный на ed2c3ccaa и зелёный на 6093a9488. Под devkitctl test tools/dashboard -race -run TestScanCache|TestScanProjects|TestHealth -timeout 1m проверки прошли. README.md:1640-1647 описывает время жизни памяти, повторный обход и ошибки git. В изолированной пробе devkitctl test с go -overlay прошёл при удалённом объединении обходов и задержке трёх читателей после entered. Результат пробы записан в TEST-007.",
+      "Потребители на базе и вершине. healthErrs добавляет ошибки обхода к ответу /healthz (server.go:572-590). findProject ищет по имени и отвечает 404 при отсутствии (server.go:759-770). Сбор ресурсов использует список в resources.go:177. Сигнатура projects сохранена."
     ]
   },
   "rules": [
@@ -92,15 +90,27 @@
       "source": "common-architecture",
       "text": "- **ARCH-003.** Переиспользуемый код без доменной специфики выделяй в отдельный\n  модуль с понятным назначением. Место модуля выбирай по правилам проекта.\n  Общая логика имеет одного владельца. Перед добавлением копии проверь\n  существующую реализацию. Совпадение нескольких строк само по себе ещё\n  не делает разные предметные операции одной абстракцией.",
       "applicability": "applicable",
-      "result": "checked",
-      "reason": "Снимок списка и ошибки составляют состояние обхода. Сервер хранит его в cache.go вместе с прежней памятью этого обхода.",
+      "result": "pending",
+      "reason": "Есть ли существующий общий механизм, который сохраняет прежний снимок для корней и отпускает читателей после паники?",
       "evidence": [
         {
           "object": "ARCH-003",
           "location": "tools/dashboard/cache.go:103",
-          "observation": "Снимок списка и ошибки составляют состояние обхода. Сервер хранит его в cache.go вместе с прежней памятью этого обхода.",
-          "result": "checked"
+          "observation": "Есть ли существующий общий механизм, который сохраняет прежний снимок для корней и отпускает читателей после паники?",
+          "result": "pending",
+          "heading": "### Открытые подпроверки аудита",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/dashboard/cache.go:103",
+                "text": "Есть ли существующий общий механизм, который сохраняет прежний снимок для корней и отпускает читателей после паники?"
+              }
+            ]
+          }
         }
+      ],
+      "objects": [
+        "ARCH-003"
       ]
     },
     {
@@ -125,13 +135,21 @@
       "text": "- **ARCH-005.** Контракт операции явно и однозначно задаёт допустимые входы,\n  результат, ошибки и побочные эффекты. Для существенных пограничных состояний\n  и исключений укажи, при каких условиях они возникают и что получит вызывающий.\n  Если поле допускает разные типы, пустое значение, `null` или отсутствие,\n  укажи допустимые формы в описании поля или дай из него явную ссылку на эти\n  условия. Если состав результата задаётся конфигурацией, контракт явно\n  задаёт разрешённые для выдачи поля или однозначное правило их отбора.\n  Схема, описание и примеры должны согласовываться. Из контракта должно\n  быть ясно, можно ли повторить вызов и какое состояние останется после отказа.",
       "applicability": "pending",
       "result": "pending",
-      "reason": "Полный структурированный разбор открыт. Ревью возвращено по несоответствиям срока применения root и синхронизации теста.",
+      "reason": "Какими структурированными записями подтверждаются формы ответа потребителей списка при отказе?",
       "checks": [
         "schema",
         "output",
         "consumer"
       ],
-      "evidence": []
+      "evidence": [
+        {
+          "object": "ARCH-005",
+          "location": "tools/dashboard/server.go:572",
+          "observation": "Какими структурированными записями подтверждаются формы ответа потребителей списка при отказе?",
+          "result": "pending",
+          "heading": "### Открытые подпроверки аудита"
+        }
+      ]
     },
     {
       "id": "common-architecture:ARCH-006",
@@ -266,15 +284,34 @@
       "source": "common-architecture",
       "text": "- **ARCH-014.** Ошибку можно отличить от штатного результата и связать с операцией.\n  Диагностика не раскрывает секреты и данные, не нужные получателю.",
       "applicability": "applicable",
-      "result": "checked",
-      "reason": "Паника преобразуется в сообщение и журналируется со стеком. /healthz получает сообщение и ошибки git без стека через healthErrs.",
+      "result": "pending",
+      "reason": "Как выдаваемая ошибка паники соотносится с ошибками подзадач и обработкой частичного отказа у разных потребителей?",
       "evidence": [
         {
           "object": "ARCH-014",
           "location": "tools/dashboard/cache.go:379",
-          "observation": "Паника преобразуется в сообщение и журналируется со стеком. /healthz получает сообщение и ошибки git без стека через healthErrs.",
-          "result": "checked"
+          "observation": "Как выдаваемая ошибка паники соотносится с ошибками подзадач и обработкой частичного отказа у разных потребителей?",
+          "result": "pending",
+          "heading": "### Открытые подпроверки аудита",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/dashboard/cache.go:379",
+                "text": "Как выдаваемая ошибка паники соотносится с ошибками подзадач и обработкой частичного отказа у разных потребителей?"
+              }
+            ],
+            "origin": [
+              {
+                "location": "tools/dashboard/cache.go:178",
+                "text": "Паника обхода перехватывается defer на строках 171-177.",
+                "value": "scanProjects"
+              }
+            ]
+          }
         }
+      ],
+      "objects": [
+        "ARCH-014"
       ]
     },
     {
@@ -327,19 +364,19 @@
       "files": [
         {
           "path": "tools/dashboard/README.md",
-          "reason": "Вызовы git на кандидатов сохранены, драйверов БД на проверяемой цепочке нет."
+          "reason": "README описывает память и вызовы git. Запросов к БД нет."
         },
         {
           "path": "tools/dashboard/cache.go",
-          "reason": "Вызовы git на кандидатов сохранены, драйверов БД на проверяемой цепочке нет."
+          "reason": "projects и finishScan обращаются к scanProjects, где обходятся каталоги и вызывается gitLine. Драйвера БД в цепочке нет."
         },
         {
           "path": "tools/dashboard/cache_test.go",
-          "reason": "Вызовы git на кандидатов сохранены, драйверов БД на проверяемой цепочке нет."
+          "reason": "Фикстуры используют временные файлы и подменный git. Драйвера БД нет."
         },
         {
           "path": "tools/dashboard/server.go",
-          "reason": "Вызовы git на кандидатов сохранены, драйверов БД на проверяемой цепочке нет."
+          "reason": "Изменилось объявление поля scanFlight. В диффе нет запросов к БД."
         }
       ],
       "evidence": []
@@ -391,6 +428,9 @@
           "observation": "root разбирается при запуске и определяет список каталогов. При смене загруженного набора cache.go:153 перепроверяет соответствие снимка.",
           "result": "checked"
         }
+      ],
+      "objects": [
+        "ARCH-022"
       ]
     },
     {
@@ -427,15 +467,14 @@
       "source": "common-architecture",
       "text": "- **ARCH-025.** Для настройки определены имя, тип, смысл, значение по умолчанию и момент\n  применения. Если источников несколько, их приоритет задан однозначно;\n  можно установить действующее значение и его источник без чтения кода.",
       "applicability": "applicable",
-      "result": "violated",
-      "reason": "README обещает немедленное обновление при смене корней. На штатном входе cmdServe читает root при запуске. refreshToken при изменении файла сохраняет только токен. Смена уже загруженного набора проверена прямой заменой s.cfg.Roots.",
+      "result": "checked",
+      "reason": "README указывает следующий запуск службы. cmdServe загружает root при старте (main.go:264-268). Перечитывание применяет только токен (server.go:296-310). Замена уже загруженных корней проверена отдельно.",
       "evidence": [
         {
           "object": "ARCH-025",
-          "location": "tools/dashboard/README.md:1643",
-          "observation": "README обещает немедленное обновление при смене корней. На штатном входе cmdServe читает root при запуске. refreshToken при изменении файла сохраняет только токен. Смена уже загруженного набора проверена прямой заменой s.cfg.Roots.",
-          "result": "violated",
-          "heading": "### Срок применения root"
+          "location": "tools/dashboard/README.md:1644",
+          "observation": "README указывает следующий запуск службы. cmdServe загружает root при старте (main.go:264-268). Перечитывание применяет только токен (server.go:296-310). Замена уже загруженных корней проверена отдельно.",
+          "result": "checked"
         }
       ]
     },
@@ -470,9 +509,9 @@
       "id": "common-style:STYLE-001",
       "source": "common-style",
       "text": "- **STYLE-001.** Название модуля, функции, переменной или типа соответствует его\n  назначению. По имени видно, за что отвечает модуль, что делает функция\n  и что содержит значение. При изменении назначения пересмотри имя.\n  Для каждого имени проверь смысл. Сопоставь с кодом результат и изменение\n  данных, которые обещаны именем или контрактом. Для неприменимой\n  подпроверки укажи основание в коде. Неожиданные побочные эффекты\n  проверь по STYLE-002.",
-      "applicability": "pending",
+      "applicability": "applicable",
       "result": "pending",
-      "reason": "Полный структурированный разбор открыт. Ревью возвращено по несоответствиям срока применения root и синхронизации теста.",
+      "reason": "Пообъектная запись открыта до следующего прохода.",
       "checks": [
         "meaning",
         "result",
@@ -480,7 +519,8 @@
       ],
       "files": [
         {
-          "path": "tools/dashboard/README.md"
+          "path": "tools/dashboard/README.md",
+          "reason": "README содержит пользовательское описание. Изменённых объявлений и комментариев Go нет."
         },
         {
           "path": "tools/dashboard/cache.go",
@@ -493,13 +533,14 @@
           "path": "tools/dashboard/cache_test.go",
           "objects": [
             "tools/dashboard/cache_test.go:253#TestScanCacheSharesConcurrentRequests",
-            "tools/dashboard/cache_test.go:323#TestScanCacheChangesRootsDuringScan",
-            "tools/dashboard/cache_test.go:372#TestScanCacheKeepsWorktreeVerdictAfterTimeout",
-            "tools/dashboard/cache_test.go:405#TestScanCacheRetriesAfterPanic"
+            "tools/dashboard/cache_test.go:338#TestScanCacheChangesRootsDuringScan",
+            "tools/dashboard/cache_test.go:387#TestScanCacheKeepsWorktreeVerdictAfterTimeout",
+            "tools/dashboard/cache_test.go:420#TestScanCacheRetriesAfterPanic"
           ]
         },
         {
-          "path": "tools/dashboard/server.go"
+          "path": "tools/dashboard/server.go",
+          "reason": "В server.go добавлено поле состояния. Объявления функций и комментарии сохранены."
         }
       ],
       "targets": [
@@ -519,30 +560,455 @@
           "location": "tools/dashboard/cache_test.go:253"
         },
         {
-          "object": "tools/dashboard/cache_test.go:323#TestScanCacheChangesRootsDuringScan",
+          "object": "tools/dashboard/cache_test.go:338#TestScanCacheChangesRootsDuringScan",
           "symbol": "TestScanCacheChangesRootsDuringScan",
-          "location": "tools/dashboard/cache_test.go:323"
+          "location": "tools/dashboard/cache_test.go:338"
         },
         {
-          "object": "tools/dashboard/cache_test.go:372#TestScanCacheKeepsWorktreeVerdictAfterTimeout",
+          "object": "tools/dashboard/cache_test.go:387#TestScanCacheKeepsWorktreeVerdictAfterTimeout",
           "symbol": "TestScanCacheKeepsWorktreeVerdictAfterTimeout",
-          "location": "tools/dashboard/cache_test.go:372"
+          "location": "tools/dashboard/cache_test.go:387"
         },
         {
-          "object": "tools/dashboard/cache_test.go:405#TestScanCacheRetriesAfterPanic",
+          "object": "tools/dashboard/cache_test.go:420#TestScanCacheRetriesAfterPanic",
           "symbol": "TestScanCacheRetriesAfterPanic",
-          "location": "tools/dashboard/cache_test.go:405"
+          "location": "tools/dashboard/cache_test.go:420"
         }
       ],
       "objects": [
         "tools/dashboard/cache.go:130#server.projects",
         "tools/dashboard/cache.go:161#server.finishScan",
         "tools/dashboard/cache_test.go:253#TestScanCacheSharesConcurrentRequests",
-        "tools/dashboard/cache_test.go:323#TestScanCacheChangesRootsDuringScan",
-        "tools/dashboard/cache_test.go:372#TestScanCacheKeepsWorktreeVerdictAfterTimeout",
-        "tools/dashboard/cache_test.go:405#TestScanCacheRetriesAfterPanic"
+        "tools/dashboard/cache_test.go:338#TestScanCacheChangesRootsDuringScan",
+        "tools/dashboard/cache_test.go:387#TestScanCacheKeepsWorktreeVerdictAfterTimeout",
+        "tools/dashboard/cache_test.go:420#TestScanCacheRetriesAfterPanic"
       ],
-      "evidence": []
+      "evidence": [
+        {
+          "object": "tools/dashboard/cache.go:130#server.projects",
+          "location": "tools/dashboard/cache.go:130",
+          "observation": "Слова имени сверены с назначением операции.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "projects",
+          "word_checks": [
+            {
+              "word": "projects",
+              "meaning": "Выдаёт найденные проекты и ошибки общего обхода.",
+              "fact": "Выдаёт найденные проекты и ошибки общего обхода.",
+              "location": "tools/dashboard/cache.go:155",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/dashboard/cache.go:130#server.projects",
+          "location": "tools/dashboard/cache.go:130",
+          "observation": "Какую часть возвращаемого результата projects обещает имя на разных входах?",
+          "result": "pending",
+          "heading": "### Открытые подпроверки аудита",
+          "check": "result",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/dashboard/cache.go:130",
+                "text": "Какую часть возвращаемого результата projects обещает имя на разных входах?"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/cache.go:130#server.projects",
+          "location": "tools/dashboard/cache.go:130",
+          "observation": "Какой объект записи считается частью контракта projects?",
+          "result": "pending",
+          "heading": "### Открытые подпроверки аудита",
+          "check": "writes",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/dashboard/cache.go:130",
+                "text": "Какой объект записи считается частью контракта projects?"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/cache.go:161#server.finishScan",
+          "location": "tools/dashboard/cache.go:161",
+          "observation": "Слова имени сверены с назначением операции.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "finishScan",
+          "word_checks": [
+            {
+              "word": "finish",
+              "meaning": "Завершение снимает запись активного обхода и освобождает ожидающих.",
+              "fact": "Завершение снимает запись активного обхода и освобождает ожидающих.",
+              "location": "tools/dashboard/cache.go:168",
+              "result": "checked"
+            },
+            {
+              "word": "Scan",
+              "meaning": "Проводит обход снимка корней через scanProjects.",
+              "fact": "Проводит обход снимка корней через scanProjects.",
+              "location": "tools/dashboard/cache.go:178",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/dashboard/cache.go:161#server.finishScan",
+          "location": "tools/dashboard/cache.go:161",
+          "observation": "Метод или тест не возвращает значение.",
+          "result": "not_applicable",
+          "check": "result"
+        },
+        {
+          "object": "tools/dashboard/cache.go:161#server.finishScan",
+          "location": "tools/dashboard/cache.go:161",
+          "observation": "Какой объект записи считается частью контракта finishScan?",
+          "result": "pending",
+          "heading": "### Открытые подпроверки аудита",
+          "check": "writes",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/dashboard/cache.go:161",
+                "text": "Какой объект записи считается частью контракта finishScan?"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/cache_test.go:253#TestScanCacheSharesConcurrentRequests",
+          "location": "tools/dashboard/cache_test.go:253",
+          "observation": "Слова имени сверены с назначением операции.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "TestScanCacheSharesConcurrentRequests",
+          "word_checks": [
+            {
+              "word": "Test",
+              "meaning": "Тест вызывает projects.",
+              "fact": "Тест вызывает projects.",
+              "location": "tools/dashboard/cache_test.go:297",
+              "result": "checked"
+            },
+            {
+              "word": "Scan",
+              "meaning": "Фикстура git представляет обход кандидатов.",
+              "fact": "Фикстура git представляет обход кандидатов.",
+              "location": "tools/dashboard/cache_test.go:261",
+              "result": "checked"
+            },
+            {
+              "word": "Cache",
+              "meaning": "Повтор до срока проверяет использование памяти.",
+              "fact": "Повтор до срока проверяет использование памяти.",
+              "location": "tools/dashboard/cache_test.go:327",
+              "result": "checked"
+            },
+            {
+              "word": "Shares",
+              "meaning": "Общность обхода проверяется числом вызовов git. Чувствительность теста нарушена отдельно.",
+              "fact": "Общность обхода проверяется числом вызовов git. Чувствительность теста нарушена отдельно.",
+              "location": "tools/dashboard/cache_test.go:316",
+              "result": "checked"
+            },
+            {
+              "word": "Concurrent",
+              "meaning": "Читатели запускаются отдельными горутинами.",
+              "fact": "Читатели запускаются отдельными горутинами.",
+              "location": "tools/dashboard/cache_test.go:295",
+              "result": "checked"
+            },
+            {
+              "word": "Requests",
+              "meaning": "Каждый читатель обращается к projects.",
+              "fact": "Каждый читатель обращается к projects.",
+              "location": "tools/dashboard/cache_test.go:297",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/dashboard/cache_test.go:253#TestScanCacheSharesConcurrentRequests",
+          "location": "tools/dashboard/cache_test.go:253",
+          "observation": "Метод или тест не возвращает значение.",
+          "result": "not_applicable",
+          "check": "result"
+        },
+        {
+          "object": "tools/dashboard/cache_test.go:253#TestScanCacheSharesConcurrentRequests",
+          "location": "tools/dashboard/cache_test.go:253",
+          "observation": "Какой объект записи считается частью контракта TestScanCacheSharesConcurrentRequests?",
+          "result": "pending",
+          "heading": "### Открытые подпроверки аудита",
+          "check": "writes",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/dashboard/cache_test.go:253",
+                "text": "Какой объект записи считается частью контракта TestScanCacheSharesConcurrentRequests?"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/cache_test.go:338#TestScanCacheChangesRootsDuringScan",
+          "location": "tools/dashboard/cache_test.go:338",
+          "observation": "Слова имени сверены с назначением операции.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "TestScanCacheChangesRootsDuringScan",
+          "word_checks": [
+            {
+              "word": "Test",
+              "meaning": "Тест проверяет результат вызова projects.",
+              "fact": "Тест проверяет результат вызова projects.",
+              "location": "tools/dashboard/cache_test.go:384",
+              "result": "checked"
+            },
+            {
+              "word": "Scan",
+              "meaning": "Запускает обход.",
+              "fact": "Запускает обход.",
+              "location": "tools/dashboard/cache_test.go:353",
+              "result": "checked"
+            },
+            {
+              "word": "Cache",
+              "meaning": "Проверяет запись, сохранённую после смены корней.",
+              "fact": "Проверяет запись, сохранённую после смены корней.",
+              "location": "tools/dashboard/cache_test.go:384",
+              "result": "checked"
+            },
+            {
+              "word": "Changes",
+              "meaning": "Тест заменяет загруженные корни.",
+              "fact": "Тест заменяет загруженные корни.",
+              "location": "tools/dashboard/cache_test.go:367",
+              "result": "checked"
+            },
+            {
+              "word": "Roots",
+              "meaning": "На вход записывается новый список корней.",
+              "fact": "На вход записывается новый список корней.",
+              "location": "tools/dashboard/cache_test.go:367",
+              "result": "checked"
+            },
+            {
+              "word": "During",
+              "meaning": "Подмена git освобождается после изменения корней.",
+              "fact": "Подмена git освобождается после изменения корней.",
+              "location": "tools/dashboard/cache_test.go:369",
+              "result": "checked"
+            },
+            {
+              "word": "Scan",
+              "meaning": "Незавершённый обход, на котором меняют корни.",
+              "fact": "Тест ждёт старта git перед заменой корней.",
+              "location": "tools/dashboard/cache_test.go:357",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/dashboard/cache_test.go:338#TestScanCacheChangesRootsDuringScan",
+          "location": "tools/dashboard/cache_test.go:338",
+          "observation": "Метод или тест не возвращает значение.",
+          "result": "not_applicable",
+          "check": "result"
+        },
+        {
+          "object": "tools/dashboard/cache_test.go:338#TestScanCacheChangesRootsDuringScan",
+          "location": "tools/dashboard/cache_test.go:338",
+          "observation": "Какой объект записи считается частью контракта TestScanCacheChangesRootsDuringScan?",
+          "result": "pending",
+          "heading": "### Открытые подпроверки аудита",
+          "check": "writes",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/dashboard/cache_test.go:338",
+                "text": "Какой объект записи считается частью контракта TestScanCacheChangesRootsDuringScan?"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/cache_test.go:387#TestScanCacheKeepsWorktreeVerdictAfterTimeout",
+          "location": "tools/dashboard/cache_test.go:387",
+          "observation": "Слова имени сверены с назначением операции.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "TestScanCacheKeepsWorktreeVerdictAfterTimeout",
+          "word_checks": [
+            {
+              "word": "Test",
+              "meaning": "Тест вызывает projects после истечения срока.",
+              "fact": "Тест вызывает projects после истечения срока.",
+              "location": "tools/dashboard/cache_test.go:405",
+              "result": "checked"
+            },
+            {
+              "word": "Scan",
+              "meaning": "Запускает следующий обход.",
+              "fact": "Запускает следующий обход.",
+              "location": "tools/dashboard/cache_test.go:405",
+              "result": "checked"
+            },
+            {
+              "word": "Cache",
+              "meaning": "Сдвиг часов истекает память обхода.",
+              "fact": "Сдвиг часов истекает память обхода.",
+              "location": "tools/dashboard/cache_test.go:404",
+              "result": "checked"
+            },
+            {
+              "word": "Keeps",
+              "meaning": "После отказа исходный проект сохраняется в списке.",
+              "fact": "После отказа исходный проект сохраняется в списке.",
+              "location": "tools/dashboard/cache_test.go:406",
+              "result": "checked"
+            },
+            {
+              "word": "Worktree",
+              "meaning": "Фикстура отличает боковое дерево.",
+              "fact": "Фикстура отличает боковое дерево.",
+              "location": "tools/dashboard/cache_test.go:390",
+              "result": "checked"
+            },
+            {
+              "word": "Verdict",
+              "meaning": "Утверждение сверяет диагностический текст прежнего вердикта.",
+              "fact": "Утверждение сверяет диагностический текст прежнего вердикта.",
+              "location": "tools/dashboard/cache_test.go:407",
+              "result": "checked"
+            },
+            {
+              "word": "After",
+              "meaning": "Проверяет результат после настройки тайм-аута.",
+              "fact": "Проверяет результат после настройки тайм-аута.",
+              "location": "tools/dashboard/cache_test.go:405",
+              "result": "checked"
+            },
+            {
+              "word": "Timeout",
+              "meaning": "Задаёт тайм-аут подмены git.",
+              "fact": "Задаёт тайм-аут подмены git.",
+              "location": "tools/dashboard/cache_test.go:402",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/dashboard/cache_test.go:387#TestScanCacheKeepsWorktreeVerdictAfterTimeout",
+          "location": "tools/dashboard/cache_test.go:387",
+          "observation": "Метод или тест не возвращает значение.",
+          "result": "not_applicable",
+          "check": "result"
+        },
+        {
+          "object": "tools/dashboard/cache_test.go:387#TestScanCacheKeepsWorktreeVerdictAfterTimeout",
+          "location": "tools/dashboard/cache_test.go:387",
+          "observation": "Какой объект записи считается частью контракта TestScanCacheKeepsWorktreeVerdictAfterTimeout?",
+          "result": "pending",
+          "heading": "### Открытые подпроверки аудита",
+          "check": "writes",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/dashboard/cache_test.go:387",
+                "text": "Какой объект записи считается частью контракта TestScanCacheKeepsWorktreeVerdictAfterTimeout?"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/cache_test.go:420#TestScanCacheRetriesAfterPanic",
+          "location": "tools/dashboard/cache_test.go:420",
+          "observation": "Слова имени сверены с назначением операции.",
+          "result": "checked",
+          "check": "meaning",
+          "symbol": "TestScanCacheRetriesAfterPanic",
+          "word_checks": [
+            {
+              "word": "Test",
+              "meaning": "Тест проверяет повторный вызов.",
+              "fact": "Тест проверяет повторный вызов.",
+              "location": "tools/dashboard/cache_test.go:451",
+              "result": "checked"
+            },
+            {
+              "word": "Scan",
+              "meaning": "Читатели вызывают обход через projects.",
+              "fact": "Читатели вызывают обход через projects.",
+              "location": "tools/dashboard/cache_test.go:440",
+              "result": "checked"
+            },
+            {
+              "word": "Cache",
+              "meaning": "Повторный вызов получает результат свежего обхода.",
+              "fact": "Повторный вызов получает результат свежего обхода.",
+              "location": "tools/dashboard/cache_test.go:451",
+              "result": "checked"
+            },
+            {
+              "word": "Retries",
+              "meaning": "Тест повторно вызывает projects.",
+              "fact": "Тест повторно вызывает projects.",
+              "location": "tools/dashboard/cache_test.go:451",
+              "result": "checked"
+            },
+            {
+              "word": "After",
+              "meaning": "Повтор следует после освобождения первой волны.",
+              "fact": "Повтор следует после освобождения первой волны.",
+              "location": "tools/dashboard/cache_test.go:449",
+              "result": "checked"
+            },
+            {
+              "word": "Panic",
+              "meaning": "Подмена часов вызывает панику.",
+              "fact": "Подмена часов вызывает панику.",
+              "location": "tools/dashboard/cache_test.go:432",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/dashboard/cache_test.go:420#TestScanCacheRetriesAfterPanic",
+          "location": "tools/dashboard/cache_test.go:420",
+          "observation": "Метод или тест не возвращает значение.",
+          "result": "not_applicable",
+          "check": "result"
+        },
+        {
+          "object": "tools/dashboard/cache_test.go:420#TestScanCacheRetriesAfterPanic",
+          "location": "tools/dashboard/cache_test.go:420",
+          "observation": "Какой объект записи считается частью контракта TestScanCacheRetriesAfterPanic?",
+          "result": "pending",
+          "heading": "### Открытые подпроверки аудита",
+          "check": "writes",
+          "kind": "contract",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/dashboard/cache_test.go:420",
+                "text": "Какой объект записи считается частью контракта TestScanCacheRetriesAfterPanic?"
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "id": "common-style:STYLE-002",
@@ -685,10 +1151,29 @@
       "id": "common-style:STYLE-011",
       "source": "common-style",
       "text": "- **STYLE-011.** Выбирай структуру, в которой видны основной путь и условия отказа.\n  Уплотнение выражений не должно скрывать порядок действий или обработку\n  ошибки. Удаляй недостижимый код и остатки прежнего решения.\n  По коду должно быть видно, в каком порядке выполняются вызовы, где операция\n  возвращает результат и где останавливается при ошибке. Если после получения\n  результата или ошибки остаётся только передать их вызывающему, возвращай их\n  сразу. Одну и ту же классификацию ошибки применяй один раз. Если у ошибки\n  есть публичный код, присваивай его на границе, которая отвечает за ответ\n  вызывающему.",
-      "applicability": "pending",
+      "applicability": "applicable",
       "result": "pending",
-      "reason": "Полный структурированный разбор открыт. Ревью возвращено по несоответствиям срока применения root и синхронизации теста.",
-      "evidence": []
+      "reason": "Как в структурированной записи связан каждый шаг finishScan с наблюдаемым исходом для читателей?",
+      "evidence": [
+        {
+          "object": "STYLE-011",
+          "location": "tools/dashboard/cache.go:161",
+          "observation": "Как в структурированной записи связан каждый шаг finishScan с наблюдаемым исходом для читателей?",
+          "result": "pending",
+          "heading": "### Открытые подпроверки аудита",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/dashboard/cache.go:161",
+                "text": "Как в структурированной записи связан каждый шаг finishScan с наблюдаемым исходом для читателей?"
+              }
+            ]
+          }
+        }
+      ],
+      "objects": [
+        "STYLE-011"
+      ]
     },
     {
       "id": "common-style:STYLE-012",
@@ -742,12 +1227,13 @@
       "id": "common-style:STYLE-015",
       "source": "common-style",
       "text": "- **STYLE-015.** Комментарий объясняет неочевидную причину, ограничение или компромисс.\n  Пересказ соседней строки не нужен. После изменения кода проверь, что\n  оставшийся комментарий всё ещё верен.\n  При изменении поведения проверь все комментарии, которые его описывают,\n  включая комментарии вне диффа. Исправь утверждения, которые расходятся\n  с кодом.",
-      "applicability": "pending",
+      "applicability": "applicable",
       "result": "pending",
-      "reason": "Полный структурированный разбор открыт. Ревью возвращено по несоответствиям срока применения root и синхронизации теста.",
+      "reason": "Пообъектная запись открыта до следующего прохода.",
       "files": [
         {
-          "path": "tools/dashboard/README.md"
+          "path": "tools/dashboard/README.md",
+          "reason": "README содержит пользовательское описание. Изменённых объявлений и комментариев Go нет."
         },
         {
           "path": "tools/dashboard/cache.go",
@@ -758,11 +1244,12 @@
         {
           "path": "tools/dashboard/cache_test.go",
           "objects": [
-            "tools/dashboard/cache_test.go:269"
+            "tools/dashboard/cache_test.go:307"
           ]
         },
         {
-          "path": "tools/dashboard/server.go"
+          "path": "tools/dashboard/server.go",
+          "reason": "В server.go добавлено поле состояния. Объявления функций и комментарии сохранены."
         }
       ],
       "targets": [
@@ -776,19 +1263,77 @@
           ]
         },
         {
-          "object": "tools/dashboard/cache_test.go:269",
+          "object": "tools/dashboard/cache_test.go:307",
           "symbol": "TestScanCacheSharesConcurrentRequests",
-          "location": "tools/dashboard/cache_test.go:269",
+          "location": "tools/dashboard/cache_test.go:307",
           "comment_fragments": [
-            "На первом обходе подменённый git переводит часы на два срока памяти."
+            "Часы вызываются внутри projects.",
+            "Пока туда не вошли все четыре читателя, git не может закончить обход и обновить память."
           ]
         }
       ],
       "objects": [
         "tools/dashboard/cache.go:128",
-        "tools/dashboard/cache_test.go:269"
+        "tools/dashboard/cache_test.go:307"
       ],
-      "evidence": []
+      "evidence": [
+        {
+          "object": "tools/dashboard/cache.go:128",
+          "location": "tools/dashboard/cache.go:151",
+          "observation": "Что подтверждает каждое утверждение комментария tools/dashboard/cache.go:128?",
+          "result": "pending",
+          "heading": "### Открытые подпроверки аудита",
+          "comment_quote": "projects отдаёт общий результат обхода корней.",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/dashboard/cache.go:151",
+                "text": "Что подтверждает каждое утверждение комментария tools/dashboard/cache.go:128?"
+              }
+            ],
+            "claim": [
+              {
+                "text": "Что подтверждает каждое утверждение комментария tools/dashboard/cache.go:128?",
+                "quote": "projects отдаёт общий результат обхода корней.",
+                "verdict": "pending"
+              },
+              {
+                "text": "Что подтверждает каждое утверждение комментария tools/dashboard/cache.go:128?",
+                "quote": "Запросы ждут текущий обход и читают его результат как есть, включая ошибки.",
+                "verdict": "pending"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/dashboard/cache_test.go:307",
+          "location": "tools/dashboard/cache_test.go:281",
+          "observation": "Что подтверждает каждое утверждение комментария tools/dashboard/cache_test.go:307?",
+          "result": "pending",
+          "heading": "### Открытые подпроверки аудита",
+          "comment_quote": "Часы вызываются внутри projects.",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/dashboard/cache_test.go:281",
+                "text": "Что подтверждает каждое утверждение комментария tools/dashboard/cache_test.go:307?"
+              }
+            ],
+            "claim": [
+              {
+                "text": "Что подтверждает каждое утверждение комментария tools/dashboard/cache_test.go:307?",
+                "quote": "Часы вызываются внутри projects.",
+                "verdict": "pending"
+              },
+              {
+                "text": "Что подтверждает каждое утверждение комментария tools/dashboard/cache_test.go:307?",
+                "quote": "Пока туда не вошли все четыре читателя, git не может закончить обход и обновить память.",
+                "verdict": "pending"
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "id": "common-style:STYLE-016",
@@ -796,14 +1341,32 @@
       "text": "- **STYLE-016.** Описание публичной операции отражает её контракт: результат, существенные\n  ограничения и побочные эффекты. По примеру использования должно быть\n  понятно, как обработать успех и отказ.\n  Описание, таблицы и примеры должны согласовываться друг с другом и с\n  фактическим поведением операции при одинаковых условиях.",
       "applicability": "applicable",
       "result": "checked",
-      "reason": "Описаны пять секунд с конца обхода, ожидание читателей и диагностика тайм-аута. Время применения root вынесено в ARCH-025.",
+      "reason": "Описаны пять секунд с конца обхода, ожидающие читатели, активация root и диагностика тайм-аута.",
       "evidence": [
         {
           "object": "STYLE-016",
           "location": "tools/dashboard/README.md:1640",
-          "observation": "Описаны пять секунд с конца обхода, ожидание читателей и диагностика тайм-аута. Время применения root вынесено в ARCH-025.",
-          "result": "checked"
+          "observation": "Описаны пять секунд с конца обхода, ожидающие читатели, активация root и диагностика тайм-аута.",
+          "result": "checked",
+          "facts": {
+            "statement": [
+              {
+                "location": "tools/dashboard/README.md:1640",
+                "text": "Срок списка",
+                "quote": "список проектов хранится 5 секунд с конца обхода корней."
+              }
+            ],
+            "implementation": [
+              {
+                "location": "tools/dashboard/cache.go:179",
+                "text": "Время берётся после возврата scanProjects и проверяется на строке 135."
+              }
+            ]
+          }
         }
+      ],
+      "objects": [
+        "STYLE-016"
       ]
     },
     {
@@ -828,12 +1391,12 @@
       "text": "- **TEST-002.** Для исправления бага пишется регрессионный тест, который **падает на старом коде и проходит на исправленном**. Проверять это не на глаз, а реально: `regcheck -- <команда теста>` из devkit гоняет тест на текущем коде и на старом, рабочее дерево не трогая (правка закоммичена на ветке, значит `--base main`; тест и правка в одном файле, значит `--inline`, детали в `tools/regcheck/README.md`). Где regcheck не применим, проверять руками: временно вернуть баг и убедиться, что тест краснеет.",
       "applicability": "applicable",
       "result": "checked",
-      "reason": "Независимый regcheck на ed2c3ccaa красный на базе и зелёный на вершине. Условие детерминизма проверено отдельно в TEST-007.",
+      "reason": "Повторный regcheck на ed2c3ccaa прошёл. Прогон с -race прошёл для TestScanCache, TestScanProjects и TestHealth. Доказательство чувствительности к отключению общего обхода вынесено в TEST-007.",
       "evidence": [
         {
           "object": "TEST-002",
           "location": "tools/dashboard/cache_test.go:253",
-          "observation": "Независимый regcheck на ed2c3ccaa красный на базе и зелёный на вершине. Условие детерминизма проверено отдельно в TEST-007.",
+          "observation": "Повторный regcheck на ed2c3ccaa прошёл. Прогон с -race прошёл для TestScanCache, TestScanProjects и TestHealth. Доказательство чувствительности к отключению общего обхода вынесено в TEST-007.",
           "result": "checked"
         }
       ]
@@ -852,15 +1415,27 @@
       "source": "common-tests",
       "text": "- **TEST-004.** Тип теста определяется фактическими зависимостями и предметом проверки.\n  Юнит проверяет логику в изоляции и не требует реальной БД, сети или запуска\n  внешних процессов. Поднятая специально для теста БД, в том числе в памяти,\n  остаётся интеграционной зависимостью. Проверять бизнес-результат в\n  интеграционном тесте допустимо. Деление файлов, меток и команд задаёт проект.\n  Команда запуска юнитов должна выбирать только изолированные тесты. При\n  изменении теста, общей фикстуры или команды запуска проверяй, какие тесты\n  фактически выбирает каждая команда. Учитывай зависимости, которые\n  подключаются через фикстуры. Для интеграционного теста подтверди, что он\n  исключён из всех запусков юнитов и входит в отдельный интеграционный запуск.",
       "applicability": "applicable",
-      "result": "checked",
-      "reason": "Счётчик наблюдает запуски подмены git и временные каталоги в обычном go test. Тест паники использует synctest и корень с доской, без дочернего git.",
+      "result": "pending",
+      "reason": "Какими отдельными командами проект отбирает тест с процессом подменного git и изолированный тест паники?",
       "evidence": [
         {
           "object": "TEST-004",
           "location": "tools/dashboard/cache_test.go:253",
-          "observation": "Счётчик наблюдает запуски подмены git и временные каталоги в обычном go test. Тест паники использует synctest и корень с доской, без дочернего git.",
-          "result": "checked"
+          "observation": "Какими отдельными командами проект отбирает тест с процессом подменного git и изолированный тест паники?",
+          "result": "pending",
+          "heading": "### Открытые подпроверки аудита",
+          "facts": {
+            "question": [
+              {
+                "location": "tools/dashboard/cache_test.go:253",
+                "text": "Какими отдельными командами проект отбирает тест с процессом подменного git и изолированный тест паники?"
+              }
+            ]
+          }
         }
+      ],
+      "objects": [
+        "TEST-004"
       ]
     },
     {
@@ -869,21 +1444,37 @@
       "text": "- **TEST-005.** Тест ставится под конкретную поломку, а не ради покрытия: до его тела назвать правку кода, от которой он покраснеет. Ожидание выводится руками, посчитанное тем же кодом сойдётся при любом его поведении; образец чужого вывода (панель, ответ сервиса, чужой формат) снимается живьём в `testdata`, а сочинённый по памяти закрепляет наше представление и переживает настоящий дефект.\n  Проверяй каждое свойство на самом низком уровне, на котором его можно\n  проверить полностью. Повторяй проверку на другом уровне, если она\n  подтверждает дополнительную гарантию, например корректную передачу данных\n  между компонентами или соблюдение внешнего контракта. Если два теста\n  проверяют одно и то же свойство в одинаковых условиях и ловят один и тот же\n  дефект, оставь повторяющееся утверждение в одном тесте. Сохрани проверки,\n  которые дают отдельную гарантию.",
       "applicability": "pending",
       "result": "pending",
-      "reason": "Полный структурированный разбор открыт. Ревью возвращено по несоответствиям срока применения root и синхронизации теста.",
+      "reason": "Какие дополнительные гарантии дают проверки списка, ошибок и числа процессов на разных уровнях тестирования?",
       "checks": [
         "strength",
         "overlap"
       ],
-      "evidence": []
+      "evidence": [
+        {
+          "object": "TEST-005",
+          "location": "tools/dashboard/cache_test.go:316",
+          "observation": "Какие дополнительные гарантии дают проверки списка, ошибок и числа процессов на разных уровнях тестирования?",
+          "result": "pending",
+          "heading": "### Открытые подпроверки аудита"
+        }
+      ]
     },
     {
       "id": "common-tests:TEST-006",
       "source": "common-tests",
       "text": "- **TEST-006.** Перед тем как считать правку закрытой, прогнать по ней типовые мутации (не та константа, сдвинутая граница, не та ветка, пропавший побочный эффект, пустой возврат, снятая проверка на пустой ввод) и убедиться, что на каждой падает хоть один тест. Для новой функциональности это и есть замена краснеющему прогону, старого кода с багом у неё нет; разбор с примерами в `tools/regcheck/README.md`.",
-      "applicability": "pending",
+      "applicability": "applicable",
       "result": "pending",
-      "reason": "Полный структурированный разбор открыт. Ревью возвращено по несоответствиям срока применения root и синхронизации теста.",
-      "evidence": []
+      "reason": "Какие из оставшихся типовых мутаций ловятся пятью тестами TestScanCache?",
+      "evidence": [
+        {
+          "object": "TEST-006",
+          "location": "tools/dashboard/cache_test.go:253",
+          "observation": "Какие из оставшихся типовых мутаций ловятся пятью тестами TestScanCache?",
+          "result": "pending",
+          "heading": "### Открытые подпроверки аудита"
+        }
+      ]
     },
     {
       "id": "common-tests:TEST-007",
@@ -891,12 +1482,12 @@
       "text": "- **TEST-007.** Где поведение завязано на время, гонки или отмену, тест делать детерминированным (мок-часы вроде `tokio::time::pause`, каналы, барьеры, ручная прокрутка), а не `sleep` наугад: флаки-тест хуже отсутствия теста.",
       "applicability": "applicable",
       "result": "violated",
-      "reason": "Подменный git ждёт 200 мс. ready.Done на строке 287 выполнен до входа в projects. Если остальные горутины продолжатся после обхода, тест проверит последовательное чтение готовой памяти и счётчик примет эту волну.",
+      "reason": "Часы отправляют entered до проверки памяти под замком. После сигнала планировщик может задержать остальных читателей до публикации первого результата. Изолированная мутация без scanFlight с TTL от конца в таком расписании прошла весь тест со счётчиками 3, 3 и 6.",
       "evidence": [
         {
           "object": "TEST-007",
-          "location": "tools/dashboard/cache_test.go:260",
-          "observation": "Подменный git ждёт 200 мс. ready.Done на строке 287 выполнен до входа в projects. Если остальные горутины продолжатся после обхода, тест проверит последовательное чтение готовой памяти и счётчик примет эту волну.",
+          "location": "tools/dashboard/cache_test.go:281",
+          "observation": "Часы отправляют entered до проверки памяти под замком. После сигнала планировщик может задержать остальных читателей до публикации первого результата. Изолированная мутация без scanFlight с TTL от конца в таком расписании прошла весь тест со счётчиками 3, 3 и 6.",
           "result": "violated",
           "heading": "### Синхронизация регрессионного теста"
         }
@@ -1385,8 +1976,8 @@
   "static_review": {
     "checker": "c76c38b6c26892815a3d789f0865e8bc7aec8adfb03e382e822a1e911087bd15",
     "config": "c1bd071ca69efc4c8b3864d9958e131eade850f493ae98b4f464a0be548545aa",
-    "head": "989e0607ce3beabb63f32ec56fb3a889e54ff6e6",
-    "code": "bac31b52091771b5cea6a7128078f13bbe525798dc8996d48f19c9fd9e8ea47f",
+    "head": "6093a948880b917c6d151f5384146b7a5b92eb7c",
+    "code": "6946d7e579e6625e5b8147a3765eca6578e2fde6c284bcfa9b5f5655a7e946f0",
     "packages": {
       "tools/dashboard": ""
     }

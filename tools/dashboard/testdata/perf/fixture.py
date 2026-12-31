@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Create an isolated, deterministic dashboard performance fixture."""
+"""Create an isolated dashboard fixture with a fixed project layout."""
 import datetime
 import json
 import os

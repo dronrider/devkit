@@ -6518,3 +6518,20 @@ HTTP-запроса, передачу его ответа и задачу бра
 запроса позволяет отличить повторный показ из памяти клиента. Во время
 контрольных задержек поля с суффиксом `injected_ms` показывают фактически
 внесённую паузу отдельно от остального времени этапа.
+
+Чистая проверка расчётов и выбора дерева процессов запускается отдельно:
+
+```sh
+devkitctl test tools/dashboard/testdata/perf perf_report_test monitor_test
+```
+
+Фикстура с Git, запись транскрипта, файловые отчёты и переходники с
+подпроцессами проверяются отдельно:
+
+```sh
+devkitctl test tools/dashboard/testdata/perf fixture_test chat_writer_test combine_test git_wrapper_test taskctl_wrapper_test report_file_test run_set_test
+```
+
+Без перечисления модулей `devkitctl test tools/dashboard/testdata/perf` запускает
+все эти тесты вместе. Общего автоматического отбора только чистых тестов у
+команды нет.

@@ -184,7 +184,7 @@ func marshal(v any) (string, error) {
 // debtOnly оставляет в выводе только строки с меткой технического долга: так
 // скилл board-debt читает запас, не разбирая заголовки глазами.
 func cmdListJSON(root, sect string, debtOnly bool) (string, error) {
-	finish := perfStage("board")
+	finish := perfStage(root, "board")
 	b, err := LoadBoard(boardPath(root))
 	if traceErr := finish(); traceErr != nil {
 		return "", traceErr
@@ -192,7 +192,7 @@ func cmdListJSON(root, sect string, debtOnly bool) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	finish = perfStage("archive")
+	finish = perfStage(root, "archive")
 	arch, err := LoadArchive(archivePath(root))
 	if traceErr := finish(); traceErr != nil {
 		return "", traceErr
@@ -200,7 +200,7 @@ func cmdListJSON(root, sect string, debtOnly bool) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	finish = perfStage("edges")
+	finish = perfStage(root, "edges")
 	ed, err := newEdgesChecked(root, b, arch)
 	if traceErr := finish(); traceErr != nil {
 		return "", traceErr
@@ -208,7 +208,7 @@ func cmdListJSON(root, sect string, debtOnly bool) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	finish = perfStage("board_times")
+	finish = perfStage(root, "board_times")
 	times, err := boardTimesChecked(root)
 	if traceErr := finish(); traceErr != nil {
 		return "", traceErr
@@ -216,12 +216,12 @@ func cmdListJSON(root, sect string, debtOnly bool) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	finish = perfStage("stage_view")
+	finish = perfStage(root, "stage_view")
 	sv := loadStageView(root)
 	if traceErr := finish(); traceErr != nil {
 		return "", traceErr
 	}
-	finish = perfStage("render")
+	finish = perfStage(root, "render")
 	keys := []string{SectInProgress, SectCheck, SectBacklog, SectBlocked}
 	if sect != "" {
 		key := normalizeStatus(sect)

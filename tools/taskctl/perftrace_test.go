@@ -12,7 +12,7 @@ import (
 func TestPerfStageRecordsOnlyNumbersAndStage(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "trace")
 	t.Setenv("DEVKIT_PERF_TRACE", path)
-	finish := perfStage("board")
+	finish := perfStage("", "board")
 	if err := finish(); err != nil {
 		t.Fatal(err)
 	}
@@ -34,7 +34,7 @@ func TestPerfStageRecordsOnlyNumbersAndStage(t *testing.T) {
 
 func TestPerfStageRejectsUnwritableTrace(t *testing.T) {
 	t.Setenv("DEVKIT_PERF_TRACE", filepath.Join(t.TempDir(), "absent", "trace"))
-	if err := perfStage("board")(); err == nil {
+	if err := perfStage("", "board")(); err == nil {
 		t.Fatal("ошибка записи потеряна")
 	}
 }
@@ -48,6 +48,7 @@ func TestPerfListPreservesAnswerAndRecordsStages(t *testing.T) {
 	}
 	path := filepath.Join(t.TempDir(), "trace")
 	t.Setenv("DEVKIT_PERF_TRACE", path)
+	t.Setenv("DEVKIT_PERF_TARGET", root)
 	after, err := cmdListJSON(root, "", false)
 	if err != nil {
 		t.Fatal(err)
@@ -69,6 +70,12 @@ func TestPerfListPreservesAnswerAndRecordsStages(t *testing.T) {
 		if err := json.Unmarshal([]byte(line), &record); err != nil {
 			t.Fatal(err)
 		}
+		if !record.Target {
+			t.Fatal("целевой проект не отмечен")
+		}
+		if record.KnownReadBytes == 0 {
+			t.Fatal("не учтено чтение доски")
+		}
 		if record.Stage != want[i] {
 			t.Fatalf("этап %d: %q вместо %q", i, record.Stage, want[i])
 		}
@@ -76,21 +83,75 @@ func TestPerfListPreservesAnswerAndRecordsStages(t *testing.T) {
 }
 
 func TestPerfStageDelayAppearsInTrace(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "trace")
-	t.Setenv("DEVKIT_PERF_TRACE", path)
+	for _, name := range []string{"board", "archive", "edges", "board_times", "stage_view", "render"} {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "trace")
+			t.Setenv("DEVKIT_PERF_TRACE", path)
+			t.Setenv("DEVKIT_PERF_DELAY", name+"=20")
+			if err := perfStage("", name)(); err != nil {
+				t.Fatal(err)
+			}
+			data, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var record perfStageRecord
+			if err := json.Unmarshal(data, &record); err != nil {
+				t.Fatal(err)
+			}
+			if time.Duration(record.DurationNS) < 20*time.Millisecond { // стенной порог: измеряется заданная задержка
+				t.Fatal("задержка не попала в замер")
+			}
+		})
+	}
+}
+
+func TestPerfCountKnownReads(t *testing.T) {
+	root := t.TempDir()
+	docs := filepath.Join(root, "docs")
+	if err := os.MkdirAll(docs, 0755); err != nil {
+		t.Fatal(err)
+	}
+	board := filepath.Join(docs, "TASKS.md")
+	archive := filepath.Join(docs, "TASKS-archive.md")
+	if err := os.WriteFile(board, []byte(fixtureBoard), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(archive, []byte(fixtureArchive), 0644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("DEVKIT_PERF_TRACE", filepath.Join(root, "trace"))
+	perfReadBytes.Store(0)
+	if _, err := LoadBoard(board); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadArchive(archive); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := collectDocs(root); err != nil {
+		t.Fatal(err)
+	}
+	want := int64(2 * (len(fixtureBoard) + len(fixtureArchive)))
+	if got := perfReadBytes.Load(); got != want {
+		t.Fatalf("учтено %d байт, ожидалось %d", got, want)
+	}
+}
+
+func TestPerfDelayOnlyTarget(t *testing.T) {
+	t.Setenv("DEVKIT_PERF_TRACE", filepath.Join(t.TempDir(), "trace"))
+	t.Setenv("DEVKIT_PERF_TARGET", "target")
 	t.Setenv("DEVKIT_PERF_DELAY", "board=20")
-	if err := perfStage("board")(); err != nil {
+	old := perfSleep
+	var sleeps int
+	perfSleep = func(time.Duration) { sleeps++ }
+	t.Cleanup(func() { perfSleep = old })
+	if err := perfStage("neighbor", "board")(); err != nil {
 		t.Fatal(err)
 	}
-	data, err := os.ReadFile(path)
-	if err != nil {
+	if err := perfStage("target", "board")(); err != nil {
 		t.Fatal(err)
 	}
-	var record perfStageRecord
-	if err := json.Unmarshal(data, &record); err != nil {
-		t.Fatal(err)
-	}
-	if time.Duration(record.DurationNS) < 20*time.Millisecond { // стенной порог: измеряется заданная задержка
-		t.Fatal("задержка не попала в замер")
+	if sleeps != 1 {
+		t.Fatalf("задержек %d, ожидалась одна", sleeps)
 	}
 }

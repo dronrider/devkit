@@ -86,6 +86,7 @@ func LoadBoard(path string) (*Board, error) {
 	if err != nil {
 		return nil, err
 	}
+	perfCountRead(len(data))
 	return parseLines(path, strings.Split(string(data), "\n"))
 }
 

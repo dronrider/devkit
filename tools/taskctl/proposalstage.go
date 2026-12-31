@@ -56,6 +56,7 @@ func collectDocs(root string) (map[string]drafttx.Image, error) {
 		if err != nil {
 			return err
 		}
+		perfCountRead(len(img.Data))
 		out[rel] = img
 		return nil
 	})

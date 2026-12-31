@@ -27,6 +27,7 @@ func LoadArchive(path string) (*Archive, error) {
 	if err != nil {
 		return nil, err
 	}
+	perfCountRead(len(data))
 	a := &Archive{Path: path, Lines: strings.Split(string(data), "\n")}
 	table := 0 // 0 до таблицы, 1 после шапки, 2 после разделителя
 	for i, ln := range a.Lines {

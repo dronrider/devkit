@@ -268,12 +268,20 @@ func (s *server) fly(dir, stamp string, stamped bool, fl *boardFlight) {
 	// медленным. Замер от входа дал бы «уложился в порог» там, где человек
 	// смотрел на пустой экран втрое дольше (замечание ревью DK-1168).
 	queued := s.now()
+	var measureQueued time.Time
+	if s.boardTiming != nil {
+		measureQueued = time.Now()
+	}
 	// Слот возвращается тому же семафору, что и занят: подмена taskctlGate
 	// (стенд сужает потолок) не должна уводить leave на чужой семафор, иначе
 	// счёт ломается и полёт виснет на пустом канале.
 	g := taskctlGate
 	g.enter()
 	begun := s.now()
+	var measureBegun time.Time
+	if s.boardTiming != nil {
+		measureBegun = time.Now()
+	}
 	defer func() {
 		if v := recover(); v != nil {
 			rec := &recovered{val: v, stack: debug.Stack()}
@@ -290,6 +298,9 @@ func (s *server) fly(dir, stamp string, stamped bool, fl *boardFlight) {
 		s.boardProbe(dir)
 	}
 	raw, err := boardJSON(s.cfg.Home, dir)
+	if s.boardTiming != nil {
+		s.boardTiming(dir, measureQueued, measureBegun.Sub(measureQueued), time.Since(measureBegun))
+	}
 	took := s.now().Sub(queued)
 	s.mu.Lock()
 	if took >= boardSlow {

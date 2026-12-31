@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
+	"time"
 
 	"github.com/dronrider/devkit/internal/drafttx"
 	"github.com/dronrider/devkit/internal/stage"
@@ -63,31 +64,27 @@ func draftReadOutside(root, main string, lock *drafttx.Lock, check func() error)
 func draftReadOutsideWith(root, main string, lock *drafttx.Lock, read func(string) (map[string]drafttx.Image, error), check func() error) (*drafttx.Lock, error) {
 	canonical, err := filepath.EvalSymlinks(root)
 	if err != nil {
-		lock.Close()
-		return nil, err
+		return nil, perfCloseOnError(lock, err)
 	}
-	before, err := read(root)
+	before, err := perfReadDocuments(root, "docs_before", read)
 	if err != nil {
-		lock.Close()
-		return nil, err
+		return nil, perfCloseOnError(lock, err)
 	}
 	var mainCanonical string
 	var mainBefore map[string]drafttx.Image
 	if main != "" {
 		mainCanonical, err = filepath.EvalSymlinks(main)
 		if err != nil {
-			lock.Close()
-			return nil, err
+			return nil, perfCloseOnError(lock, err)
 		}
 		if mainCanonical != canonical {
-			mainBefore, err = read(main)
+			mainBefore, err = perfReadDocuments(main, "docs_before", read)
 			if err != nil {
-				lock.Close()
-				return nil, err
+				return nil, perfCloseOnError(lock, err)
 			}
 		}
 	}
-	if err = lock.Close(); err != nil {
+	if err = perfCloseLock(lock); err != nil {
 		return nil, err
 	}
 	if err = check(); err != nil {
@@ -99,33 +96,27 @@ func draftReadOutsideWith(root, main string, lock *drafttx.Lock, read func(strin
 	}
 	currentRoot, err := filepath.EvalSymlinks(root)
 	if err != nil || currentRoot != canonical {
-		lock.Close()
-		return nil, fmt.Errorf("%w: путь проекта изменился", errDraftChanged)
+		return nil, perfCloseOnError(lock, fmt.Errorf("%w: путь проекта изменился", errDraftChanged))
 	}
 	if mainBefore != nil {
 		currentMain, mainErr := filepath.EvalSymlinks(main)
 		if mainErr != nil || currentMain != mainCanonical {
-			lock.Close()
-			return nil, fmt.Errorf("%w: путь основного дерева изменился", errDraftChanged)
+			return nil, perfCloseOnError(lock, fmt.Errorf("%w: путь основного дерева изменился", errDraftChanged))
 		}
-		mainAfter, mainErr := read(main)
+		mainAfter, mainErr := perfReadDocuments(main, "docs_after", read)
 		if mainErr != nil {
-			lock.Close()
-			return nil, mainErr
+			return nil, perfCloseOnError(lock, mainErr)
 		}
 		if !reflect.DeepEqual(mainBefore, mainAfter) {
-			lock.Close()
-			return nil, errDraftChanged
+			return nil, perfCloseOnError(lock, errDraftChanged)
 		}
 	}
-	after, err := read(root)
+	after, err := perfReadDocuments(root, "docs_after", read)
 	if err != nil {
-		lock.Close()
-		return nil, err
+		return nil, perfCloseOnError(lock, err)
 	}
 	if !reflect.DeepEqual(before, after) {
-		lock.Close()
-		return nil, errDraftChanged
+		return nil, perfCloseOnError(lock, errDraftChanged)
 	}
 	return lock, nil
 }
@@ -174,7 +165,45 @@ func cliNeedsDraftLock(args []string) bool {
 	return false
 }
 
-func acquireCLILock(root string) (*drafttx.Lock, error) {
+func perfCloseOnError(lock *drafttx.Lock, primary error) error {
+	closeErr := perfCloseLock(lock)
+	if os.Getenv("DEVKIT_PERF_TRACE") == "" {
+		return primary
+	}
+	return perfJoinErrors(primary, closeErr)
+}
+
+func perfReadDocuments(root, stage string, read func(string) (map[string]drafttx.Image, error)) (map[string]drafttx.Image, error) {
+	finish := perfStage(root, stage)
+	result, err := read(root)
+	if traceErr := finish(); traceErr != nil {
+		return nil, perfJoinErrors(err, traceErr)
+	}
+	return result, err
+}
+
+func acquireCLILock(root string) (lock *drafttx.Lock, err error) {
+	finish := perfStage(root, "lock_wait")
+	defer func() {
+		var acquired time.Time
+		if lock != nil && os.Getenv("DEVKIT_PERF_TRACE") != "" {
+			acquired = time.Now()
+		}
+		if traceErr := finish(); traceErr != nil {
+			err = perfJoinErrors(err, traceErr)
+			if lock != nil {
+				closeErr := lock.Close()
+				lock = nil
+				if closeErr != nil {
+					err = perfJoinErrors(closeErr, err)
+				}
+			}
+			return
+		}
+		if err == nil {
+			perfTrackLock(lock, root, acquired)
+		}
+	}()
 	if cliReadOnly {
 		return drafttx.AcquireRead(root)
 	}
@@ -254,12 +283,12 @@ func cliFinishDraftLock(success bool) (result string, finalErr error) {
 			var err error
 			publication, err = cliTx.BeginPublication()
 			if err != nil {
-				cliTx.Close()
+				perfCloseLock(cliTx)
 				cliTx = nil
 				return "", fmt.Errorf("применено, публикация не начата: %w", err)
 			}
 		}
-		err := cliTx.Close()
+		err := perfCloseLock(cliTx)
 		cliTx = nil
 		if err != nil {
 			return "", err

@@ -39,6 +39,7 @@ func taskDocSections(root, id string, want ...string) (found []bool, ok bool) {
 	if err != nil {
 		return found, false
 	}
+	perfCountRead(len(data))
 	// Заголовок внутри ограждённого блока это чужой вывод, а не раздел этого
 	// файла: агентский сценарий по RULES.board.md вкладывает в файл реальный
 	// вывод, а в нём сплошь и рядом попадается и «## Выкат», и заголовок
@@ -106,7 +107,11 @@ func checkMarkLabel(root, id, title string) string {
 // smokeMark это состояние отметки прогона словами: стоит или нет.
 func smokeMark(root, id string) string {
 	data, err := os.ReadFile(taskFilePath(root, id))
-	if err != nil || !taskform.SmokeCovers(string(data)) {
+	if err != nil {
+		return "без отметки smoke"
+	}
+	perfCountRead(len(data))
+	if !taskform.SmokeCovers(string(data)) {
 		return "без отметки smoke"
 	}
 	return "smoke прогнан"

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Create an isolated, deterministic dashboard performance fixture."""
+import datetime
 import json
 import os
 from pathlib import Path
@@ -11,7 +12,8 @@ def create_fixture(base, project_count=7, document_count=2000):
     base.mkdir(parents=True, exist_ok=False)
     root = base / "projects"
     root.mkdir()
-    env = dict(os.environ, HOME=str(base), GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull)
+    env = dict(os.environ, HOME=str(base), GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull,
+               GIT_AUTHOR_DATE="2026-01-01T12:00:00+0000", GIT_COMMITTER_DATE="2026-01-01T12:00:00+0000")
     for index in range(project_count):
         project = root / ("project%d" % (index + 1))
         tasks = project / "docs" / "tasks"
@@ -21,7 +23,7 @@ def create_fixture(base, project_count=7, document_count=2000):
         for number in range(1, count + 1):
             task = "XR-%04d" % number
             (tasks / (task + ".md")).write_text("# " + task + ": Проверка\n\n## Что происходит\n\nМатериал стенда.\n", encoding="utf-8")
-            rows.append("| %s | Проверка %d | task | P2 | 30 (25+2+1+0+2) | - | [tasks/%s.md](tasks/%s.md) |" % (task, number, task, task))
+            rows.append("| %s | Проект %d проверка %d | task | P2 | 30 (25+2+1+0+2) | - | [tasks/%s.md](tasks/%s.md) |" % (task, index + 1, number, task, task))
         board = ("# Стенд: доска (префикс XR)\n\n## In progress\n\nНет.\n\n"
                  "## Check\n\nНет.\n\n## Backlog\n\n"
                  "| ID | Задача | Тип | P | R | Цена | Ссылка |\n"
@@ -38,7 +40,17 @@ def create_fixture(base, project_count=7, document_count=2000):
     dirname = "".join(c if c.isascii() and (c.isalnum() or c == "-") else "-" for c in str(project))
     sessions = base / ".claude" / "projects" / dirname
     sessions.mkdir(parents=True)
+    now = datetime.datetime.now(datetime.timezone.utc).isoformat()
     line = {"type": "user", "message": {"role": "user", "content": "Проверка стенда"},
-            "timestamp": "2026-01-01T12:00:00.000Z", "gitBranch": "main"}
-    (sessions / "perf-chat.jsonl").write_text(json.dumps(line, ensure_ascii=False) + "\n", encoding="utf-8")
+            "timestamp": now, "gitBranch": "main"}
+    transcript = sessions / "perf-chat.jsonl"
+    transcript.write_text(json.dumps(line, ensure_ascii=False) + "\n", encoding="utf-8")
+    registry = base / ".devkit" / "sessions.log"
+    registry.parent.mkdir()
+    registry.write_text(now + " сессия perf-chat задача - проект project1 дерево " + str(project) +
+                        " транскрипт " + str(transcript) + " источник заказ повод startup tmux chat-dk1879\n", encoding="utf-8")
     return root
+
+if __name__ == "__main__":
+    import sys
+    create_fixture(sys.argv[1])

@@ -1,0 +1,338 @@
+package main
+
+import (
+	"bufio"
+	"bytes"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+)
+
+type perfServer struct {
+	server  *server
+	handler http.Handler
+}
+
+type perfBoardEvent struct {
+	StartMS     float64 `json:"start_ms"`
+	EndMS       float64 `json:"end_ms"`
+	QueueMS     float64 `json:"queue_ms"`
+	ExecutionMS float64 `json:"execution_ms"`
+}
+
+func TestPerfStandBrowser(t *testing.T) {
+	home := os.Getenv("DK1879_HOME")
+	if home == "" {
+		t.Skip("стенд включается через DK1879_HOME")
+	}
+	binary, chrome, modules := os.Getenv("DK1879_TASKCTL"), os.Getenv("DASHBOARD_CHROME"), os.Getenv("DK1879_NODE_MODULES")
+	if binary == "" || chrome == "" || modules == "" {
+		t.Fatal("не заданы бинарь taskctl, браузер или playwright")
+	}
+	swapClientHome(t, home)
+	t.Setenv("HOME", home)
+	tracePath := filepath.Join(home, "stages.jsonl")
+	t.Setenv("DEVKIT_PERF_TRACE", tracePath)
+	t.Setenv("DEVKIT_PERF_TARGET", filepath.Join(home, "projects", "project1"))
+	old := taskctlBin
+	taskctlBin = binary
+	t.Cleanup(func() { taskctlBin = old })
+	e := newTestEnvAt(t, home, filepath.Join(home, "projects", "project1"), "")
+	useHeadHome(t, e)
+	loginPause = 0
+	load := os.Getenv("DK1879_LOAD")
+	if load == "" {
+		load = "idle"
+	}
+	if load != "idle" && load != "writer" && load != "slow" {
+		t.Fatal("неизвестная нагрузка")
+	}
+	if load == "writer" {
+		stop, done := make(chan struct{}), make(chan error, 1)
+		go func() {
+			ticker := time.NewTicker(250 * time.Millisecond)
+			defer ticker.Stop()
+			path := filepath.Join(e.proj, "docs", "tasks", "XR-0001.md")
+			for {
+				select {
+				case <-stop:
+					done <- nil
+					return
+				case <-ticker.C:
+					f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0)
+					if err != nil {
+						done <- err
+						return
+					}
+					_, err = f.WriteString("\n")
+					closeErr := f.Close()
+					if err != nil {
+						done <- err
+						return
+					}
+					if closeErr != nil {
+						done <- closeErr
+						return
+					}
+				}
+			}
+		}()
+		defer func() {
+			close(stop)
+			if err := <-done; err != nil {
+				t.Errorf("запись стенда: %v", err)
+			}
+		}()
+	}
+	monitor := exec.Command("python3", "testdata/perf/monitor.py", strconv.Itoa(os.Getpid()))
+	monitorOut, err := monitor.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := monitor.Start(); err != nil {
+		t.Fatal(err)
+	}
+	var resourceMu sync.Mutex
+	var snapshots []json.RawMessage
+	monitorDone := make(chan struct{})
+	go func() {
+		defer close(monitorDone)
+		scan := bufio.NewScanner(monitorOut)
+		for scan.Scan() {
+			line := append(json.RawMessage(nil), scan.Bytes()...)
+			if !json.Valid(line) {
+				continue
+			}
+			resourceMu.Lock()
+			snapshots = append(snapshots, line)
+			resourceMu.Unlock()
+		}
+	}()
+	defer func() { _ = monitor.Process.Kill(); _ = monitor.Wait(); <-monitorDone }()
+	var mu sync.Mutex
+	var events []perfBoardEvent
+	var requestEvents []perfBoardEvent
+	var signalMu sync.Mutex
+	var started chan struct{}
+	neighbor := filepath.Join(home, "projects", "project7")
+	newMeasuredServer := func() perfServer {
+		s := newServer(e.cfg, os.DirFS("static"), nil)
+		s.probe = e.s.probe
+		if load == "slow" {
+			s.boardProbe = func(dir string) {
+				if dir != neighbor {
+					return
+				}
+				signalMu.Lock()
+				if started != nil {
+					close(started)
+					started = nil
+				}
+				signalMu.Unlock()
+				time.Sleep(500 * time.Millisecond)
+			}
+		}
+		s.boardTiming = func(dir string, start time.Time, queue, execution time.Duration) {
+			if dir != e.proj {
+				return
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			events = append(events, perfBoardEvent{float64(start.UnixNano()) / 1e6, float64(start.Add(queue+execution).UnixNano()) / 1e6, float64(queue) / 1e6, float64(execution) / 1e6})
+		}
+		return perfServer{s, s.handler()}
+	}
+	current := newMeasuredServer()
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /__perf_reset__", func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		current = newMeasuredServer()
+		events = nil
+		requestEvents = nil
+		mu.Unlock()
+		w.WriteHeader(http.StatusNoContent)
+	})
+	var neighborMu sync.Mutex
+	var neighborDone <-chan struct{}
+	mux.HandleFunc("POST /__perf_neighbor__", func(w http.ResponseWriter, r *http.Request) {
+		if load != "slow" {
+			http.Error(w, "нет нагрузки", http.StatusBadRequest)
+			return
+		}
+		neighborMu.Lock()
+		defer neighborMu.Unlock()
+		if neighborDone != nil {
+			<-neighborDone
+		}
+		mu.Lock()
+		target := current.server
+		mu.Unlock()
+		target.mu.Lock()
+		flight := target.flights[neighbor]
+		target.mu.Unlock()
+		if flight != nil {
+			<-flight.done
+		}
+		target.mu.Lock()
+		delete(target.boards, neighbor)
+		target.mu.Unlock()
+		signal := make(chan struct{})
+		signalMu.Lock()
+		started = signal
+		signalMu.Unlock()
+		done := make(chan struct{})
+		neighborDone = done
+		go func() { _, _ = target.projectBoard(neighbor); close(done) }()
+		select {
+		case <-signal:
+			w.WriteHeader(http.StatusNoContent)
+		case <-time.After(10 * time.Second):
+			http.Error(w, "сосед не запустился", http.StatusGatewayTimeout)
+		}
+	})
+	mux.HandleFunc("GET /__perf_resources__", func(w http.ResponseWriter, r *http.Request) {
+		start, e1 := strconv.ParseFloat(r.URL.Query().Get("start"), 64)
+		end, e2 := strconv.ParseFloat(r.URL.Query().Get("end"), 64)
+		if e1 != nil || e2 != nil || end < start {
+			http.Error(w, "неверный интервал", http.StatusBadRequest)
+			return
+		}
+		resourceMu.Lock()
+		defer resourceMu.Unlock()
+		var before json.RawMessage
+		var out []json.RawMessage
+		for _, snapshot := range snapshots {
+			var stamp struct {
+				TimeMS float64 `json:"time_ms"`
+			}
+			if json.Unmarshal(snapshot, &stamp) != nil {
+				continue
+			}
+			if stamp.TimeMS < start {
+				before = snapshot
+				continue
+			}
+			if stamp.TimeMS <= end {
+				out = append(out, snapshot)
+			}
+		}
+		if before != nil {
+			out = append([]json.RawMessage{before}, out...)
+		}
+		_ = json.NewEncoder(w).Encode(out)
+	})
+	mux.HandleFunc("GET /__perf_processes__", func(w http.ResponseWriter, r *http.Request) {
+		type process struct {
+			Target      bool  `json:"target"`
+			PID         int   `json:"pid"`
+			StartNS     int64 `json:"start_ns"`
+			EndNS       int64 `json:"end_ns"`
+			MaxRSS      int64 `json:"max_rss_bytes"`
+			InputBlocks int64 `json:"input_blocks"`
+			ExitCode    int   `json:"exit_code"`
+		}
+		var out []process
+		f, err := os.Open(os.Getenv("DK1879_RESOURCE_LOG"))
+		if err == nil {
+			defer f.Close()
+			scan := bufio.NewScanner(f)
+			for scan.Scan() {
+				var item process
+				if json.Unmarshal(scan.Bytes(), &item) == nil && item.Target {
+					out = append(out, item)
+				}
+			}
+		}
+		_ = json.NewEncoder(w).Encode(out)
+	})
+	mux.HandleFunc("GET /__perf_stages__", func(w http.ResponseWriter, r *http.Request) {
+		type rawStage struct {
+			PID            int    `json:"pid"`
+			KnownReadBytes int64  `json:"known_read_bytes"`
+			Target         bool   `json:"target"`
+			Stage          string `json:"stage"`
+			StartNS        int64  `json:"start_ns"`
+			DurationNS     int64  `json:"duration_ns"`
+		}
+		type stage struct {
+			PID            int     `json:"pid"`
+			KnownReadBytes int64   `json:"known_read_bytes"`
+			Name           string  `json:"name"`
+			StartMS        float64 `json:"start_ms"`
+			EndMS          float64 `json:"end_ms"`
+			DurationMS     float64 `json:"duration_ms"`
+		}
+		var out []stage
+		f, err := os.Open(tracePath)
+		if err == nil {
+			defer f.Close()
+			scan := bufio.NewScanner(f)
+			for scan.Scan() {
+				var item rawStage
+				if json.Unmarshal(scan.Bytes(), &item) != nil || !item.Target {
+					continue
+				}
+				switch item.Stage {
+				case "board", "archive", "edges", "board_times", "stage_view", "render":
+				default:
+					continue
+				}
+				out = append(out, stage{item.PID, item.KnownReadBytes, item.Stage, float64(item.StartNS) / 1e6, float64(item.StartNS+item.DurationNS) / 1e6, float64(item.DurationNS) / 1e6})
+			}
+		}
+		_ = json.NewEncoder(w).Encode(out)
+	})
+	mux.HandleFunc("GET /__perf_server__", func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		_ = json.NewEncoder(w).Encode(requestEvents)
+	})
+	mux.HandleFunc("GET /__perf_events__", func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		_ = json.NewEncoder(w).Encode(events)
+	})
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		s := current
+		mu.Unlock()
+		if strings.HasPrefix(r.URL.Path, "/api/") {
+			start := time.Now()
+			defer func() {
+				end := time.Now()
+				mu.Lock()
+				requestEvents = append(requestEvents, perfBoardEvent{StartMS: float64(start.UnixNano()) / 1e6, EndMS: float64(end.UnixNano()) / 1e6, ExecutionMS: float64(end.Sub(start)) / 1e6})
+				mu.Unlock()
+			}()
+		}
+		s.handler.ServeHTTP(w, r)
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	cmd := exec.Command("node", "testdata/perf/browser.mjs", srv.URL, chrome, modules)
+	cmd.Dir = "."
+	var diagnostic bytes.Buffer
+	cmd.Stderr = &diagnostic
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("браузерный стенд: %v\n%s", err, diagnostic.String())
+	}
+	var result struct {
+		Errors int `json:"errors"`
+	}
+	if err := json.Unmarshal(out, &result); err != nil {
+		t.Fatalf("отчёт стенда: %v", err)
+	}
+	t.Logf("браузерный стенд: %s", out)
+	if result.Errors != 0 {
+		t.Logf("ошибок замера: %d", result.Errors)
+	}
+}

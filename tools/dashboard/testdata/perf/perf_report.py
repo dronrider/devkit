@@ -8,7 +8,11 @@ import sys
 
 METRICS = ("useful_ms", "request_ms", "lock_ms", "file_ms", "git_ms",
            "cli_ms", "server_ms", "transfer_ms", "longtask_ms",
-           "processes", "read_bytes", "peak_bytes")
+           "processes", "read_bytes", "peak_bytes", "request_count", "cancelled_requests",
+           "observed_processes", "sampled_peak_bytes", "sampled_disk_read_bytes",
+           "resource_samples", "resource_unreadable", "cli_board_ms", "cli_archive_ms",
+           "cli_edges_ms", "cli_board_times_ms", "cli_stage_view_ms", "cli_render_ms",
+           "cli_processes", "cli_known_read_bytes", "taskctl_peak_bytes", "taskctl_input_blocks")
 DIMENSIONS = ("scenario", "temperature", "load")
 ALLOWED = ({"list", "task", "chat"}, {"cold", "warm"}, {"idle", "writer", "slow"})
 
@@ -76,6 +80,10 @@ def compare(before, after):
         if any(isinstance(value, bool) or not isinstance(value, int) or value < 0 for value in errors):
             raise ValueError("invalid comparison errors")
         item["errors"] = {"before": errors[0], "after": errors[1]}
+        counts = (old[key]["count"], new[key]["count"])
+        if any(isinstance(value, bool) or not isinstance(value, int) or value < 0 for value in counts):
+            raise ValueError("invalid comparison counts")
+        item["count"] = {"before": counts[0], "after": counts[1]}
         item["metrics"] = {}
         for name in sorted(old[key]["metrics"].keys() | new[key]["metrics"].keys()):
             def safe_stats(stats):

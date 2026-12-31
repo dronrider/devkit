@@ -1,0 +1,195 @@
+import { createRequire } from "node:module";
+import assert from "node:assert/strict";
+import os from "node:os";
+
+const [base, executablePath, modules] = process.argv.slice(2);
+const scenario = process.env.DK1879_SCENARIO || "list";
+const temperature = process.env.DK1879_TEMP || "cold";
+const load = process.env.DK1879_LOAD || "idle";
+const repetitions = Number(process.env.DK1879_COUNT || "30");
+if (!["list", "task", "chat"].includes(scenario) || !["cold", "warm"].includes(temperature) || !["idle", "writer", "slow"].includes(load) ||
+    !Number.isInteger(repetitions) || repetitions < 1 || repetitions > 100) throw Error("invalid measurement settings");
+const { chromium } = createRequire(modules + "/playwright/package.json")("playwright");
+const browser = await chromium.launch({ executablePath, headless: true });
+const loadStart = os.loadavg()[0];
+const samples = [];
+let errors = 0, setupErrors = 0;
+
+async function contextPage() {
+  const context = await browser.newContext();
+  const login = await context.request.post(base + "/api/login", { data: { token: ["test", "token"].join("-") } });
+  assert.equal(login.status(), 200);
+  const page = await context.newPage();
+  page.setDefaultTimeout(10000);
+  await page.addInitScript(() => {
+    window.__longTasks = [];
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries()) window.__longTasks.push({ start: e.startTime, duration: e.duration });
+    }).observe({ type: "longtask", buffered: true });
+  });
+  await page.goto(base + "/#project1");
+  await page.locator("#projects .sitem").first().waitFor();
+  assert.equal(await page.locator("#projects .sitem").count(), 7);
+  return { context, page };
+}
+
+async function prepare(page) {
+  if (scenario === "chat" && await page.locator("#cpanel").isVisible()) {
+    await page.locator("#cpin .cslot:not(.off) .nx").click();
+    await page.locator("#cpanel").waitFor({ state: "hidden" });
+  }
+  const project = scenario === "list" ? "project2" : "project1";
+  await page.locator("#projects .sitem").filter({ hasText: project }).click();
+  await page.locator('#groups tr.trow[data-pkey="XR-0001"]').filter({ hasText: "Проект " + (scenario === "list" ? "2" : "1") + " проверка 1" }).waitFor();
+  if (scenario === "chat") {
+    await page.locator("#chats").click();
+    const slot = page.locator("#cpin .cslot:not(.off)");
+    await slot.locator(".cdpick").click();
+    await slot.locator(".cdrow").filter({ hasText: "Проверка стенда" }).waitFor();
+  }
+}
+
+async function act(page) {
+  if (scenario === "list") {
+    await page.locator("#projects .sitem").filter({ hasText: "project1" }).click();
+    await page.locator('#groups tr.trow[data-pkey="XR-0001"]').filter({ hasText: "Проект 1 проверка 1" }).waitFor();
+  } else if (scenario === "task") {
+    await page.locator("#groups tr.trow").filter({ hasText: "XR-0001" }).click();
+    await page.getByText("Материал стенда.", { exact: true }).waitFor();
+  } else {
+    await page.locator("#cpin .cslot:not(.off) .cdrow").filter({ hasText: "Проверка стенда" }).click();
+    await page.locator("#cpin .cslot:not(.off)").getByText("Проверка стенда", { exact: true }).last().waitFor();
+  }
+}
+
+async function sample(page) {
+  await prepare(page);
+  if (temperature === "cold") await page.request.post(base + "/__perf_reset__");
+  if (load === "slow") assert.equal((await page.request.post(base + "/__perf_neighbor__")).status(), 204);
+  await page.evaluate(() => {
+    window.__perfStart = null;
+    document.addEventListener("click", () => { window.__perfStart = performance.now(); }, { once: true, capture: true });
+    performance.clearResourceTimings();
+  });
+  let requestErrors = 0, cancelledRequests = 0;
+  const onResponse = (response) => { if (response.url().includes("/api/") && response.status() >= 400) { requestErrors++; if (process.env.DK1879_DEBUG) process.stderr.write(`status ${response.status()} ${new URL(response.url()).pathname}\n`); } };
+  const onFailure = (request) => { if (request.url().includes("/api/")) { if (request.failure()?.errorText === "net::ERR_ABORTED") cancelledRequests++; else requestErrors++; if (process.env.DK1879_DEBUG) process.stderr.write(`failure ${request.failure()?.errorText} ${new URL(request.url()).pathname}\n`); } };
+  page.on("response", onResponse);
+  page.on("requestfailed", onFailure);
+  try { await act(page); } finally { page.off("response", onResponse); page.off("requestfailed", onFailure); }
+  if (requestErrors) throw Error("api request failed");
+  const measured = await page.evaluate(async () => {
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const end = performance.now(), start = window.__perfStart;
+    if (start === null) throw Error("click was not captured");
+    const resources = performance.getEntriesByType("resource").filter((e) => e.name.includes("/api/") && e.responseEnd >= start && e.startTime <= end);
+    return {
+      start_ms: performance.timeOrigin + start, end_ms: performance.timeOrigin + end,
+      useful_ms: end - start,
+      request_count: resources.length,
+      request_ms: resources.reduce((n, e) => n + e.duration, 0),
+      transfer_ms: resources.reduce((n, e) => n + Math.max(0, e.responseEnd - e.responseStart), 0),
+      longtask_ms: window.__longTasks.filter((e) => e.start + e.duration >= start && e.start <= end).reduce((n, e) => n + e.duration, 0),
+    };
+  });
+  measured.cancelled_requests = cancelledRequests;
+  const events = await (await page.request.get(base + "/__perf_events__")).json() || [];
+  const overlap = events.filter((e) => e.end_ms >= measured.start_ms && e.start_ms <= measured.end_ms);
+  if (overlap.length) {
+    measured.lock_ms = overlap.reduce((n, e) => n + e.queue_ms, 0);
+    measured.cli_ms = overlap.reduce((n, e) => n + e.execution_ms, 0);
+  }
+  const serverEvents = await (await page.request.get(base + "/__perf_server__")).json() || [];
+  const serverOverlap = serverEvents.filter((e) => e.end_ms >= measured.start_ms && e.start_ms <= measured.end_ms);
+  if (serverOverlap.length) measured.server_ms = serverOverlap.reduce((n, e) => n + e.execution_ms, 0);
+  const snapshots = await (await page.request.get(base + "/__perf_resources__?start=" + measured.start_ms + "&end=" + measured.end_ms)).json() || [];
+  const baseline = snapshots.filter((s) => s.time_ms < measured.start_ms).at(-1);
+  const inside = snapshots.filter((s) => s.time_ms >= measured.start_ms && s.time_ms <= measured.end_ms);
+  if (inside.length) {
+    const before = new Map((baseline?.processes || []).map(([pid, , read]) => [pid, read]));
+    const seen = new Map();
+    let peak = 0, unreadable = 0;
+    for (const snap of inside) {
+      let rss = 0;
+      for (const [pid, memory, read] of snap.processes) {
+        rss += memory;
+        if (read === null) unreadable++;
+        else seen.set(pid, Math.max(seen.get(pid) || 0, read));
+      }
+      peak = Math.max(peak, rss);
+    }
+    measured.observed_processes = new Set(inside.flatMap((s) => s.processes.map((p) => p[0]))).size;
+    measured.sampled_peak_bytes = peak;
+    measured.sampled_disk_read_bytes = [...seen].reduce((sum, [pid, read]) => sum + Math.max(0, read - (before.get(pid) || 0)), 0);
+    measured.resource_samples = inside.length;
+    measured.resource_unreadable = unreadable;
+  }
+  const stages = await (await page.request.get(base + "/__perf_stages__")).json() || [];
+  for (const name of ["board", "archive", "edges", "board_times", "stage_view", "render"]) {
+    const matches = stages.filter((e) => e.name === name && e.end_ms >= measured.start_ms && e.start_ms <= measured.end_ms);
+    if (matches.length) measured["cli_" + name + "_ms"] = matches.reduce((n, e) => n + e.duration_ms, 0);
+  }
+  const targetPids = new Set(stages.filter((e) => e.end_ms >= measured.start_ms && e.start_ms <= measured.end_ms).map((e) => e.pid));
+  if (targetPids.size) {
+    measured.cli_processes = targetPids.size;
+    measured.cli_known_read_bytes = [...targetPids].reduce((sum, pid) => sum + Math.max(...stages.filter((e) => e.pid === pid).map((e) => e.known_read_bytes)), 0);
+  }
+  const processes = await (await page.request.get(base + "/__perf_processes__")).json() || [];
+  const observed = processes.filter((e) => e.end_ns / 1e6 >= measured.start_ms && e.start_ns / 1e6 <= measured.end_ms);
+  if (observed.length) {
+    measured.taskctl_peak_bytes = Math.max(...observed.map((e) => e.max_rss_bytes));
+    measured.taskctl_input_blocks = observed.reduce((sum, e) => sum + e.input_blocks, 0);
+  }
+  delete measured.start_ms;
+  delete measured.end_ms;
+  return measured;
+}
+
+function stats(values) {
+  const sorted = values.sort((a, b) => a - b);
+  return { count: sorted.length, p50: sorted[Math.ceil(sorted.length * .5) - 1],
+    p95: sorted[Math.ceil(sorted.length * .95) - 1], max: sorted.at(-1) };
+}
+
+try {
+  let pair;
+  if (temperature === "warm") {
+    pair = await contextPage();
+    for (;;) {
+      try { await sample(pair.page); break; }
+      catch (err) {
+        setupErrors++;
+        if (process.env.DK1879_DEBUG) process.stderr.write(String(err && err.stack || err) + "\n");
+        await pair.context.close();
+        if (setupErrors >= 3) throw Error("warm setup failed");
+        pair = await contextPage();
+      }
+    }
+  }
+  for (let i = 0; i < repetitions; i++) {
+    try {
+      if (temperature === "cold") pair = await contextPage();
+      samples.push(await sample(pair.page));
+    } catch (err) {
+      if (process.env.DK1879_DEBUG) process.stderr.write(String(err && err.stack || err) + "\n");
+      errors++;
+      if (temperature === "warm") {
+        await pair.context.close();
+        pair = await contextPage();
+        await sample(pair.page);
+      }
+    } finally {
+      if (temperature === "cold" && pair) await pair.context.close();
+    }
+  }
+  if (temperature === "warm") await pair.context.close();
+  const metrics = {};
+  for (const key of ["useful_ms", "request_count", "request_ms", "server_ms", "transfer_ms", "longtask_ms", "lock_ms", "cli_ms", "cancelled_requests", "cli_board_ms", "cli_archive_ms", "cli_edges_ms", "cli_board_times_ms", "cli_stage_view_ms", "cli_render_ms", "observed_processes", "sampled_peak_bytes", "sampled_disk_read_bytes", "resource_samples", "resource_unreadable", "cli_processes", "cli_known_read_bytes", "taskctl_peak_bytes", "taskctl_input_blocks"]) {
+    const values = samples.map((s) => s[key]).filter((value) => value !== undefined);
+    if (values.length) metrics[key] = stats(values);
+  }
+  process.stdout.write(JSON.stringify({ version: process.env.DK1879_VERSION, stand_hash: process.env.DK1879_STAND_HASH, scenario, temperature, load, count: repetitions,
+    errors, setup_errors: setupErrors, machine_load_1m_start: loadStart, machine_load_1m_end: os.loadavg()[0], metrics, complete: false }));
+} finally {
+  await browser.close();
+}

@@ -1,4 +1,5 @@
 import json
+from taskctl_wrapper import delay_setting
 import os
 from pathlib import Path
 import subprocess
@@ -8,6 +9,13 @@ import unittest
 
 
 class WrapperTest(unittest.TestCase):
+    def test_delay_validation_covers_cli_and_browser_stages(self):
+        for value in ("boar=200", "board", "board=bogus", "board=1=2", "board=-1", "board=30001", "board=1_0", "board=\uff11\uff12", "board=" + "9" * 5000):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, "DEVKIT_PERF_DELAY"):
+                delay_setting(value)
+        for name in ("board", "archive", "edges", "board_times", "stage_view", "render", "lock_wait", "lock_held", "docs_before", "docs_after", "git", "queue", "server", "transfer", "browser"):
+            self.assertEqual(delay_setting(name + "=1"), (name, 1))
+
     def test_records_wait4_without_arguments(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

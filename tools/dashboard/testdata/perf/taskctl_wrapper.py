@@ -8,13 +8,42 @@ import sys
 import time
 
 
+STAGES = {"board", "archive", "edges", "board_times", "stage_view", "render", "lock_wait", "lock_held",
+          "docs_before", "docs_after", "git", "queue", "server", "transfer", "browser"}
+
+
+def delay_setting(value):
+    if not value:
+        return "", 0
+    parts = value.split("=")
+    if len(parts) != 2 or not all(parts):
+        raise ValueError("DEVKIT_PERF_DELAY: укажите этап=миллисекунды")
+    name, number = parts
+    if name not in STAGES:
+        raise ValueError("DEVKIT_PERF_DELAY: неизвестный этап; выберите этап из описания стенда")
+    digits = number[1:] if number.startswith(("+", "-")) else number
+    if not digits or any(char < "0" or char > "9" for char in digits):
+        raise ValueError("DEVKIT_PERF_DELAY: укажите число миллисекунд от 0 до 30000")
+    normalized = digits.lstrip("0") or "0"
+    if len(normalized) > 5:
+        raise ValueError("DEVKIT_PERF_DELAY: укажите число миллисекунд от 0 до 30000")
+    millis = int(("-" if number.startswith("-") else "") + normalized)
+    if millis < 0 or millis > 30000:
+        raise ValueError("DEVKIT_PERF_DELAY: укажите число миллисекунд от 0 до 30000")
+    return name, millis
+
 def run(args, binary_var="DK1879_TASKCTL_REAL", log_var="DK1879_RESOURCE_LOG", delay_stage=""):
     started = time.time_ns()
     target = os.environ.get("DEVKIT_PERF_TARGET") in args
+    try:
+        name, millis = delay_setting(os.environ.get("DEVKIT_PERF_DELAY", "")) if os.environ.get("DEVKIT_PERF_TRACE") else ("", 0)
+    except ValueError as err:
+        print(err, file=sys.stderr)
+        return 2
     injected = 0
-    if target and delay_stage and os.environ.get("DEVKIT_PERF_DELAY") == delay_stage + "=200":
+    if target and delay_stage and name == delay_stage:
         delay_start = time.time_ns()
-        time.sleep(.2)
+        time.sleep(millis / 1000)
         injected = time.time_ns() - delay_start
     child = subprocess.Popen([os.environ[binary_var], *args])
     def forward(signum, _frame):

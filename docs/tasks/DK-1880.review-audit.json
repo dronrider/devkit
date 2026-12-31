@@ -1,9 +1,9 @@
 {
   "version": 1,
   "id": "DK-1880",
-  "base_sha": "d321df81ba3ab79960e93291b724767041e6d902",
-  "head_sha": "87687977098c20291dbddc9b084a5f64e35515c4",
-  "code_hash": "5e9716003df8b55927a1582563bab18224e5e1bcc3aca4bacda77a4d61f5b80b",
+  "base_sha": "9f72629a56dc1ffe6757c905acf80fb7ddb9cb1d",
+  "head_sha": "c7c66e5a86ae81af8196f924037d5afa350ab5ab",
+  "code_hash": "3ea4c61e0f9248fbb7cea7c4550da056dc5c247b6d7000078fb16605b6d9cefd",
   "task_hash": "d7191742de73fb919ac86738bc98c3f38d8bf425431b924095c503957686d686",
   "sources": [
     {
@@ -24437,13 +24437,1566 @@
   "static_review": {
     "checker": "af3436201b05e7eefecfeace27562030fdd1ad5d5bc1ef79131403e4162e1e82",
     "config": "c1bd071ca69efc4c8b3864d9958e131eade850f493ae98b4f464a0be548545aa",
-    "head": "87687977098c20291dbddc9b084a5f64e35515c4",
-    "code": "5e9716003df8b55927a1582563bab18224e5e1bcc3aca4bacda77a4d61f5b80b",
+    "head": "c7c66e5a86ae81af8196f924037d5afa350ab5ab",
+    "code": "3ea4c61e0f9248fbb7cea7c4550da056dc5c247b6d7000078fb16605b6d9cefd",
     "packages": {
       "internal/drafttx": "",
       "internal/merged": "",
       "tools/dashboard": "",
       "tools/taskctl": ""
     }
+  },
+  "refresh": {
+    "previous_sha": "87687977098c20291dbddc9b084a5f64e35515c4",
+    "checks": [
+      {
+        "object": "internal/drafttx/tx.go:101#CheckRelatedSnapshot",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "internal/drafttx/tx.go:101#CheckRelatedSnapshot",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "internal/drafttx/tx.go:101#CheckRelatedSnapshot",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "internal/drafttx/tx.go:122#snapshotMarkers",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "internal/drafttx/tx.go:122#snapshotMarkers",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "internal/drafttx/tx.go:122#snapshotMarkers",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "internal/drafttx/tx.go:126#lockPrepared",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "internal/drafttx/tx.go:126#lockPrepared",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "internal/drafttx/tx.go:126#lockPrepared",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "internal/merged/edge.go:52#Book.Edge",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "internal/merged/edge.go:52#Book.Edge",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "internal/merged/edge.go:52#Book.Edge",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "internal/merged/edge.go:66#Book.EdgeChecked",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "internal/merged/edge.go:66#Book.EdgeChecked",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "internal/merged/edge.go:66#Book.EdgeChecked",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "internal/merged/edge.go:79#Prereq.FixedEdge",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "internal/merged/edge.go:79#Prereq.FixedEdge",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "internal/merged/edge.go:79#Prereq.FixedEdge",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "internal/merged/edge.go:99#Book.edge",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "internal/merged/edge.go:99#Book.edge",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "internal/merged/edge.go:99#Book.edge",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "internal/merged/merged.go:101#OpenWithWorktreeRecords",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "internal/merged/merged.go:101#OpenWithWorktreeRecords",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "internal/merged/merged.go:101#OpenWithWorktreeRecords",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "internal/merged/merged.go:197#Book.record",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "internal/merged/merged.go:197#Book.record",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "internal/merged/merged.go:197#Book.record",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "internal/merged/merged.go:254#Book.warm",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "internal/merged/merged.go:254#Book.warm",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "internal/merged/merged.go:254#Book.warm",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "internal/merged/merged.go:438#treeDocs",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "internal/merged/merged.go:438#treeDocs",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "internal/merged/merged.go:438#treeDocs",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "internal/merged/merged.go:452#WorktreeRecordPaths",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "internal/merged/merged.go:452#WorktreeRecordPaths",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "internal/merged/merged.go:452#WorktreeRecordPaths",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/apptask.go:985#server.appTaskContinuation",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/apptask.go:985#server.appTaskContinuation",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/apptask.go:985#server.appTaskContinuation",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/apptask_recovery.go:607#server.appTaskRecoveryEligible",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/apptask_recovery.go:607#server.appTaskRecoveryEligible",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/apptask_recovery.go:607#server.appTaskRecoveryEligible",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/board.go:97#runProcEnv",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/board.go:97#runProcEnv",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/board.go:97#runProcEnv",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/board.go:101#runProcEnvStderr",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/board.go:101#runProcEnvStderr",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/board.go:101#runProcEnvStderr",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/board.go:212#server.boardJSON",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/board.go:212#server.boardJSON",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/board.go:212#server.boardJSON",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/cache.go:264#server.fly",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/cache.go:264#server.fly",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/cache.go:264#server.fly",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/messages.go:160#server.goalFile",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/messages.go:160#server.goalFile",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/messages.go:160#server.goalFile",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/server_test.go:822#TestTaskctlFoundNextToExecutable",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/server_test.go:822#TestTaskctlFoundNextToExecutable",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/server_test.go:822#TestTaskctlFoundNextToExecutable",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/taskctl_read.go:18#taskctlReadOperation",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/taskctl_read.go:18#taskctlReadOperation",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/taskctl_read.go:18#taskctlReadOperation",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/taskctl_read.go:33#runTaskctlRead",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/taskctl_read.go:33#runTaskctlRead",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/taskctl_read.go:33#runTaskctlRead",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/taskctl_read.go:70#taskctlReadStderr.Write",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/taskctl_read.go:70#taskctlReadStderr.Write",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/taskctl_read.go:70#taskctlReadStderr.Write",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/taskctl_read.go:88#taskctlReadStderr.finishLine",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/taskctl_read.go:88#taskctlReadStderr.finishLine",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/taskctl_read.go:88#taskctlReadStderr.finishLine",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/taskctl_read.go:100#taskctlReadStderr.saveFailureText",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/taskctl_read.go:100#taskctlReadStderr.saveFailureText",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/taskctl_read.go:100#taskctlReadStderr.saveFailureText",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/taskctl_read.go:122#taskctlReadStderr.failureText",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/taskctl_read.go:122#taskctlReadStderr.failureText",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/taskctl_read.go:122#taskctlReadStderr.failureText",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/taskctl_read_test.go:13#TestTaskctlReadWarningsReachServerLog",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/taskctl_read_test.go:13#TestTaskctlReadWarningsReachServerLog",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/taskctl_read_test.go:13#TestTaskctlReadWarningsReachServerLog",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/taskctl_read_test.go:135#TestTaskctlReadNonzeroExitKeepsStderr",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/taskctl_read_test.go:135#TestTaskctlReadNonzeroExitKeepsStderr",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/taskctl_read_test.go:135#TestTaskctlReadNonzeroExitKeepsStderr",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/tasks.go:570#server.taskctlDoIn",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/tasks.go:570#server.taskctlDoIn",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/tasks.go:570#server.taskctlDoIn",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/tasks.go:584#server.taskctlWriteIn",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/tasks.go:584#server.taskctlWriteIn",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/tasks.go:584#server.taskctlWriteIn",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/tasks.go:596#taskctlDoIn",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/tasks.go:596#taskctlDoIn",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/tasks.go:596#taskctlDoIn",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/tasks.go:602#taskctlDoEnv",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/tasks.go:602#taskctlDoEnv",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/tasks.go:602#taskctlDoEnv",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/tasks.go:732#server.taskDeps",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/tasks.go:732#server.taskDeps",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/tasks.go:732#server.taskDeps",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/tasks.go:821#server.handleTask",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/tasks.go:821#server.handleTask",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/dashboard/tasks.go:821#server.handleTask",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/abandoned.go:58#holdsRow",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/abandoned.go:58#holdsRow",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/abandoned.go:58#holdsRow",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/abandoned.go:79#rowSessionHold",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/abandoned.go:79#rowSessionHold",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/abandoned.go:79#rowSessionHold",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/age.go:138#boardTimes",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/age.go:138#boardTimes",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/age.go:138#boardTimes",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/age.go:143#boardTimesFrom",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/age.go:143#boardTimesFrom",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/age.go:143#boardTimesFrom",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/edge.go:76#edges.of",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/edge.go:76#edges.of",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/edge.go:76#edges.of",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/edge.go:85#edges.prereq",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/edge.go:85#edges.prereq",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/edge.go:85#edges.prereq",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json.go:135#makeJSONRow",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json.go:135#makeJSONRow",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json.go:135#makeJSONRow",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json.go:189#cmdListJSON",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json.go:189#cmdListJSON",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json.go:189#cmdListJSON",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json.go:264#cmdShowJSON",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json.go:264#cmdShowJSON",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json.go:264#cmdShowJSON",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json.go:438#cmdDepListJSON",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json.go:438#cmdDepListJSON",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json.go:438#cmdDepListJSON",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read.go:21#checkJSONDoc",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read.go:21#checkJSONDoc",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read.go:21#checkJSONDoc",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read.go:54#checkJSONTaskDoc",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read.go:54#checkJSONTaskDoc",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read.go:54#checkJSONTaskDoc",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read.go:62#readJSONDoc",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read.go:62#readJSONDoc",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read.go:62#readJSONDoc",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read.go:71#loadJSONBoard",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read.go:71#loadJSONBoard",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read.go:71#loadJSONBoard",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read.go:79#loadJSONArchive",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read.go:79#loadJSONArchive",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read.go:79#loadJSONArchive",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read.go:87#checkJSONRows",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read.go:87#checkJSONRows",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read.go:87#checkJSONRows",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read.go:113#jsonBoardFacts.holdsRow",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read.go:113#jsonBoardFacts.holdsRow",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read.go:113#jsonBoardFacts.holdsRow",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read.go:120#checkedJSONFacts",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read.go:120#checkedJSONFacts",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read.go:120#checkedJSONFacts",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read.go:265#warnJSONGit",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read.go:265#warnJSONGit",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read.go:265#warnJSONGit",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read.go:283#jsonGitRepository",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read.go:283#jsonGitRepository",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read.go:283#jsonGitRepository",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read.go:298#jsonGitRevisionMissing",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read.go:298#jsonGitRevisionMissing",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read.go:298#jsonGitRevisionMissing",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:20#jsonReadFixture",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:20#jsonReadFixture",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:20#jsonReadFixture",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:40#lockedJSONRead",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:40#lockedJSONRead",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:40#lockedJSONRead",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:60#TestJSONBoardReadIgnoresUnrelatedArchiveBytes",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:60#TestJSONBoardReadIgnoresUnrelatedArchiveBytes",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:60#TestJSONBoardReadIgnoresUnrelatedArchiveBytes",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:92#writeBetweenJSONLocks",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:92#writeBetweenJSONLocks",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:92#writeBetweenJSONLocks",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:127#TestJSONBoardReadAcceptsUnchangedMergeRecord",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:127#TestJSONBoardReadAcceptsUnchangedMergeRecord",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:127#TestJSONBoardReadAcceptsUnchangedMergeRecord",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:145#TestJSONBoardReadRejectsChangedInputs",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:145#TestJSONBoardReadRejectsChangedInputs",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:145#TestJSONBoardReadRejectsChangedInputs",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:167#TestJSONDepReadsDirectEdgesFromBothTrees",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:167#TestJSONDepReadsDirectEdgesFromBothTrees",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:167#TestJSONDepReadsDirectEdgesFromBothTrees",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:238#TestJSONDepRejectsSymlinkToSelectedRecord",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:238#TestJSONDepRejectsSymlinkToSelectedRecord",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:238#TestJSONDepRejectsSymlinkToSelectedRecord",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:259#TestJSONBoardReadWaitsForRelatedRecovery",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:259#TestJSONBoardReadWaitsForRelatedRecovery",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:259#TestJSONBoardReadWaitsForRelatedRecovery",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:314#TestJSONInProgressBatchesGitOutsideLock",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:314#TestJSONInProgressBatchesGitOutsideLock",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:314#TestJSONInProgressBatchesGitOutsideLock",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:397#checkJSONInProgressGit",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:397#checkJSONInProgressGit",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:397#checkJSONInProgressGit",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:428#TestJSONInProgressRejectsSymlinkToOwnRecord",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:428#TestJSONInProgressRejectsSymlinkToOwnRecord",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:428#TestJSONInProgressRejectsSymlinkToOwnRecord",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:460#TestJSONInProgressRejectsChangedOwnRecord",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:460#TestJSONInProgressRejectsChangedOwnRecord",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:460#TestJSONInProgressRejectsChangedOwnRecord",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:480#TestJSONGitFailureCLIProcess",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:480#TestJSONGitFailureCLIProcess",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:480#TestJSONGitFailureCLIProcess",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:494#runTaskctlJSONCLI",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:494#runTaskctlJSONCLI",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:494#runTaskctlJSONCLI",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:511#runJSONGitCLI",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:511#runJSONGitCLI",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:511#runJSONGitCLI",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:538#injectJSONGitFailure",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:538#injectJSONGitFailure",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:538#injectJSONGitFailure",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:554#TestJSONReadReportsGitFailureWithoutLosingRows",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:554#TestJSONReadReportsGitFailureWithoutLosingRows",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:554#TestJSONReadReportsGitFailureWithoutLosingRows",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:588#TestJSONReadStaysQuietWithoutGitFacts",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:588#TestJSONReadStaysQuietWithoutGitFacts",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:588#TestJSONReadStaysQuietWithoutGitFacts",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:616#TestJSONReadHidesRawGitFailureOnPrerequisite",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:616#TestJSONReadHidesRawGitFailureOnPrerequisite",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:616#TestJSONReadHidesRawGitFailureOnPrerequisite",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:647#checkJSONPrereqFailure",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:647#checkJSONPrereqFailure",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:647#checkJSONPrereqFailure",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:655#TestJSONBoardReadAllowsOnlyTaskDirectory",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:655#TestJSONBoardReadAllowsOnlyTaskDirectory",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/json_read_test.go:655#TestJSONBoardReadAllowsOnlyTaskDirectory",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/main.go:530#main",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/main.go:530#main",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/main.go:530#main",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/reopen.go:174#reopenCountFile",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/reopen.go:174#reopenCountFile",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/reopen.go:174#reopenCountFile",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/slot.go:146#taskHasTree",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/slot.go:146#taskHasTree",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/slot.go:146#taskHasTree",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/slot.go:151#taskBranches",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/slot.go:151#taskBranches",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/slot.go:151#taskBranches",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/slot.go:160#hasTaskBranch",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/slot.go:160#hasTaskBranch",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/slot.go:160#hasTaskBranch",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/stagenote.go:92#readProgressRecord",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/stagenote.go:92#readProgressRecord",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/stagenote.go:92#readProgressRecord",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/view.go:329#rowNotes",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/view.go:329#rowNotes",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/view.go:329#rowNotes",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/view.go:343#rowNoteParts",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/view.go:343#rowNoteParts",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/view.go:343#rowNoteParts",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/view.go:384#canShowIdleNote",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/view.go:384#canShowIdleNote",
+        "check": "result",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      },
+      {
+        "object": "tools/taskctl/view.go:384#canShowIdleNote",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
+      }
+    ]
   }
 }

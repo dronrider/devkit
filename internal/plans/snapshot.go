@@ -113,7 +113,7 @@ func ReadTask(root, id string) (*Snapshot, error) {
 	file := filepath.Join(root, path)
 	data, err := os.ReadFile(file)
 	if errors.Is(err, os.ErrNotExist) {
-		matches, err := archivedPlans(root, filepath.Base(path))
+		matches, err := archivedFiles(root, filepath.Base(path))
 		if err != nil {
 			return nil, err
 		}
@@ -138,7 +138,7 @@ func ReadTask(root, id string) (*Snapshot, error) {
 	return s, nil
 }
 
-func archivedPlans(root, name string) ([]string, error) {
+func archivedFiles(root, name string) ([]string, error) {
 	dir := filepath.Join(root, "docs", "tasks", "archive")
 	entries, err := os.ReadDir(dir)
 	if errors.Is(err, os.ErrNotExist) {
@@ -213,4 +213,20 @@ func DecodeSnapshot(id string, data []byte) (*Snapshot, error) {
 		}
 	}
 	return &s, nil
+}
+
+// ArchivedCard читает карточку из того же архива, что и снимок плана.
+func ArchivedCard(root, id string) (string, error) {
+	if _, err := TaskPath(id); err != nil {
+		return "", err
+	}
+	files, err := archivedFiles(root, id+".md")
+	if err != nil || len(files) == 0 {
+		return "", err
+	}
+	if len(files) > 1 {
+		return "", fmt.Errorf("%s: несколько карточек в архиве", id)
+	}
+	data, err := os.ReadFile(files[0])
+	return string(data), err
 }

@@ -126,8 +126,7 @@ func (s *task) evidence(step plans.Stage) outcome {
 	if a := s.facts.Assignments[step.Key]; a != nil && codexRole(step) != "" {
 		return s.assignedEvidence(step, a)
 	}
-	if step.Confirm == plans.ConfirmAuto && !operationTrace(step.Trace) && (trace.PlanException(s.ctx.Doc, step.Title, step.Key, step.Trace) ||
-		trace.PlanException(s.boardDoc, step.Title, step.Key, step.Trace)) {
+	if s.exempt(step) {
 		return pass("skip_exception", "В карточке записано исключение с причиной.")
 	}
 	if step.Trace == trace.WordDeploy {
@@ -492,4 +491,9 @@ func (s *task) verify() error {
 		return nil
 	}
 	return stage.VerifyCurrentRound(s.id, lines, pending)
+}
+
+func (s *task) exempt(step plans.Stage) bool {
+	return step.Confirm == plans.ConfirmAuto && !operationTrace(step.Trace) && (trace.PlanException(s.ctx.Doc, step.Title, step.Key, step.Trace) ||
+		trace.PlanException(s.boardDoc, step.Title, step.Key, step.Trace))
 }

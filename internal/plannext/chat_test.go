@@ -63,3 +63,34 @@ func TestChatProgressArchive(t *testing.T) {
 	}
 	want(t, root, Done, "")
 }
+
+func TestChatProgressHold(t *testing.T) {
+	root, _ := fixture(t, step("work", trace.WordWord, plans.ConfirmAuto), true)
+	hold := &Hold{State: Stopped, Code: "environment_unavailable", Message: "Среда отказала.", Resume: "Восстановить среду."}
+	if err := SetHold(root, sampleID, hold); err != nil {
+		t.Fatal(err)
+	}
+	wantChat(t, root, ChatStep{"work", "pending"}, ChatStep{hold.Message, "in_progress"})
+	if err := SetHold(root, sampleID, nil); err != nil {
+		t.Fatal(err)
+	}
+	wantChat(t, root, ChatStep{"work", "in_progress"})
+}
+
+func TestChatProgressArchivedPaths(t *testing.T) {
+	stages := step("work", trace.WordWord, plans.ConfirmAuto)
+	stages += step("migrate", trace.WordWord, plans.ConfirmAuto) + "paths = [\"migrations/**\"]\n"
+	stages += step("code", trace.WordWord, plans.ConfirmAuto) + "paths = [\"src.txt\"]\n"
+	stages += step("stand", trace.WordStand, plans.ConfirmAuto)
+	root, _ := fixture(t, stages, false)
+	put(t, root, "docs/TASKS.md", strings.Replace(testBoard, sampleID, "XR-006", 1))
+	put(t, root, "docs/TASKS-archive.md", "| XR-005 | Стенд | task | P1 | M | 2026-01-01 |\n")
+	put(t, root, "src.txt", "second\n")
+	g(t, root, "commit", "-qm", "edit", "--", "src.txt")
+	head, err := git(root, "rev-parse", "HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	put(t, root, "docs/tasks/archive/2026/XR-005.md", "# Стенд\n\n- Исключение: stand (только исходный код)\n\n## Выкат\n\n- 2026-01-01 слито: "+head+"\n")
+	wantChat(t, root, ChatStep{"work", "completed"}, ChatStep{"code", "completed"})
+}

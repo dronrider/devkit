@@ -256,82 +256,90 @@ func TestScanCacheSharesConcurrentRequests(t *testing.T) {
 	mkProject(t, filepath.Join(root, "alpha"))
 	mkProject(t, filepath.Join(root, "side"))
 	log := filepath.Join(e.home, "git.log")
-	firstPassDone := filepath.Join(e.home, "first-pass")
-	releaseGit := filepath.Join(e.home, "release-git")
-	writeScript(t, e.bin, "git", countingScript(log, fmt.Sprintf(`while [ ! -f '%s' ]; do sleep 0.01; done
-case "$2" in
+	writeScript(t, e.bin, "git", countingScript(log, `case "$2" in
   */side) printf '/repo/.git/worktrees/side\n/repo/.git\n' ;;
   *) printf '.git\n.git\n' ;;
-esac
-touch '%s'`, releaseGit, firstPassDone)))
+esac`))
 
 	base := time.Now()
-	clock := func(elapsed time.Duration) time.Time {
-		if _, err := os.Stat(firstPassDone); err == nil {
-			return base.Add(2*scanTTL + elapsed)
-		}
-		return base
-	}
-
-	wave := func(t *testing.T, elapsed time.Duration, wantNames []string, wantCalls int) {
+	finished := base.Add(2 * scanTTL)
+	read := func(t *testing.T, wantNames []string) {
 		t.Helper()
-		const readers = 4
-		entered := make(chan struct{}, readers)
-		var clockCalls atomic.Int64
-		e.s.now = func() time.Time {
-			now := clock(elapsed)
-			if clockCalls.Add(1) <= readers {
-				entered <- struct{}{}
+		ps, errs := e.s.projects()
+		var names []string
+		for _, p := range ps {
+			names = append(names, p.Name)
+		}
+		if !slices.Equal(names, wantNames) || len(errs) != 0 {
+			t.Errorf("проекты %v, ожидались %v, ошибки %v", names, wantNames, errs)
+		}
+	}
+
+	wave := func(t *testing.T, begun, finished time.Time, wantNames []string, wantCalls int) {
+		t.Helper()
+		synctest.Test(t, func(t *testing.T) {
+			const readers = 4
+			before := calls(t, log)
+			atEnd := make(chan struct{})
+			publish := make(chan struct{})
+			done := make(chan struct{}, readers)
+			var clockCalls atomic.Int64
+			e.s.now = func() time.Time {
+				switch clockCalls.Add(1) {
+				case 1:
+					return begun
+				case 2:
+					close(atEnd)
+					<-publish
+				}
+				return finished
 			}
-			return now
-		}
-		if err := os.Remove(releaseGit); err != nil && !os.IsNotExist(err) {
-			t.Fatal(err)
-		}
+			request := func() {
+				read(t, wantNames)
+				done <- struct{}{}
+			}
+			go request()
+			select {
+			case <-atEnd:
+			case <-done:
+				t.Fatal("первый запрос вернулся раньше отметки времени окончания обхода")
+			}
 
-		var done sync.WaitGroup
-		done.Add(readers)
-		for range readers {
-			go func() {
-				defer done.Done()
-				ps, errs := e.s.projects()
-				var names []string
-				for _, p := range ps {
-					names = append(names, p.Name)
-				}
-				if !slices.Equal(names, wantNames) || len(errs) != 0 {
-					t.Errorf("проекты %v, ожидались %v, ошибки %v", names, wantNames, errs)
-				}
-			}()
-		}
-		// Часы вызываются внутри projects. Пока туда не вошли все четыре
-		// читателя, git не может закончить обход и обновить память.
-		for range readers {
-			<-entered
-		}
-		if err := os.WriteFile(releaseGit, nil, 0o600); err != nil {
-			t.Error(err)
-		}
-		done.Wait()
-		if got := calls(t, log); got != wantCalls {
-			t.Fatalf("вызовов git %d, ожидалось %d", got, wantCalls)
-		}
+			// Первый обход уже завершил работу с git. Пока результат не
+			// опубликован, остальные читатели должны остановиться в ожидании.
+			for range readers - 1 {
+				go request()
+			}
+			synctest.Wait()
+			early := len(done)
+			close(publish)
+			for range readers {
+				<-done
+			}
+			if n := calls(t, log) - before; n != wantCalls || early != 0 {
+				t.Errorf("вызовов git %d, ожидалось %d, ответов до публикации %d", n, wantCalls, early)
+			}
+		})
 	}
 
-	if !t.Run("холодный обход", func(t *testing.T) {
-		wave(t, 0, []string{"alpha", "demo"}, 3)
-	}) {
-		return
-	}
+	t.Run("холодный обход", func(t *testing.T) {
+		wave(t, base, finished, []string{"alpha", "demo"}, 3)
+	})
 	t.Run("срок считается от конца", func(t *testing.T) {
-		wave(t, 0, []string{"alpha", "demo"}, 3)
+		before := calls(t, log)
+		e.s.now = func() time.Time { return finished }
+		read(t, []string{"alpha", "demo"})
+		if got := calls(t, log) - before; got != 0 {
+			t.Fatalf("вызовов git у повторного запроса %d, ожидалось 0", got)
+		}
 	})
 	if err := os.RemoveAll(filepath.Join(root, "alpha")); err != nil {
 		t.Fatal(err)
 	}
 	mkProject(t, filepath.Join(root, "beta"))
 	t.Run("истёкший срок", func(t *testing.T) {
-		wave(t, scanTTL, []string{"beta", "demo"}, 6)
+		stale := finished.Add(scanTTL)
+		wave(t, stale, stale, []string{"beta", "demo"}, 3)
 	})
 }
 

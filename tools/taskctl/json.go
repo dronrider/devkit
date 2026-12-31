@@ -132,7 +132,10 @@ func jsonControlOf(suf string) *int {
 	return nil
 }
 
-func makeJSONRow(root string, r *Row, ed *edges, times map[int]int64, sv *stageView) jsonRow {
+func makeJSONRow(root string, r *Row, facts *jsonBoardFacts, sv *stageView) jsonRow {
+	ed := facts.edges
+	times := facts.times
+	held := func() bool { return facts.holdsRow(r.ID, sv) }
 	base, deps, debtSuf, armSuf, _, assignSuf, dueSuf, controlSuf, acceptSuf, failSuf, blockSuf := splitTitle(r.Title)
 	control := jsonControlOf(controlSuf)
 	return jsonRow{
@@ -157,7 +160,7 @@ func makeJSONRow(root string, r *Row, ed *edges, times map[int]int64, sv *stageV
 		// секциями доски, то есть правит её, и отдельной даты перевода в доске
 		// нет. Возраст днями остаётся в notes, дашборд показывает дату.
 		Moved:     lineDate(times, r.LineIdx),
-		Notes:     rowNoteParts(root, ed, r.Sect, r, times, sv),
+		Notes:     rowNoteParts(root, ed, r.Sect, r, times, held),
 		jsonStage: sv.mark(r.ID),
 	}
 }
@@ -185,7 +188,7 @@ func marshal(v any) (string, error) {
 // скилл board-debt читает запас, не разбирая заголовки глазами.
 func cmdListJSON(root, sect string, debtOnly bool) (string, error) {
 	finish := perfStage(root, "board")
-	b, err := LoadBoard(boardPath(root))
+	b, err := loadJSONBoard(root)
 	if traceErr := finish(); traceErr != nil {
 		return "", perfJoinErrors(err, traceErr)
 	}
@@ -193,35 +196,13 @@ func cmdListJSON(root, sect string, debtOnly bool) (string, error) {
 		return "", err
 	}
 	finish = perfStage(root, "archive")
-	arch, err := LoadArchive(archivePath(root))
+	arch, err := loadJSONArchive(root)
 	if traceErr := finish(); traceErr != nil {
 		return "", perfJoinErrors(err, traceErr)
 	}
 	if err != nil {
 		return "", err
 	}
-	finish = perfStage(root, "edges")
-	ed, err := newEdgesChecked(root, b, arch)
-	if traceErr := finish(); traceErr != nil {
-		return "", perfJoinErrors(err, traceErr)
-	}
-	if err != nil {
-		return "", err
-	}
-	finish = perfStage(root, "board_times")
-	times, err := boardTimesChecked(root)
-	if traceErr := finish(); traceErr != nil {
-		return "", perfJoinErrors(err, traceErr)
-	}
-	if err != nil {
-		return "", err
-	}
-	finish = perfStage(root, "stage_view")
-	sv := loadStageView(root)
-	if traceErr := finish(); traceErr != nil {
-		return "", perfJoinErrors(err, traceErr)
-	}
-	finish = perfStage(root, "render")
 	keys := []string{SectInProgress, SectCheck, SectBacklog, SectBlocked}
 	if sect != "" {
 		key := normalizeStatus(sect)
@@ -230,6 +211,27 @@ func cmdListJSON(root, sect string, debtOnly bool) (string, error) {
 		}
 		keys = []string{key}
 	}
+	var rows []*Row
+	for _, key := range keys {
+		for _, r := range b.Sects[key].Rows {
+			if !debtOnly || isDebt(r.Title) {
+				rows = append(rows, r)
+			}
+		}
+	}
+	facts, err := checkedJSONFacts(root, b, arch, rows, true)
+	if err != nil {
+		return "", err
+	}
+	if err := checkJSONRows(root, rows); err != nil {
+		return "", err
+	}
+	finish = perfStage(root, "stage_view")
+	sv := loadStageView(root)
+	if traceErr := finish(); traceErr != nil {
+		return "", traceErr
+	}
+	finish = perfStage(root, "render")
 	out := jsonBoard{Prefix: b.Prefix}
 	for _, key := range keys {
 		sec := jsonSection{Key: key, Title: sectTitles[key], Rows: []jsonRow{}}
@@ -237,7 +239,7 @@ func cmdListJSON(root, sect string, debtOnly bool) (string, error) {
 			if debtOnly && !isDebt(r.Title) {
 				continue
 			}
-			sec.Rows = append(sec.Rows, makeJSONRow(root, r, ed, times, sv))
+			sec.Rows = append(sec.Rows, makeJSONRow(root, r, facts, sv))
 		}
 		out.Sections = append(out.Sections, sec)
 	}
@@ -260,26 +262,26 @@ type jsonShow struct {
 }
 
 func cmdShowJSON(root, id string) (string, error) {
-	b, err := LoadBoard(boardPath(root))
+	b, err := loadJSONBoard(root)
 	if err != nil {
 		return "", err
 	}
 	sides := depSides(b)
-	arch, err := LoadArchive(archivePath(root))
+	arch, err := loadJSONArchive(root)
 	if err != nil {
 		return "", err
 	}
 	if row := b.find(id); row != nil {
-		ed, err := newEdgesChecked(root, b, arch)
+		rows := []*Row{row}
+		facts, err := checkedJSONFacts(root, b, arch, rows, true)
 		if err != nil {
 			return "", err
 		}
-		times, err := boardTimesChecked(root)
-		if err != nil {
+		if err := checkJSONRows(root, rows); err != nil {
 			return "", err
 		}
 		out := jsonShow{
-			jsonRow: makeJSONRow(root, row, ed, times, loadStageView(root)),
+			jsonRow: makeJSONRow(root, row, facts, loadStageView(root)),
 			Sect:    row.Sect,
 		}
 		if s := sides[id]; s != nil {
@@ -307,6 +309,9 @@ func cmdShowJSON(root, id string) (string, error) {
 			return "", err
 		}
 		if rel != "" {
+			if err := checkJSONTaskDoc(root, filepath.Join(root, rel)); err != nil {
+				return "", err
+			}
 			out.File = rel
 			out.ReopenCount = jsonReopenCount(filepath.Join(root, rel))
 		}
@@ -431,40 +436,43 @@ func jsonEdges(ed *edges, deps []string) []jsonEdge {
 }
 
 func cmdDepListJSON(root, id string) (string, error) {
-	b, err := LoadBoard(boardPath(root))
+	b, err := loadJSONBoard(root)
 	if err != nil {
 		return "", err
 	}
-	arch, err := LoadArchive(archivePath(root))
-	if err != nil {
-		return "", err
-	}
-	ed, err := newEdgesChecked(root, b, arch)
+	arch, err := loadJSONArchive(root)
 	if err != nil {
 		return "", err
 	}
 	sides := depSides(b)
 	if id != "" {
 		d := jsonDep{ID: id}
-		if row := b.find(id); row != nil {
-			d.Armed = armed(row.Title)
-			d.Arm = jsonArmOf(root, ed, row)
-		}
-		if s := sides[id]; s != nil {
-			d.After, d.Blocks = s.after, s.blocks
-			d.Edges = jsonEdges(ed, s.after)
-		}
-		if b.find(id) == nil {
-			archived, err := inArchive(root, id)
-			if err != nil {
-				return "", err
-			}
-			if !archived {
+		row := b.find(id)
+		if row == nil {
+			if !arch.has(id) {
 				return "", fmt.Errorf("%s нет ни на доске, ни в архиве", id)
 			}
-			d.After, d.Archived, d.AfterNote, d.Edges = nil, true, archiveAfterNote, nil
+			d.Archived, d.AfterNote = true, archiveAfterNote
+			if side := sides[id]; side != nil {
+				d.Blocks = side.blocks
+			}
+			return marshal(d)
+		}
+		facts, err := checkedJSONFacts(root, b, arch, []*Row{row}, false)
+		if err != nil {
+			return "", err
+		}
+		d.Armed = armed(row.Title)
+		d.Arm = jsonArmOf(root, facts.edges, row)
+		if side := sides[id]; side != nil {
+			d.After, d.Blocks = side.after, side.blocks
+			d.Edges = jsonEdges(facts.edges, side.after)
 		}
 		return marshal(d)
+	}
+	facts, err := checkedJSONFacts(root, b, arch, b.Rows, false)
+	if err != nil {
+		return "", err
 	}
 	deps := []jsonDep{}
 	for _, r := range b.Rows {
@@ -473,7 +481,7 @@ func cmdDepListJSON(root, id string) (string, error) {
 			continue
 		}
 		deps = append(deps, jsonDep{ID: r.ID, After: s.after, Blocks: s.blocks,
-			Edges: jsonEdges(ed, s.after), Armed: armed(r.Title), Arm: jsonArmOf(root, ed, r)})
+			Edges: jsonEdges(facts.edges, s.after), Armed: armed(r.Title), Arm: jsonArmOf(root, facts.edges, r)})
 	}
 	return marshal(struct {
 		Deps []jsonDep `json:"deps"`

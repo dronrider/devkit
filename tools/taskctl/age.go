@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"os/exec"
@@ -135,10 +136,22 @@ var timeNow = time.Now
 // Дата тут не про перевод в статус, а про последнюю правку строки:
 // отдельного поля под дату перевода в доске нет.
 func boardTimes(root string) map[int]int64 {
-	out, err := exec.Command("git", "-C", root, "blame", "--incremental",
-		"--", "docs/TASKS.md").Output()
+	times, _ := boardTimesFrom(root, nil)
+	return times
+}
+
+func boardTimesFrom(root string, board []byte) (map[int]int64, error) {
+	args := []string{"-C", root, "blame", "--incremental"}
+	if board != nil {
+		args = append(args, "--contents", "-")
+	}
+	cmd := exec.Command("git", append(args, "--", "docs/TASKS.md")...)
+	if board != nil {
+		cmd.Stdin = bytes.NewReader(board)
+	}
+	out, err := cmd.Output()
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	type span struct {
 		sha   string
@@ -178,7 +191,7 @@ func boardTimes(root string) map[int]int64 {
 			byLine[sp.start-1+i] = sec
 		}
 	}
-	return byLine
+	return byLine, nil
 }
 
 func boardTimesChecked(root string) (map[int]int64, error) {

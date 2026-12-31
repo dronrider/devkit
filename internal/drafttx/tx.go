@@ -96,6 +96,33 @@ func TryAcquireSnapshot(root string) (*Lock, error) {
 	return lockPrepared(root, syscall.LOCK_SH|syscall.LOCK_NB, true)
 }
 
+// CheckRelatedSnapshot checks a second checkout while the caller holds its
+// common board lock. Recovery belongs to the checkout that owns the journal.
+func CheckRelatedSnapshot(root, common string) error {
+	canonical, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return err
+	}
+	canonical, err = filepath.Abs(canonical)
+	if err != nil {
+		return err
+	}
+	digest := sha256.Sum256([]byte(canonical))
+	dir := filepath.Join(common, fmt.Sprintf("%x", digest))
+	for _, path := range snapshotMarkers(common, dir) {
+		if _, err := os.Lstat(path); err == nil {
+			return fmt.Errorf("есть незавершённое изменение доски в %s, повторите после восстановления", root)
+		} else if !os.IsNotExist(err) {
+			return serviceAccessError(common, err)
+		}
+	}
+	return nil
+}
+
+func snapshotMarkers(common, dir string) []string {
+	return []string{filepath.Join(dir, "external.json"), filepath.Join(dir, "pending.json"), filepath.Join(common, "pending.json")}
+}
+
 func lockPrepared(root string, mode int, readonly bool) (*Lock, error) {
 	canonical, err := filepath.EvalSymlinks(root)
 	if err != nil {
@@ -133,7 +160,7 @@ func lockPrepared(root string, mode int, readonly bool) (*Lock, error) {
 		return nil, serviceAccessError(common, err)
 	}
 	l := &Lock{file: f, dir: dir, common: common, root: canonical}
-	for _, path := range []string{filepath.Join(dir, "external.json"), filepath.Join(dir, "pending.json"), filepath.Join(common, "pending.json")} {
+	for _, path := range snapshotMarkers(common, dir) {
 		if _, err := os.Lstat(path); !os.IsNotExist(err) {
 			if closeErr := l.Close(); closeErr != nil {
 				return nil, closeErr

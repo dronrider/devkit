@@ -144,13 +144,22 @@ func liveTrees(root string, b *Board) int {
 // не заводит новое дерево и потолок не жжёт. Ветка без коммитов впереди main
 // всё равно считается: рабочее дерево задачи живо, пока жива ветка.
 func taskHasTree(root, id string) bool {
+	branches, _ := taskBranches(root)
+	return hasTaskBranch(branches, id)
+}
+
+func taskBranches(root string) ([]string, error) {
 	out, err := exec.Command("git", "-C", root, "for-each-ref",
 		"--format=%(refname:short)", "refs/heads").Output()
 	if err != nil {
-		return false
+		return nil, err
 	}
-	for _, b := range strings.Split(strings.TrimSpace(string(out)), "\n") {
-		if branchOfTask(b, id) {
+	return strings.Split(strings.TrimSpace(string(out)), "\n"), nil
+}
+
+func hasTaskBranch(branches []string, id string) bool {
+	for _, branch := range branches {
+		if branchOfTask(branch, id) {
 			return true
 		}
 	}

@@ -568,7 +568,7 @@ func (s *server) taskctlDo(dir string, args ...string) (string, int, error) {
 }
 
 func (s *server) taskctlDoIn(dir, stdin string, args ...string) (string, int, error) {
-	return taskctlDoEnv(procHomeEnv(s.cfg.Home), stdin, dir, args...)
+	return taskctlDoEnv(s.logf, procHomeEnv(s.cfg.Home), stdin, dir, args...)
 }
 
 // taskctlWrite это taskctlDo для команд, которые доску меняют. Память ответа по
@@ -586,7 +586,7 @@ func (s *server) taskctlWriteIn(dir, stdin string, args ...string) (string, int,
 	if env == nil {
 		env = os.Environ()
 	}
-	out, code, err := taskctlDoEnv(append(env, "DEVKIT_BOARD_SYNC=1"), stdin, dir, args...)
+	out, code, err := taskctlDoEnv(s.logf, append(env, "DEVKIT_BOARD_SYNC=1"), stdin, dir, args...)
 	s.forgetBoard(dir)
 	return out, code, err
 }
@@ -594,17 +594,17 @@ func (s *server) taskctlWriteIn(dir, stdin string, args ...string) (string, int,
 // taskctlDoIn это taskctlDo с текстом на входе подпроцесса: так уезжает текст
 // черновика (разбор аргументов и страж подкоманд его бы не пропустили).
 func taskctlDoIn(dir, stdin string, args ...string) (string, int, error) {
-	return taskctlDoEnv(nil, stdin, dir, args...)
+	return taskctlDoEnv(nil, nil, stdin, dir, args...)
 }
 
 // taskctlDoEnv это тот же запуск с названным окружением: пустое наследуется
 // как есть.
-func taskctlDoEnv(env []string, stdin, dir string, args ...string) (string, int, error) {
+func taskctlDoEnv(logf func(string, ...any), env []string, stdin, dir string, args ...string) (string, int, error) {
 	bin := taskctlPath()
 	if bin == "" {
 		return "", http.StatusBadGateway, errors.New(taskctlMissing())
 	}
-	out, err := runProcEnv(env, stdin, bin, append(args, "-C", dir)...)
+	out, err := runTaskctlRead(logf, env, stdin, bin, append(args, "-C", dir)...)
 	if err != nil {
 		var ee *exec.ExitError
 		if !errors.As(err, &ee) {
@@ -729,12 +729,12 @@ func depRefs(ids []string, rows map[string]boardRow) []depRef {
 // доске, и оба направления знает dep list --json. У закрытой задачи утилита
 // отвечает по архиву, и вместо списка «после» приходит пояснение afterNote:
 // закрытие снимает маркер, и пустой список читался бы как «ни после кого».
-func taskDeps(dir, id string) (d taskDepView, err error) {
+func (s *server) taskDeps(dir, id string) (d taskDepView, err error) {
 	bin := taskctlPath()
 	if bin == "" {
 		return taskDepView{}, errors.New(taskctlMissing())
 	}
-	out, err := runProc(bin, "dep", "list", id, "--json", "-C", dir)
+	out, err := runTaskctlRead(s.logf, nil, "", bin, "dep", "list", id, "--json", "-C", dir)
 	if err != nil {
 		return taskDepView{}, fmt.Errorf("taskctl dep list %s: %s", id, procErr(err))
 	}
@@ -823,7 +823,7 @@ func (s *server) handleTask(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	deps, err := taskDeps(found.Path, id)
+	deps, err := s.taskDeps(found.Path, id)
 	after, blocks, afterNote := deps.After, deps.Blocks, deps.AfterNote
 	if err != nil && row.Closed == "" {
 		writeJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error()})

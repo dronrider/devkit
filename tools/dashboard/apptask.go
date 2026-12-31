@@ -989,7 +989,7 @@ func (s *server) appTaskContinuation(p *Project, sid string, st *chatStore) (boo
 	if st.Task == "" || st.Thread == "" || st.Project != p.Name {
 		return false, errors.New("исходный рабочий разговор задачи не подтверждён")
 	}
-	raw, err := boardJSON(s.cfg.Home, p.Path)
+	raw, err := s.boardJSON(p.Path)
 	if err != nil {
 		return false, fmt.Errorf("состояние задачи недоступно: %w", err)
 	}

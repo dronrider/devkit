@@ -187,7 +187,7 @@ func cmdListJSON(root, sect string, debtOnly bool) (string, error) {
 	finish := perfStage(root, "board")
 	b, err := LoadBoard(boardPath(root))
 	if traceErr := finish(); traceErr != nil {
-		return "", traceErr
+		return "", perfJoinErrors(err, traceErr)
 	}
 	if err != nil {
 		return "", err
@@ -195,7 +195,7 @@ func cmdListJSON(root, sect string, debtOnly bool) (string, error) {
 	finish = perfStage(root, "archive")
 	arch, err := LoadArchive(archivePath(root))
 	if traceErr := finish(); traceErr != nil {
-		return "", traceErr
+		return "", perfJoinErrors(err, traceErr)
 	}
 	if err != nil {
 		return "", err
@@ -203,7 +203,7 @@ func cmdListJSON(root, sect string, debtOnly bool) (string, error) {
 	finish = perfStage(root, "edges")
 	ed, err := newEdgesChecked(root, b, arch)
 	if traceErr := finish(); traceErr != nil {
-		return "", traceErr
+		return "", perfJoinErrors(err, traceErr)
 	}
 	if err != nil {
 		return "", err
@@ -211,7 +211,7 @@ func cmdListJSON(root, sect string, debtOnly bool) (string, error) {
 	finish = perfStage(root, "board_times")
 	times, err := boardTimesChecked(root)
 	if traceErr := finish(); traceErr != nil {
-		return "", traceErr
+		return "", perfJoinErrors(err, traceErr)
 	}
 	if err != nil {
 		return "", err
@@ -219,7 +219,7 @@ func cmdListJSON(root, sect string, debtOnly bool) (string, error) {
 	finish = perfStage(root, "stage_view")
 	sv := loadStageView(root)
 	if traceErr := finish(); traceErr != nil {
-		return "", traceErr
+		return "", perfJoinErrors(err, traceErr)
 	}
 	finish = perfStage(root, "render")
 	keys := []string{SectInProgress, SectCheck, SectBacklog, SectBlocked}
@@ -243,7 +243,7 @@ func cmdListJSON(root, sect string, debtOnly bool) (string, error) {
 	}
 	result, err := marshal(out)
 	if traceErr := finish(); traceErr != nil {
-		return "", traceErr
+		return "", perfJoinErrors(err, traceErr)
 	}
 	return result, err
 }

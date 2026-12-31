@@ -179,7 +179,7 @@ func perfReadDocuments(root, stage string, read func(string) (map[string]drafttx
 	finish := perfStage(root, stage)
 	result, err := read(root)
 	if traceErr := finish(); traceErr != nil {
-		return nil, traceErr
+		return nil, perfJoinErrors(err, traceErr)
 	}
 	return result, err
 }
@@ -192,12 +192,13 @@ func acquireCLILock(root string) (lock *drafttx.Lock, err error) {
 			acquired = time.Now()
 		}
 		if traceErr := finish(); traceErr != nil {
+			err = perfJoinErrors(err, traceErr)
 			if lock != nil {
-				_ = lock.Close()
+				closeErr := lock.Close()
 				lock = nil
-			}
-			if err == nil {
-				err = traceErr
+				if closeErr != nil {
+					err = perfJoinErrors(closeErr, err)
+				}
 			}
 			return
 		}

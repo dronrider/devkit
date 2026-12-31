@@ -1,0 +1,1394 @@
+{
+  "version": 1,
+  "id": "DK-1627",
+  "base_sha": "ed2c3ccaa483510a064495acac14e9a456bed5e6",
+  "head_sha": "989e0607ce3beabb63f32ec56fb3a889e54ff6e6",
+  "code_hash": "bac31b52091771b5cea6a7128078f13bbe525798dc8996d48f19c9fd9e8ea47f",
+  "task_hash": "8f865cc6df0597809737a2f597f1e354f52cfb915d16b43582aa37ec12268e0f",
+  "sources": [
+    {
+      "name": "common-architecture",
+      "path": "common:RULES.architecture.md",
+      "status": "present",
+      "hash": "db5798bb65fe4c35c2867b0f4d81b49d087ae87c35ac85f20483c63004f43956"
+    },
+    {
+      "name": "common-style",
+      "path": "common:RULES.style.md",
+      "status": "present",
+      "hash": "d6c2f3aed8d53c45fc0838f4911bbd621192353f223c66738e48c00f0fdad0e3"
+    },
+    {
+      "name": "common-tests",
+      "path": "common:RULES.md",
+      "status": "present",
+      "hash": "dd65fbb7edf8754ffaafded6d5d7c896effabc130db5bdf3de939a9f608a82da"
+    },
+    {
+      "name": "project-architecture",
+      "path": "project:docs/ARCHITECTURE.md",
+      "status": "present",
+      "hash": "35a2763960b79ec0c4a1751fc8e457dca4aa2b328720ee58453e35e0e23fedf2"
+    },
+    {
+      "name": "project-style",
+      "path": "project:docs/STYLEGUIDE.md",
+      "status": "present",
+      "hash": "9873f938a552cfe9d712717d5d91d4084ef10bb1ef16d42c38c748437e81f028"
+    }
+  ],
+  "architecture": {
+    "goal": "При конкурентном обновлении списка проектов выполнить один обход и сохранить форму ответа у потребителей.",
+    "decision": "Владелец обхода резервирует scanFlight под s.mu. Остальные читатели ждут закрытия done. Снимок корней и время окончания входят в запись списка.",
+    "boundaries": "cache.go управляет обходом и хранением результата. projects.go отбирает каталоги и хранит подтверждённые вердикты git. Обработчики продолжают получать []Project и []string. Корни загружает cmdServe.",
+    "alternative": "Удержание s.mu на всём обходе сериализовало бы и несвязанные чтения памяти досок и голов. Канал завершения оставляет замок свободным на время работы с каталогами и git.",
+    "justification": "Выбор владельца и публикация защищены одним замком. Сохраняются сортировка, исключение боковых деревьев и передача ошибок в /healthz. В README требуется уточнить время применения root.",
+    "result": "checked",
+    "evidence": [
+      "docs/tasks/DK-1627.md:9,28. Ожидается один обход после TTL. cache.go:133-150 резервирует общий обход. TestScanCacheSharesConcurrentRequests получил три вызова git на четырёх читателей и три после истечения срока. Условие фактического пересечения читателей в тесте зависит от планировщика.",
+      "docs/tasks/DK-1627.md:29. После удаления alpha и добавления beta следующий обход показал beta. TestScanCacheSharesConcurrentRequests также проверил отсев side. projects.go:149-166 заново проверяет кандидатов, включая созданное между обходами боковое дерево.",
+      "docs/tasks/DK-1627.md:29. При замене загруженного набора корней старый снимок не публикуется (cache.go:152-170). TestScanCacheChangesRootsDuringScan проверил новый список и ошибку отсутствующего корня. Настройка root в файле применяется при запуске (main.go:264-268), это следует уточнить в README.",
+      "docs/tasks/DK-1627.md:30. TestScanCacheKeepsWorktreeVerdictAfterTimeout подтвердил прежние вердикты по проекту и дереву, две ошибки и восстановление. projects.go:90-95 сохраняет прежнюю классификацию отказа, server.go:564-590 передаёт ошибки обхода в /healthz.",
+      "docs/tasks/DK-1627.md:30. TestScanCacheRetriesAfterPanic через synctest дождался обеих горутин, получил ошибку обхода и повторил вызов с успешным результатом. cache.go:162-177 освобождает ожидание при восстановлении.",
+      "docs/tasks/DK-1627.md:31. Независимый regcheck с базой ed2c3ccaa и тестом TestScanCacheSharesConcurrentRequests красный на базе и зелёный на вершине. Отдельный прогон пяти тестов TestScanCache с -race зелёный. Описание в README:1640-1645 содержит ошибочный срок применения root.",
+      "docs/tasks/DK-1627.md:17-18. TestHealthzOpen, TestProjectsAfterLogin, TestResourcesView и TestScanProjects прошли на вершине. findProject сохраняет поиск по имени и 404 (server.go:759-770). Ресурсы читают тот же список (resources.go:177)."
+    ]
+  },
+  "rules": [
+    {
+      "id": "common-architecture:ARCH-001",
+      "source": "common-architecture",
+      "text": "- **ARCH-001.** У модуля должна быть понятна ответственность. Операции, объединённые в\n  нём, работают с одной областью задачи; несвязанная логика не добавляется\n  туда только потому, что файл уже существует.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Память и совместное обновление списка относятся к слою cache.go, отбор остаётся в scanProjects.",
+      "evidence": [
+        {
+          "object": "ARCH-001",
+          "location": "tools/dashboard/cache.go:130",
+          "observation": "Память и совместное обновление списка относятся к слою cache.go, отбор остаётся в scanProjects.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-002",
+      "source": "common-architecture",
+      "text": "- **ARCH-002.** Обращение к другому модулю идёт через его контракт. Правка внутренних\n  деталей не должна требовать изменений у потребителей, если контракт\n  сохранился.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "healthErrs получает прежнюю пару результатов. findProject сохраняет поиск по имени, ресурсы читают список по прежней сигнатуре.",
+      "evidence": [
+        {
+          "object": "ARCH-002",
+          "location": "tools/dashboard/server.go:572",
+          "observation": "healthErrs получает прежнюю пару результатов. findProject сохраняет поиск по имени, ресурсы читают список по прежней сигнатуре.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-003",
+      "source": "common-architecture",
+      "text": "- **ARCH-003.** Переиспользуемый код без доменной специфики выделяй в отдельный\n  модуль с понятным назначением. Место модуля выбирай по правилам проекта.\n  Общая логика имеет одного владельца. Перед добавлением копии проверь\n  существующую реализацию. Совпадение нескольких строк само по себе ещё\n  не делает разные предметные операции одной абстракцией.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Снимок списка и ошибки составляют состояние обхода. Сервер хранит его в cache.go вместе с прежней памятью этого обхода.",
+      "evidence": [
+        {
+          "object": "ARCH-003",
+          "location": "tools/dashboard/cache.go:103",
+          "observation": "Снимок списка и ошибки составляют состояние обхода. Сервер хранит его в cache.go вместе с прежней памятью этого обхода.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-004",
+      "source": "common-architecture",
+      "text": "- **ARCH-004.** Новый слой, интерфейс или зависимость решает конкретную задачу текущего\n  изменения. Причина должна объяснять, что усложнится или сломается без\n  него. Число слоёв и выбор шаблона проектирования заранее не задаются.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "scanFlight связывает ожидающих с конкретным обходом и хранит результат до чтения каждой горутиной. Новых внешних зависимостей нет.",
+      "evidence": [
+        {
+          "object": "ARCH-004",
+          "location": "tools/dashboard/cache.go:108",
+          "observation": "scanFlight связывает ожидающих с конкретным обходом и хранит результат до чтения каждой горутиной. Новых внешних зависимостей нет.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-005",
+      "source": "common-architecture",
+      "text": "- **ARCH-005.** Контракт операции явно и однозначно задаёт допустимые входы,\n  результат, ошибки и побочные эффекты. Для существенных пограничных состояний\n  и исключений укажи, при каких условиях они возникают и что получит вызывающий.\n  Если поле допускает разные типы, пустое значение, `null` или отсутствие,\n  укажи допустимые формы в описании поля или дай из него явную ссылку на эти\n  условия. Если состав результата задаётся конфигурацией, контракт явно\n  задаёт разрешённые для выдачи поля или однозначное правило их отбора.\n  Схема, описание и примеры должны согласовываться. Из контракта должно\n  быть ясно, можно ли повторить вызов и какое состояние останется после отказа.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "Полный структурированный разбор открыт. Ревью возвращено по несоответствиям срока применения root и синхронизации теста.",
+      "checks": [
+        "schema",
+        "output",
+        "consumer"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-006",
+      "source": "common-architecture",
+      "text": "- **ARCH-006.** Инвариант защищается там, где меняется соответствующее состояние.\n  Проверка только в одном клиенте недостаточна, если есть другие входы.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Выбор владельца выполняется под тем же s.mu, который защищает удаление scanFlight.",
+      "evidence": [
+        {
+          "object": "ARCH-006",
+          "location": "tools/dashboard/cache.go:133",
+          "observation": "Выбор владельца выполняется под тем же s.mu, который защищает удаление scanFlight.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-007",
+      "source": "common-architecture",
+      "text": "- **ARCH-007.** Изменение публичного контракта учитывает существующих потребителей и\n  сохранённые данные. Несовместимое изменение требует явного перехода\n  для них, например миграции или новой версии контракта.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Типы списка и ошибок сохраняются, API и поиск по имени используют прежнюю форму. TestProjectsAfterLogin и TestResourcesView прошли.",
+      "evidence": [
+        {
+          "object": "ARCH-007",
+          "location": "tools/dashboard/server.go:759",
+          "observation": "Типы списка и ошибок сохраняются, API и поиск по имени используют прежнюю форму. TestProjectsAfterLogin и TestResourcesView прошли.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-008",
+      "source": "common-architecture",
+      "text": "- **ARCH-008.** Для данных определены источник истины и право записи. У копий и кешей\n  известны способ обновления и допустимое устаревание.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Список строится по снимку корней, публикуется после обхода, живёт пять секунд с завершения. Подтверждённые вердикты git хранятся отдельно.",
+      "evidence": [
+        {
+          "object": "ARCH-008",
+          "location": "tools/dashboard/cache.go:164",
+          "observation": "Список строится по снимку корней, публикуется после обхода, живёт пять секунд с завершения. Подтверждённые вердикты git хранятся отдельно.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-009",
+      "source": "common-architecture",
+      "text": "- **ARCH-009.** У ресурса есть владелец, который отвечает за освобождение при успехе,\n  ошибке и отмене. У фоновой работы определены завершение и наблюдение\n  результата.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Владелец сбрасывает scanFlight и закрывает канал при успехе и панике. TestScanCacheRetriesAfterPanic подтвердил освобождение ожидающего.",
+      "evidence": [
+        {
+          "object": "ARCH-009",
+          "location": "tools/dashboard/cache.go:161",
+          "observation": "Владелец сбрасывает scanFlight и закрывает канал при успехе и панике. TestScanCacheRetriesAfterPanic подтвердил освобождение ожидающего.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-010",
+      "source": "common-architecture",
+      "text": "- **ARCH-010.** Для конкурентных изменений определено, как сохраняется инвариант.\n  Чтение с последующей записью не считается атомарным без механизма,\n  который это обеспечивает.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "s.mu сериализует захват, close(done) публикует неизменяемый результат ожидающим. Целевые тесты с -race прошли.",
+      "evidence": [
+        {
+          "object": "ARCH-010",
+          "location": "tools/dashboard/cache.go:139",
+          "observation": "s.mu сериализует захват, close(done) публикует неизменяемый результат ожидающим. Целевые тесты с -race прошли.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-011",
+      "source": "common-architecture",
+      "text": "- **ARCH-011.** Внешние данные проверяются на границе доверия. Право на операцию\n  проверяется для фактического субъекта и ресурса на каждом доступном входе.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Маршрут списка сохраняет auth. Корни первого обхода берутся из конфига, в параметрах HTTP источник корней не появляется.",
+      "evidence": [
+        {
+          "object": "ARCH-011",
+          "location": "tools/dashboard/server.go:333",
+          "observation": "Маршрут списка сохраняет auth. Корни первого обхода берутся из конфига, в параметрах HTTP источник корней не появляется.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-012",
+      "source": "common-architecture",
+      "text": "- **ARCH-012.** Частичный отказ не выдаётся за успех. Для последовательности действий\n  определено, что уже произошло и как продолжить, повторить или отменить её.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Паника даёт ошибку прохода, запись памяти не публикуется. Следующий вызов повторяет обход. Тайм-аут git даёт диагностику и берёт известный вердикт.",
+      "evidence": [
+        {
+          "object": "ARCH-012",
+          "location": "tools/dashboard/cache.go:171",
+          "observation": "Паника даёт ошибку прохода, запись памяти не публикуется. Следующий вызов повторяет обход. Тайм-аут git даёт диагностику и берёт известный вердикт.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-013",
+      "source": "common-architecture",
+      "text": "- **ARCH-013.** Повтор внешнего вызова учитывает его побочные эффекты. Ожидание и\n  накопление работы ограничиваются условиями эксплуатации; конкретные\n  таймауты, очереди и лимиты задаёт проект.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Параллельность внутри обхода ограничена scanWorkers, тайм-аут git задаёт runProc. У каждой волны один обход, отдельных повторов git для ожидающих нет.",
+      "evidence": [
+        {
+          "object": "ARCH-013",
+          "location": "tools/dashboard/projects.go:161",
+          "observation": "Параллельность внутри обхода ограничена scanWorkers, тайм-аут git задаёт runProc. У каждой волны один обход, отдельных повторов git для ожидающих нет.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-014",
+      "source": "common-architecture",
+      "text": "- **ARCH-014.** Ошибку можно отличить от штатного результата и связать с операцией.\n  Диагностика не раскрывает секреты и данные, не нужные получателю.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Паника преобразуется в сообщение и журналируется со стеком. /healthz получает сообщение и ошибки git без стека через healthErrs.",
+      "evidence": [
+        {
+          "object": "ARCH-014",
+          "location": "tools/dashboard/cache.go:379",
+          "observation": "Паника преобразуется в сообщение и журналируется со стеком. /healthz получает сообщение и ошибки git без стека через healthErrs.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-015",
+      "source": "common-architecture",
+      "text": "- **ARCH-015.** Запрос получает только нужные поля и строки, выполняет только нужные\n  соединения и вычисления. Различай данные внутри запроса и возвращаемый\n  результат: участие столбца в WHERE или ORDER BY само по себе не требует\n  включать его в SELECT. Проследи использование результата потребителем,\n  включая проверку прав, обработку на клиенте и восстановление объекта.\n  Полная выборка требует причины, когда потребитель использует лишь часть\n  данных.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Не менялась выборка из хранилища данных. scanProjects обращается к каталогам и git.",
+      "checks": [
+        "usage",
+        "order"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-016",
+      "source": "common-architecture",
+      "text": "- **ARCH-016.** Для одной операции проверь последовательность запросов целиком, включая\n  обращения, скрытые ORM и ленивой загрузкой. Независимые выборки или\n  изменения объединяются, когда это сокращает обращения без изменения\n  смысла. Несколько запросов допустимы при зависимости от промежуточного\n  результата или другом объяснённом ограничении.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Обход не обращается к БД, последовательности SQL или ORM нет.",
+      "checks": [
+        "with_consumer",
+        "without_consumer"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-017",
+      "source": "common-architecture",
+      "text": "- **ARCH-017.** Если изменения должны завершаться вместе, задай границу транзакции и\n  поведение при частичном отказе. Для чтения с последующей записью проверь\n  конкурентные изменения, ограничения БД и уровень изоляции. Само уменьшение\n  числа запросов не доказывает атомарность бизнес-операции.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "В изменении нет записи в БД. Публикация снимка под s.mu разобрана в ARCH-010.",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-018",
+      "source": "common-architecture",
+      "text": "- **ARCH-018.** Запрос на каждый элемент коллекции требует проверки на N+1. По умолчанию\n  собери ключи и используй пакетное чтение или изменение. Размер пакета\n  учитывает ограничения БД и памяти. Последовательные запросы сохраняются\n  только с объяснением зависимости, изоляции элементов или другого\n  ограничения; перенос того же цикла в помощник проблему не решает.\n  Число запросов считай по вызовам драйвера для конкретной операции.\n  Учитывай повторы во всей цепочке вызовов, в том числе цикл в вызывающем\n  коде или помощнике.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Вызовы git на кандидатов сохранены, драйверов БД на проверяемой цепочке нет.",
+      "checks": [
+        "calls",
+        "inputs",
+        "batch"
+      ],
+      "files": [
+        {
+          "path": "tools/dashboard/README.md",
+          "reason": "Вызовы git на кандидатов сохранены, драйверов БД на проверяемой цепочке нет."
+        },
+        {
+          "path": "tools/dashboard/cache.go",
+          "reason": "Вызовы git на кандидатов сохранены, драйверов БД на проверяемой цепочке нет."
+        },
+        {
+          "path": "tools/dashboard/cache_test.go",
+          "reason": "Вызовы git на кандидатов сохранены, драйверов БД на проверяемой цепочке нет."
+        },
+        {
+          "path": "tools/dashboard/server.go",
+          "reason": "Вызовы git на кандидатов сохранены, драйверов БД на проверяемой цепочке нет."
+        }
+      ],
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-019",
+      "source": "common-architecture",
+      "text": "- **ARCH-019.** Доступ к данным и бизнес-решения имеют явные границы ответственности.\n  SQL, соединения и отображение записей не размазываются по бизнес-сценарию,\n  а слой хранения не принимает несвязанные с хранением бизнес-решения.\n  Логику можно проверить без реальной БД. Это не требует отдельного сервиса\n  или интерфейса на каждую функцию; ограничения целостности в БД и явно\n  выбранные операции над наборами данных остаются допустимы.\n  Передавай в SQL параметрами значения для отбора записей, которые задаёт\n  вызывающий код или которые уже определены в коде константами с тем же\n  назначением.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "SQL, адаптеры БД и параметры запросов отсутствуют на проверяемой цепочке.",
+      "checks": [
+        "boundaries",
+        "parameters",
+        "binding",
+        "proposed_binding"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-020",
+      "source": "common-architecture",
+      "text": "- **ARCH-020.** Перед доработкой legacy- или deprecated-механизма проверь его статус,\n  действующих потребителей, поддерживаемую замену и план удаления. В задаче\n  или описании изменения объясни, почему правка нужна именно здесь.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Правка не затрагивает объявленный устаревшим механизм.",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-021",
+      "source": "common-architecture",
+      "text": "- **ARCH-021.** Исправление безопасности, совместимости или отказа у действующих\n  пользователей может оправдывать такую правку. Новое поведение в старом\n  механизме требует объяснения, почему его нельзя добавить в поддерживаемый\n  путь и как изменение согласуется с переходом на него. Возраст кода сам по\n  себе не делает его deprecated и не требует переписывания.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Поправка нагрузки не затрагивает дефект безопасности, устранение несовместимости или отказ клиента.",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-022",
+      "source": "common-architecture",
+      "text": "- **ARCH-022.** Настройка действительно управляет заявленным поведением на всех\n  затронутых путях. Проследи значение от чтения до использования и проверь\n  поведение с допустимым значением, отличным от умолчания. Константа,\n  зашитый список или отдельная ветка не должны незаметно подменять настройку.\n  Неизменяемые ограничения протокола, безопасности или реализации называются\n  явно; неподдерживаемое значение отклоняется с понятной причиной.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "root разбирается при запуске и определяет список каталогов. При смене загруженного набора cache.go:153 перепроверяет соответствие снимка.",
+      "evidence": [
+        {
+          "object": "ARCH-022",
+          "location": "tools/dashboard/main.go:265",
+          "observation": "root разбирается при запуске и определяет список каталогов. При смене загруженного набора cache.go:153 перепроверяет соответствие снимка.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-023",
+      "source": "common-architecture",
+      "text": "- **ARCH-023.** У каждой опции есть сценарий, в котором пользователю нужен выбор.\n  Если поведение полезно во всех поддерживаемых сценариях и не требует\n  компромисса, включи его по умолчанию без отдельного переключателя.\n  Возможность отключения оправдывается конкретной причиной, например\n  стоимостью ресурсов, совместимостью, правами доступа или откатом выпуска.\n  Само наличие условной ветки в коде не требует настройки для пользователя.\n  Если конфиг перечисляет элементы, которые могут появляться в рабочих\n  данных, контракт должен определять, что происходит с новым элементом\n  без правки конфига. Используй явный список, если потребителю нужно\n  выбирать конкретные элементы или сохранять согласованный состав. Если\n  потребителю нужны все элементы, удовлетворяющие условию, применяй это\n  условие к данным.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Новой настройки или выбора значения в изменении нет. Срок применения root разобран в ARCH-025.",
+      "checks": [
+        "behavior",
+        "basis"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-024",
+      "source": "common-architecture",
+      "text": "- **ARCH-024.** Различай параметры окружения и изменяемые бизнес-данные, например статус\n  заказа или индивидуальные условия клиента. Для значения определи, кто его\n  меняет, как часто и когда изменение должно вступать в силу. Данные,\n  которые меняются в обычном сценарии работы приложения, получают подходящее\n  хранилище и операции изменения; файл конфигурации не подменяет их модель.\n  Если конфиг читается только при запуске, его изменение требует перезапуска\n  и не подходит для данных, которые должны обновляться во время работы.\n  Для действительно динамической настройки явно определены способ\n  обновления, проверка значения и согласованность между экземплярами.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "root остаётся параметром окружения сервера. Источник рабочих записей списка проектов состоит из каталогов и досок.",
+      "evidence": [
+        {
+          "object": "ARCH-024",
+          "location": "tools/dashboard/config.go:112",
+          "observation": "root остаётся параметром окружения сервера. Источник рабочих записей списка проектов состоит из каталогов и досок.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-025",
+      "source": "common-architecture",
+      "text": "- **ARCH-025.** Для настройки определены имя, тип, смысл, значение по умолчанию и момент\n  применения. Если источников несколько, их приоритет задан однозначно;\n  можно установить действующее значение и его источник без чтения кода.",
+      "applicability": "applicable",
+      "result": "violated",
+      "reason": "README обещает немедленное обновление при смене корней. На штатном входе cmdServe читает root при запуске. refreshToken при изменении файла сохраняет только токен. Смена уже загруженного набора проверена прямой заменой s.cfg.Roots.",
+      "evidence": [
+        {
+          "object": "ARCH-025",
+          "location": "tools/dashboard/README.md:1643",
+          "observation": "README обещает немедленное обновление при смене корней. На штатном входе cmdServe читает root при запуске. refreshToken при изменении файла сохраняет только токен. Смена уже загруженного набора проверена прямой заменой s.cfg.Roots.",
+          "result": "violated",
+          "heading": "### Срок применения root"
+        }
+      ]
+    },
+    {
+      "id": "common-architecture:ARCH-026",
+      "source": "common-architecture",
+      "text": "- **ARCH-026.** Новый источник, слой наследования, псевдоним или способ переопределения\n  нужен для конкретного сценария. Не добавляй второй способ выразить то же\n  самое без причины; совместимость старого имени описывается явно.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Нового источника и слоя настроек нет.",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-027",
+      "source": "common-architecture",
+      "text": "- **ARCH-027.** Неверное значение или сочетание настроек даёт ошибку с именем параметра\n  и способом исправления. Молчаливый возврат к умолчанию не должен скрывать\n  опечатку или менять требуемое поведение. Диагностика маскирует секреты.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Синтаксис и проверка конфига не менялись.",
+      "evidence": []
+    },
+    {
+      "id": "common-architecture:ARCH-028",
+      "source": "common-architecture",
+      "text": "- **ARCH-028.** Проверь настройку глазами потребителя: минимальный рабочий пример,\n  изменение одной опции, конфликт источников и неверный ввод. Если обычное\n  изменение требует править несколько мест или разбирать цепочку неявных\n  подстановок, упрости механизм либо объясни необходимую сложность.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Нового ключа или варианта конфигурации нет. Срок применения существующего root проверен отдельно.",
+      "evidence": []
+    },
+    {
+      "id": "common-style:STYLE-001",
+      "source": "common-style",
+      "text": "- **STYLE-001.** Название модуля, функции, переменной или типа соответствует его\n  назначению. По имени видно, за что отвечает модуль, что делает функция\n  и что содержит значение. При изменении назначения пересмотри имя.\n  Для каждого имени проверь смысл. Сопоставь с кодом результат и изменение\n  данных, которые обещаны именем или контрактом. Для неприменимой\n  подпроверки укажи основание в коде. Неожиданные побочные эффекты\n  проверь по STYLE-002.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "Полный структурированный разбор открыт. Ревью возвращено по несоответствиям срока применения root и синхронизации теста.",
+      "checks": [
+        "meaning",
+        "result",
+        "writes"
+      ],
+      "files": [
+        {
+          "path": "tools/dashboard/README.md"
+        },
+        {
+          "path": "tools/dashboard/cache.go",
+          "objects": [
+            "tools/dashboard/cache.go:130#server.projects",
+            "tools/dashboard/cache.go:161#server.finishScan"
+          ]
+        },
+        {
+          "path": "tools/dashboard/cache_test.go",
+          "objects": [
+            "tools/dashboard/cache_test.go:253#TestScanCacheSharesConcurrentRequests",
+            "tools/dashboard/cache_test.go:323#TestScanCacheChangesRootsDuringScan",
+            "tools/dashboard/cache_test.go:372#TestScanCacheKeepsWorktreeVerdictAfterTimeout",
+            "tools/dashboard/cache_test.go:405#TestScanCacheRetriesAfterPanic"
+          ]
+        },
+        {
+          "path": "tools/dashboard/server.go"
+        }
+      ],
+      "targets": [
+        {
+          "object": "tools/dashboard/cache.go:130#server.projects",
+          "symbol": "projects",
+          "location": "tools/dashboard/cache.go:130"
+        },
+        {
+          "object": "tools/dashboard/cache.go:161#server.finishScan",
+          "symbol": "finishScan",
+          "location": "tools/dashboard/cache.go:161"
+        },
+        {
+          "object": "tools/dashboard/cache_test.go:253#TestScanCacheSharesConcurrentRequests",
+          "symbol": "TestScanCacheSharesConcurrentRequests",
+          "location": "tools/dashboard/cache_test.go:253"
+        },
+        {
+          "object": "tools/dashboard/cache_test.go:323#TestScanCacheChangesRootsDuringScan",
+          "symbol": "TestScanCacheChangesRootsDuringScan",
+          "location": "tools/dashboard/cache_test.go:323"
+        },
+        {
+          "object": "tools/dashboard/cache_test.go:372#TestScanCacheKeepsWorktreeVerdictAfterTimeout",
+          "symbol": "TestScanCacheKeepsWorktreeVerdictAfterTimeout",
+          "location": "tools/dashboard/cache_test.go:372"
+        },
+        {
+          "object": "tools/dashboard/cache_test.go:405#TestScanCacheRetriesAfterPanic",
+          "symbol": "TestScanCacheRetriesAfterPanic",
+          "location": "tools/dashboard/cache_test.go:405"
+        }
+      ],
+      "objects": [
+        "tools/dashboard/cache.go:130#server.projects",
+        "tools/dashboard/cache.go:161#server.finishScan",
+        "tools/dashboard/cache_test.go:253#TestScanCacheSharesConcurrentRequests",
+        "tools/dashboard/cache_test.go:323#TestScanCacheChangesRootsDuringScan",
+        "tools/dashboard/cache_test.go:372#TestScanCacheKeepsWorktreeVerdictAfterTimeout",
+        "tools/dashboard/cache_test.go:405#TestScanCacheRetriesAfterPanic"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "common-style:STYLE-002",
+      "source": "common-style",
+      "text": "- **STYLE-002.** Имя соответствует фактическому поведению. Функция `validate` не должна\n  незаметно сохранять данные, а `isReady` возвращать сообщение об ошибке\n  вместо признака готовности. Из имени или явного контракта понятны\n  существенные побочные эффекты.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "finishScan доводит зарезервированный обход до финального результата и освобождает ожидание.",
+      "evidence": [
+        {
+          "object": "STYLE-002",
+          "location": "tools/dashboard/cache.go:161",
+          "observation": "finishScan доводит зарезервированный обход до финального результата и освобождает ожидание.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-003",
+      "source": "common-style",
+      "text": "- **STYLE-003.** Один предметный смысл называется одинаково в связанных частях кода.\n  Разные смыслы не объединяются под одним именем ради внешнего сходства.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Имя scanFlight соответствует этому обходу, имя boardFlight остаётся у отдельного опроса доски.",
+      "evidence": [
+        {
+          "object": "STYLE-003",
+          "location": "tools/dashboard/server.go:36",
+          "observation": "Имя scanFlight соответствует этому обходу, имя boardFlight остаётся у отдельного опроса доски.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-004",
+      "source": "common-style",
+      "text": "- **STYLE-004.** Если можно перепутать единицы или систему отсчёта, вырази их типом либо\n  именем: `timeoutSeconds`, `sizeBytes`, `startedAt`. Избыточно повторять\n  информацию, уже однозначную из типа и контекста, не требуется.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Момент завершения хранится в time.Time, срок задан в секундах через time.Duration.",
+      "evidence": [
+        {
+          "object": "STYLE-004",
+          "location": "tools/dashboard/cache.go:179",
+          "observation": "Момент завершения хранится в time.Time, срок задан в секундах через time.Duration.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-005",
+      "source": "common-style",
+      "text": "- **STYLE-005.** Длина имени зависит от области видимости. Локальный `i` в коротком цикле\n  допустим; `data`, `result` или `manager` не объясняют назначение публичного\n  объекта без дополнительного контекста.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Имена e и fl ограничены телом итерации. Имена scanEntry и scanFlight указывают на разные сроки жизни данных.",
+      "evidence": [
+        {
+          "object": "STYLE-005",
+          "location": "tools/dashboard/cache.go:134",
+          "observation": "Имена e и fl ограничены телом итерации. Имена scanEntry и scanFlight указывают на разные сроки жизни данных.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-006",
+      "source": "common-style",
+      "text": "- **STYLE-006.** Параметр функции влияет на её результат, побочные эффекты или выполнение\n  заявленного контракта. Неиспользуемый параметр убирается вместе с передачей\n  значения у вызывающих. Исключение для обязательной сигнатуры интерфейса\n  или обратной совместимости обозначается явно.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "fl передаёт снимок корней, хранит результат и содержит канал для снятия ожидания.",
+      "evidence": [
+        {
+          "object": "STYLE-006",
+          "location": "tools/dashboard/cache.go:161",
+          "observation": "fl передаёт снимок корней, хранит результат и содержит канал для снятия ожидания.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-007",
+      "source": "common-style",
+      "text": "- **STYLE-007.** Возвращаемое значение имеет потребителя или обосновано публичным\n  контрактом. Проверь все места вызова: игнорирование результата в одном\n  месте не означает, что он лишний для остальных. Не добавляй возврат\n  внутренних данных только ради удобства реализации.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Список читают health, findProject и ресурсы. Ошибки читает healthErrs.",
+      "evidence": [
+        {
+          "object": "STYLE-007",
+          "location": "tools/dashboard/server.go:572",
+          "observation": "Список читают health, findProject и ресурсы. Ошибки читает healthErrs.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-008",
+      "source": "common-style",
+      "text": "- **STYLE-008.** Перед удалением параметра, поля результата или вычисления проверь\n  внешних потребителей и побочные эффекты. Ошибка, которую вызывающий\n  проигнорировал, требует обработки; её нельзя просто убрать из контракта\n  как неиспользуемое значение.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Из публичных и внутренних результатов ничего не удалено.",
+      "evidence": []
+    },
+    {
+      "id": "common-style:STYLE-009",
+      "source": "common-style",
+      "text": "- **STYLE-009.** Функция выполняет связную операцию. Условия и побочные эффекты можно\n  проследить без переключения между несвязанными задачами. Деление на\n  функции определяется смыслом, без лимита строк или числа параметров.\n  В каждом варианте выполнения операции должно быть понятно, зачем нужен\n  каждый вызов и где используются данные, которые он читает, вычисляет или\n  изменяет. Выполняй чтение и преобразование данных там, где они нужны для\n  результата, проверки или предусмотренного побочного действия.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "projects выбирает результат, finishScan проводит и завершает один обход, scanProjects отбирает каталоги.",
+      "evidence": [
+        {
+          "object": "STYLE-009",
+          "location": "tools/dashboard/cache.go:130",
+          "observation": "projects выбирает результат, finishScan проводит и завершает один обход, scanProjects отбирает каталоги.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-010",
+      "source": "common-style",
+      "text": "- **STYLE-010.** Не заставляй читателя угадывать смысл литерала или флага. Значение с\n  предметным смыслом получает имя или тип; для параметра `true` должно\n  быть понятно, какое поведение он включает.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверка срока использует именованную scanTTL, флаг ok отмечает завершённый результат.",
+      "evidence": [
+        {
+          "object": "STYLE-010",
+          "location": "tools/dashboard/cache.go:135",
+          "observation": "Проверка срока использует именованную scanTTL, флаг ok отмечает завершённый результат.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-011",
+      "source": "common-style",
+      "text": "- **STYLE-011.** Выбирай структуру, в которой видны основной путь и условия отказа.\n  Уплотнение выражений не должно скрывать порядок действий или обработку\n  ошибки. Удаляй недостижимый код и остатки прежнего решения.\n  По коду должно быть видно, в каком порядке выполняются вызовы, где операция\n  возвращает результат и где останавливается при ошибке. Если после получения\n  результата или ошибки остаётся только передать их вызывающему, возвращай их\n  сразу. Одну и ту же классификацию ошибки применяй один раз. Если у ошибки\n  есть публичный код, присваивай его на границе, которая отвечает за ответ\n  вызывающему.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "Полный структурированный разбор открыт. Ревью возвращено по несоответствиям срока применения root и синхронизации теста.",
+      "evidence": []
+    },
+    {
+      "id": "common-style:STYLE-012",
+      "source": "common-style",
+      "text": "- **STYLE-012.** Используй принятую в языке форму, если она выражает нужное поведение.\n  Форматирование проверяет настроенный инструмент; личное предпочтение\n  ревьювера не вводит новый стандарт оформления.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Снимок делается slices.Clone, читатели синхронизируются каналом завершения, освобождение оформлено defer.",
+      "evidence": [
+        {
+          "object": "STYLE-012",
+          "location": "tools/dashboard/cache.go:142",
+          "observation": "Снимок делается slices.Clone, читатели синхронизируются каналом завершения, освобождение оформлено defer.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-013",
+      "source": "common-style",
+      "text": "- **STYLE-013.** Ошибка сохраняет причину и контекст операции. Пустое значение или успех\n  не подставляются вместо ошибки, если контракт явно этого не предусматривает.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Паника сохраняет причину и стек в recovered, сообщение и стек идут в журнал с контекстом обхода.",
+      "evidence": [
+        {
+          "object": "STYLE-013",
+          "location": "tools/dashboard/cache.go:174",
+          "observation": "Паника сохраняет причину и стек в recovered, сообщение и стек идут в журнал с контекстом обхода.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-014",
+      "source": "common-style",
+      "text": "- **STYLE-014.** Сообщение об ошибке объясняет, что не получилось. Совет по исправлению\n  даётся, когда он известен; внутренние подробности не заменяют описание\n  проблемы для вызывающего.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Строка ошибки указывает панику при опросе и причину. В журнале есть название этапа.",
+      "evidence": [
+        {
+          "object": "STYLE-014",
+          "location": "tools/dashboard/cache.go:370",
+          "observation": "Строка ошибки указывает панику при опросе и причину. В журнале есть название этапа.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-style:STYLE-015",
+      "source": "common-style",
+      "text": "- **STYLE-015.** Комментарий объясняет неочевидную причину, ограничение или компромисс.\n  Пересказ соседней строки не нужен. После изменения кода проверь, что\n  оставшийся комментарий всё ещё верен.\n  При изменении поведения проверь все комментарии, которые его описывают,\n  включая комментарии вне диффа. Исправь утверждения, которые расходятся\n  с кодом.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "Полный структурированный разбор открыт. Ревью возвращено по несоответствиям срока применения root и синхронизации теста.",
+      "files": [
+        {
+          "path": "tools/dashboard/README.md"
+        },
+        {
+          "path": "tools/dashboard/cache.go",
+          "objects": [
+            "tools/dashboard/cache.go:128"
+          ]
+        },
+        {
+          "path": "tools/dashboard/cache_test.go",
+          "objects": [
+            "tools/dashboard/cache_test.go:269"
+          ]
+        },
+        {
+          "path": "tools/dashboard/server.go"
+        }
+      ],
+      "targets": [
+        {
+          "object": "tools/dashboard/cache.go:128",
+          "symbol": "server.projects",
+          "location": "tools/dashboard/cache.go:128",
+          "comment_fragments": [
+            "projects отдаёт общий результат обхода корней.",
+            "Запросы ждут текущий обход и читают его результат как есть, включая ошибки."
+          ]
+        },
+        {
+          "object": "tools/dashboard/cache_test.go:269",
+          "symbol": "TestScanCacheSharesConcurrentRequests",
+          "location": "tools/dashboard/cache_test.go:269",
+          "comment_fragments": [
+            "На первом обходе подменённый git переводит часы на два срока памяти."
+          ]
+        }
+      ],
+      "objects": [
+        "tools/dashboard/cache.go:128",
+        "tools/dashboard/cache_test.go:269"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "common-style:STYLE-016",
+      "source": "common-style",
+      "text": "- **STYLE-016.** Описание публичной операции отражает её контракт: результат, существенные\n  ограничения и побочные эффекты. По примеру использования должно быть\n  понятно, как обработать успех и отказ.\n  Описание, таблицы и примеры должны согласовываться друг с другом и с\n  фактическим поведением операции при одинаковых условиях.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Описаны пять секунд с конца обхода, ожидание читателей и диагностика тайм-аута. Время применения root вынесено в ARCH-025.",
+      "evidence": [
+        {
+          "object": "STYLE-016",
+          "location": "tools/dashboard/README.md:1640",
+          "observation": "Описаны пять секунд с конца обхода, ожидание читателей и диагностика тайм-аута. Время применения root вынесено в ARCH-025.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-tests:TEST-001",
+      "source": "common-tests",
+      "text": "- **TEST-001.** Любая правка кода едет вместе с тестами, отдельного «допишу потом» нет. Правка без тестов это незакрытая правка. Коммит, где код есть, а тестового файла нет, отбивает `pre-commit` из `devkit/hooks` (осознанный обход `DEVKIT_NO_TESTS=1`, разбор в `hooks/README.md`); проверка ловит отсутствие теста, а его красноту по-прежнему проверяет только `regcheck`.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Изменение сопровождают тесты параллельной волны, смены корней, тайм-аута и паники.",
+      "evidence": [
+        {
+          "object": "TEST-001",
+          "location": "tools/dashboard/cache_test.go:253",
+          "observation": "Изменение сопровождают тесты параллельной волны, смены корней, тайм-аута и паники.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-tests:TEST-002",
+      "source": "common-tests",
+      "text": "- **TEST-002.** Для исправления бага пишется регрессионный тест, который **падает на старом коде и проходит на исправленном**. Проверять это не на глаз, а реально: `regcheck -- <команда теста>` из devkit гоняет тест на текущем коде и на старом, рабочее дерево не трогая (правка закоммичена на ветке, значит `--base main`; тест и правка в одном файле, значит `--inline`, детали в `tools/regcheck/README.md`). Где regcheck не применим, проверять руками: временно вернуть баг и убедиться, что тест краснеет.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Независимый regcheck на ed2c3ccaa красный на базе и зелёный на вершине. Условие детерминизма проверено отдельно в TEST-007.",
+      "evidence": [
+        {
+          "object": "TEST-002",
+          "location": "tools/dashboard/cache_test.go:253",
+          "observation": "Независимый regcheck на ed2c3ccaa красный на базе и зелёный на вершине. Условие детерминизма проверено отдельно в TEST-007.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-tests:TEST-003",
+      "source": "common-tests",
+      "text": "- **TEST-003.** Для новой функциональности покрывать поведение по пирамиде: юнит на логику, интеграционный на стык компонентов.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Изменение исправляет конкурентный дубль, новая пользовательская функция не вводится.",
+      "evidence": []
+    },
+    {
+      "id": "common-tests:TEST-004",
+      "source": "common-tests",
+      "text": "- **TEST-004.** Тип теста определяется фактическими зависимостями и предметом проверки.\n  Юнит проверяет логику в изоляции и не требует реальной БД, сети или запуска\n  внешних процессов. Поднятая специально для теста БД, в том числе в памяти,\n  остаётся интеграционной зависимостью. Проверять бизнес-результат в\n  интеграционном тесте допустимо. Деление файлов, меток и команд задаёт проект.\n  Команда запуска юнитов должна выбирать только изолированные тесты. При\n  изменении теста, общей фикстуры или команды запуска проверяй, какие тесты\n  фактически выбирает каждая команда. Учитывай зависимости, которые\n  подключаются через фикстуры. Для интеграционного теста подтверди, что он\n  исключён из всех запусков юнитов и входит в отдельный интеграционный запуск.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Счётчик наблюдает запуски подмены git и временные каталоги в обычном go test. Тест паники использует synctest и корень с доской, без дочернего git.",
+      "evidence": [
+        {
+          "object": "TEST-004",
+          "location": "tools/dashboard/cache_test.go:253",
+          "observation": "Счётчик наблюдает запуски подмены git и временные каталоги в обычном go test. Тест паники использует synctest и корень с доской, без дочернего git.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "common-tests:TEST-005",
+      "source": "common-tests",
+      "text": "- **TEST-005.** Тест ставится под конкретную поломку, а не ради покрытия: до его тела назвать правку кода, от которой он покраснеет. Ожидание выводится руками, посчитанное тем же кодом сойдётся при любом его поведении; образец чужого вывода (панель, ответ сервиса, чужой формат) снимается живьём в `testdata`, а сочинённый по памяти закрепляет наше представление и переживает настоящий дефект.\n  Проверяй каждое свойство на самом низком уровне, на котором его можно\n  проверить полностью. Повторяй проверку на другом уровне, если она\n  подтверждает дополнительную гарантию, например корректную передачу данных\n  между компонентами или соблюдение внешнего контракта. Если два теста\n  проверяют одно и то же свойство в одинаковых условиях и ловят один и тот же\n  дефект, оставь повторяющееся утверждение в одном тесте. Сохрани проверки,\n  которые дают отдельную гарантию.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "Полный структурированный разбор открыт. Ревью возвращено по несоответствиям срока применения root и синхронизации теста.",
+      "checks": [
+        "strength",
+        "overlap"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "common-tests:TEST-006",
+      "source": "common-tests",
+      "text": "- **TEST-006.** Перед тем как считать правку закрытой, прогнать по ней типовые мутации (не та константа, сдвинутая граница, не та ветка, пропавший побочный эффект, пустой возврат, снятая проверка на пустой ввод) и убедиться, что на каждой падает хоть один тест. Для новой функциональности это и есть замена краснеющему прогону, старого кода с багом у неё нет; разбор с примерами в `tools/regcheck/README.md`.",
+      "applicability": "pending",
+      "result": "pending",
+      "reason": "Полный структурированный разбор открыт. Ревью возвращено по несоответствиям срока применения root и синхронизации теста.",
+      "evidence": []
+    },
+    {
+      "id": "common-tests:TEST-007",
+      "source": "common-tests",
+      "text": "- **TEST-007.** Где поведение завязано на время, гонки или отмену, тест делать детерминированным (мок-часы вроде `tokio::time::pause`, каналы, барьеры, ручная прокрутка), а не `sleep` наугад: флаки-тест хуже отсутствия теста.",
+      "applicability": "applicable",
+      "result": "violated",
+      "reason": "Подменный git ждёт 200 мс. ready.Done на строке 287 выполнен до входа в projects. Если остальные горутины продолжатся после обхода, тест проверит последовательное чтение готовой памяти и счётчик примет эту волну.",
+      "evidence": [
+        {
+          "object": "TEST-007",
+          "location": "tools/dashboard/cache_test.go:260",
+          "observation": "Подменный git ждёт 200 мс. ready.Done на строке 287 выполнен до входа в projects. Если остальные горутины продолжатся после обхода, тест проверит последовательное чтение готовой памяти и счётчик примет эту волну.",
+          "result": "violated",
+          "heading": "### Синхронизация регрессионного теста"
+        }
+      ]
+    },
+    {
+      "id": "common-tests:TEST-008",
+      "source": "common-tests",
+      "text": "- **TEST-008.** Часть слоёв сознательно не покрывается юнитами (например, тонкий UI), если бизнес-логика вынесена и протестирована ниже. Такие исключения фиксируются в проектном `AGENTS.md`, а не подразумеваются по умолчанию.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Правка не вводит новый слой с непокрытой логикой, UI не меняется.",
+      "evidence": []
+    },
+    {
+      "id": "common-tests:TEST-009",
+      "source": "common-tests",
+      "text": "- **TEST-009.** Подмена дома (`HOME`) в общем `setup(t)` или `TestMain` защищает от одной беды. Прогон пишет фикстуры в боевой `~/.devkit/runs` машины вместо временного каталога теста (случай DK-818, `tools/taskctl` за сутки оставил там сотни файлов). Сюита с `TestMain` добавляет к своей подмене хоть один рубеж, а без `TestMain` заводит его этой же строкой: `os.Exit(runsguard.Guard(m))` из `internal/runsguard` считает файлы боевого каталога до и после `m.Run()`. Прогон валится, если новый файл всё же появился, а имена стоят в сообщении.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "TestMain подменяет домашний каталог. newTestEnv в server_test.go:123 использует отдельные каталоги и подменный PATH.",
+      "evidence": [
+        {
+          "object": "TEST-009",
+          "location": "tools/dashboard/tasks_test.go:125",
+          "observation": "TestMain подменяет домашний каталог. newTestEnv в server_test.go:123 использует отдельные каталоги и подменный PATH.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "project-architecture:block-0fc945667d2dd2f2",
+      "source": "project-architecture",
+      "text": "# Архитектура devkit",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Раздел «Архитектура devkit» служит заголовком.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-0a6d5f937b6744cf",
+      "source": "project-architecture",
+      "text": "Проектные правила дополняют общий стандарт [RULES.architecture.md](../RULES.architecture.md).\nПри изменении кода проверяются оба уровня.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Этот пункт относится к другому компоненту или входу. Дифф ограничен памятью списка проектов, её тестами и описанием.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-927d754447cbe51a",
+      "source": "project-architecture",
+      "text": "## Границы",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Раздел «Границы» служит заголовком.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-bd4bce11068e7b08",
+      "source": "project-architecture",
+      "text": "- Пять каталогов верхнего уровня и граница языков go/python/sh расписаны\n  в [README.md](../README.md), раздел «Раскладка». Текст живёт в одном\n  месте, здесь не дублируется.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Этот пункт относится к другому компоненту или входу. Дифф ограничен памятью списка проектов, её тестами и описанием.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-76ff3ff8f504faa3",
+      "source": "project-architecture",
+      "text": "- Устройство дашборда это пакеты по доменам (chats, board, sessions, runs,\n  quota и другие), решено человеком 2026-10-06 в развилке DK-1265. Домен\n  ходит в домен через явные точки входа, внутренности с маленькой буквы\n  наружу не видны. До конца переезда старые семьи файлов живут в корне\n  каталога, переезд идёт задачами DK-1265 и DK-1266. Карта кластеров держит\n  [docs/map.md](map.md).",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Этот пункт относится к другому компоненту или входу. Дифф ограничен памятью списка проектов, её тестами и описанием.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-1086535d7c6e2d47",
+      "source": "project-architecture",
+      "text": "- Маршруты HTTP дашборда собраны в одном месте, handler() в\n  `tools/dashboard/server.go`. Хендлеры лежат в доменных файлах с именами\n  handle*, логика живёт рядом с хендлером в том же пакете. Сервер считает,\n  клиент только рисует, разбор в LLD DK-112.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Этот пункт относится к другому компоненту или входу. Дифф ограничен памятью списка проектов, её тестами и описанием.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-3795ec1243732caa",
+      "source": "project-architecture",
+      "text": "- Строки доски дашборд сам не правит. Доску он читает, двигает строку\n  поднятый им конвейер. Своей базы у дашборда нет, источник правды это\n  доска и утилиты (LLD DK-112).",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Этот пункт относится к другому компоненту или входу. Дифф ограничен памятью списка проектов, её тестами и описанием.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-21a8892967ce47cf",
+      "source": "project-architecture",
+      "text": "- Общий каркас `internal` дашборд импортирует: sessions, chat, taskhead,\n  works и другие. Локальная копия при живом пакете в `internal` это\n  находка ревью. Сейчас это прямой вызов git при готовом `internal/gitrun`,\n  собрано в DK-1268.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Этот пункт относится к другому компоненту или входу. Дифф ограничен памятью списка проектов, её тестами и описанием.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-7257b758a71b0e0f",
+      "source": "project-architecture",
+      "text": "- Замены известных прежних моделей для нового выбора чата лежат в\n  `internal/modelcatalog`. Дашборд применяет их к списку моделей чата,\n  сохраняя ярус, подписку и глубину. Назначения фоновых агентов остаются\n  прежними. Новые запросы выбора и продолжения чата проверяются по той же замене.\n  Исторический ID хранится в записи чата до явной смены модели; подпись\n  прежней версии не становится вариантом меню (DK-1736).",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Этот пункт относится к другому компоненту или входу. Дифф ограничен памятью списка проектов, её тестами и описанием.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-feefa59680bc01df",
+      "source": "project-architecture",
+      "text": "## Инварианты",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Раздел «Инварианты» служит заголовком.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-df103c9ebbc1dbc2",
+      "source": "project-architecture",
+      "text": "- Ответы API дашборда идут через единственный writeJSON\n  (`tools/dashboard/server.go`), транскрипты разбираются единственным\n  parseReplies (`tools/dashboard/sessions.go`), обращения к taskctl\n  сходятся в воронку taskctlDo -> runProc (`tools/dashboard/tasks.go`).",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Этот пункт относится к другому компоненту или входу. Дифф ограничен памятью списка проектов, её тестами и описанием.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-b9d12cba420d16a2",
+      "source": "project-architecture",
+      "text": "- Вставка текстовой разметки вызова в реплике агента сворачивается карточкой\n  хода там же, в parseReplies (DK-1378): внешний шлюз модели отдаёт вызов\n  текстом, а лента показывает его как настоящий tool_use. Слова вокруг\n  остаются репликой, текст человека и выводы инструментов не трогаются.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Этот пункт относится к другому компоненту или входу. Дифф ограничен памятью списка проектов, её тестами и описанием.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-746f66466c253955",
+      "source": "project-architecture",
+      "text": "- Поверхность чата дашборда несёт только разговор: реплики, их оформление и\n  одно поле ввода. Взаимодействие с человеком живёт внутри реплик (галочки\n  вопросов, DK-864) либо на экране записи, служебные ручки вроде решения цели\n  задачам и строки диспетчеру цели кнопок и плашек в чате не получают. Шапка\n  чата называет одну запись, состав задач цели виден на экране цели (DK-1484).",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Этот пункт относится к другому компоненту или входу. Дифф ограничен памятью списка проектов, её тестами и описанием.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-0dbd06239e17144d",
+      "source": "project-architecture",
+      "text": "- Ожидание согласия на груминг проверяется по показанному PreparedQuestion\n  командой `taskctl draft prepared check-ask`. Вместе с ним проверяются состояние\n  сессии и отсутствие других выполняющихся вызовов инструментов и дочерних\n  работ. Одного `waiting` или наличия старого Ask недостаточно. В этом состоянии доступно\n  подтверждение с формы, а анимация вычисления и «Стоп» не показываются.\n  Одновременные проверки используют общий лимит taskctl и один запрос по ключу;\n  готовый ответ для следующего опроса не сохраняется. После фактического\n  согласия связь со старым вопросом клиента проверяется по ID вызова и квитанции.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Этот пункт относится к другому компоненту или входу. Дифф ограничен памятью списка проектов, её тестами и описанием.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-5de64d5a648b5902",
+      "source": "project-architecture",
+      "text": "- Для обычной и подготовленной задачи используется общая полная форма taskForm\n  (`tools/dashboard/static/app.js`). Подготовленная задача отличается\n  возможностями запуска и чата, адаптером сохранения и ссылкой на исходник.\n  Удаление, приписка и отсрочка входят во внутренний план разбора и видны\n  в тексте заключения на форме исходника. Отдельных форм задач для них нет.\n  Агент создаёт подготовленные задачи при сохранении плана. Пользователь\n  может править существующие описания. «Состав разбора» вычисляется из всех\n  структурированных действий и показан отдельно от сохранённого текста агента.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Этот пункт относится к другому компоненту или входу. Дифф ограничен памятью списка проектов, её тестами и описанием.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-0bf4f9875e4b3d7e",
+      "source": "project-architecture",
+      "text": "- Разделы содержимого формы черновика используют общий `formContentBlock`\n  на основе `dfield` с подписью `legend` на границе рамки. Порядок разделов,\n  состояния с результатами и без них, отступы и правила расширения описаны\n  в [README дашборда](../tools/dashboard/README.md#единые-блоки-формы-черновика).\n  Новые разделы этой формы добавляются через тот же компонент.\n  В поле мысли разные пользователи оставляют замечания до появления результата.\n  После сохранения результата новые замечания идут через тот же «Чат разбора».\n  Прежние мысли остаются в исходнике. Общий признак `draftproposal.HasGroomResult`\n  используется формой и командой записи мысли; готовность комплекта и согласие\n  проверяются отдельно. При пустом prepared-файле и после первой ошибки без\n  результата поле остаётся доступным. Запись мысли из устаревшей формы после\n  появления результата завершается отказом.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Этот пункт относится к другому компоненту или входу. Дифф ограничен памятью списка проектов, её тестами и описанием.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-476dd1b8dd952be1",
+      "source": "project-architecture",
+      "text": "- Новая память процесса дашборда получает свой замок или ложится под\n  s.mu сервера. Порядок замков прокомментирован у объявления в\n  `tools/dashboard/server.go`. Приём memo-кэша не пишется руками заново,\n  сведение мест в общий тип собрано в DK-1268.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Запись списка и выполняющийся обход защищены s.mu. Замок отпускается до сканирования и ожидания.",
+      "evidence": [
+        {
+          "object": "block-476dd1b8dd952be1",
+          "location": "tools/dashboard/server.go:34",
+          "observation": "Запись списка и выполняющийся обход защищены s.mu. Замок отпускается до сканирования и ожидания.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "project-architecture:block-c8be7a833c89c0e8",
+      "source": "project-architecture",
+      "text": "- Чаты всех подписок, включая подписку по умолчанию, поднимаются обёрткой\n  `agentctl exec` (DK-1271): путь клиента не зависит от окружения serve и\n  сохраняется после рестарта launchd-агента. Генератор plist кладёт ту же обёртку,\n  при пустом машинном слое команда завершается отказом с подсказкой `devkitctl doctor --fix`.\n  Источник профилей сообщает сама `agentctl harness --json` абсолютным полем\n  `profile_dir`. Общая `launchEnv` закрепляет его корень через `DEVKIT_HOME`\n  из кэша раскладки. Рабочее дерево задачи сохраняет cwd и проектный слой,\n  но его старый каталог профилей не подменяет источник предварительной проверки.\n  Харнес чужого протокола поднимается той же обёрткой без пар окружения: его\n  клиент ходит штатным входом из собственного каталога, и пустая машинная секция\n  для него штатна.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Этот пункт относится к другому компоненту или входу. Дифф ограничен памятью списка проектов, её тестами и описанием.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-5498fb31c267de6c",
+      "source": "project-architecture",
+      "text": "- Подписка чужого протокола (ключ protocol профиля харнеса) идёт в чате дорогой\n  app-server, а не tmux (`tools/dashboard/appserver.go` и `appchat.go`, DK-1695).\n  Клиент поднимается процессом с обменом JSONL той же обёрткой `agentctl exec`,\n  лента разговора живёт файлом на стороне дашборда, и tmux-механика её не\n  касается. Ход помечается занятым до отправки реплики. Уведомление о его\n  завершении снимает занятость. Смерть процесса записывается в ленту.\n  Уточнение в обычном чате передаётся через `turn/steer` с ID текущего хода.\n  Если прежний ход завершился, уточнение передаётся следующим ходом той же\n  нити. После отказа `turn/steer` завершение подтверждает уведомление\n  о ходе или состояние `idle` нити.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Этот пункт относится к другому компоненту или входу. Дифф ограничен памятью списка проектов, её тестами и описанием.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-cb2e71352723d930",
+      "source": "project-architecture",
+      "text": "- Финальный ответ обычного чата Codex передаёт дашборду текст для ленты\n  и исход хода через `turn/start.outputSchema`. Только подтверждённое\n  ожидание операции сохраняет билет. Ход и поколение билета сверяются\n  с историей исходной нити при восстановлении или повторной доставке.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Этот пункт относится к другому компоненту или входу. Дифф ограничен памятью списка проектов, её тестами и описанием.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-e1cbb364be7ea5ec",
+      "source": "project-architecture",
+      "text": "- Кнопка «Выполнить» у задачи на Codex использует app-server как носитель\n  проходов штатной `task-run.py` (`tools/dashboard/apptask.go`). Общие\n  `taskhead` и `taskstate` сохраняют замок и состояние запуска. Частный Unix-сокет\n  передаёт заказ и результат прохода; JSONL клиента и история остаются в\n  существующих `appSpawn`, `appNote` и ленте чата. Результат основного хода\n  принимается только при совпадении ID нити и хода. Через 30 минут без\n  событий работы дашборд сверяет состояние нити через `thread/read`.\n  Активный статус даёт ещё одно окно до 60 минут от последнего события\n  работы. Подтверждение уточнения не сдвигает этот срок. Обе сверки\n  принимают подтверждённый исход хода. Если ход активен и при второй\n  сверке, дашборд записывает причину в ленту и завершает процесс Codex.\n  Затем он передаёт оболочке код 75. После выхода оболочки штатное\n  восстановление может продолжить работу в прежней нити. Квитанции\n  принятых уточнений остаются в очереди доставки. Дашборд использует этот\n  носитель для профиля `protocol=codex`. Остальные запуски идут через `[head]`.\n  Все новые и возобновлённые чаты Codex используют `workspace-write`,\n  `on-request` и `auto_review`. Принятые настройки проверяются до отправки хода.\n  Права рабочего запуска проверяются отдельно от политики доступа.\n  Реплика в его прежний чат незакрытой задачи поднимает\n  однопроходное продолжение через тот же `taskhead.Raise` и общий замок.\n  Происхождение чата сверяется с `taskstate` и сохранёнными корнем, ID запуска\n  и ID чата. Для старых записей нужны совпадающие PID, модель, подписка и\n  назначение чата от запуска работы. Обычный и вручную привязанный чат\n  работает без токена замка. Закрытая задача продолжает обычный разговор\n  с той же политикой доступа и без токена. Недоступная задача и сменившийся\n  запуск приводят\n  к видимому отказу.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Этот пункт относится к другому компоненту или входу. Дифф ограничен памятью списка проектов, её тестами и описанием.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-71784a34afa7d0ad",
+      "source": "project-architecture",
+      "text": "- Сеть в дашборде знают два места. Это пуш правки доски (commitDocs в\n  `tools/dashboard/board.go`) и фоновый догон чекаутов проектов из origin\n  (`tools/dashboard/catchup.go`, DK-1414). Догон делает только fetch и\n  fast-forward, гарды чистого дерева и главного ствола держат местную работу.\n  Чтение доски через taskctl сети не ходит, позиция записана у самой утилиты.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Этот пункт относится к другому компоненту или входу. Дифф ограничен памятью списка проектов, её тестами и описанием.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-9c814a6998496b37",
+      "source": "project-architecture",
+      "text": "- Всякий подъём процесса в дереве дашборда называет рабочий каталог (DK-1373):\n  без него процесс под launchd наследует корень файловой системы, обходит\n  защищённые папки macOS и поднимает диалоги доступа на имя дашборда. Каталогом\n  служит служебный пустой каталог `internal/clientdir`, каталог команды у\n  `agentctl exec`, «-c» у tmux-сессий и WorkingDirectory у launchd-агентов.\n  Новую дорогу запуска без каталога ловит сторож TestLaunchSitesNameDir\n  (`tools/dashboard/launchdir_test.go`) прогоном, а не диалогами на машине.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Проверка git сохраняет прежний вызов через runProc с аргументом -C и явным путём кандидата. Новых точек запуска нет.",
+      "evidence": [
+        {
+          "object": "block-9c814a6998496b37",
+          "location": "tools/dashboard/projects.go:119",
+          "observation": "Проверка git сохраняет прежний вызов через runProc с аргументом -C и явным путём кандидата. Новых точек запуска нет.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "project-architecture:block-3fe8e64fa2671774",
+      "source": "project-architecture",
+      "text": "## Куда кладётся новое",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Раздел «Куда кладётся новое» служит заголовком.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-e81a11204b6858d1",
+      "source": "project-architecture",
+      "text": "- Место для нового файла, каталога или команды держит [README.md](../README.md),\n  раздел «Раскладка», с белым списком каталогов и границей языков.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Этот пункт относится к другому компоненту или входу. Дифф ограничен памятью списка проектов, её тестами и описанием.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-20ac10a7a0b37556",
+      "source": "project-architecture",
+      "text": "- Новый домен дашборда заводится пакетом в `tools/dashboard/<домен>/`, файлы\n  домена лежат в нём. Правки старых семей до переезда остаются в их файлах.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Правка остаётся в файле существующей памяти процесса.",
+      "evidence": [
+        {
+          "object": "block-20ac10a7a0b37556",
+          "location": "tools/dashboard/cache.go:130",
+          "observation": "Правка остаётся в файле существующей памяти процесса.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "project-architecture:block-ff0f6ffb10430dcc",
+      "source": "project-architecture",
+      "text": "## Восстановление исчезнувшего конвейера",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Раздел «Восстановление исчезнувшего конвейера» служит заголовком.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-414cfee6ece27659",
+      "source": "project-architecture",
+      "text": "`taskhead.Raise` создаёт ID нового запуска до подъёма клиента. Оболочка\nподтверждает ID своим PID после принятия замка. Состояние остановки и запуска\nхранится вне временного замка задачи. Ключ состоит из канонического корня\nи ID задачи, запись атомарна и синхронизирована на диск вместе с каталогом.\nОстановка из дашборда и новый запуск используют общий замок этого состояния.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Этот пункт относится к другому компоненту или входу. Дифф ограничен памятью списка проектов, её тестами и описанием.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-2896dde8774e1968",
+      "source": "project-architecture",
+      "text": "`recovery.py` восстанавливает только подтверждённо погибшего владельца.\nОбщий замок машины ограничивает одновременные попытки, отдельный журнал\nсохраняет расход до внешнего действия. Повреждённый журнал, неизвестная\nидентичность и недоступная квота запрещают запуск. Модель и подписка\nпередаются явно из исходного запуска.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Этот пункт относится к другому компоненту или входу. Дифф ограничен памятью списка проектов, её тестами и описанием.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-94b25098e47c91a3",
+      "source": "project-architecture",
+      "text": "Старый журнал оболочки содержит время с точностью до секунды. При совпадении\nсекунды записи и старта дашборд сообщает о неопределённости в исходном чате.\nВосстановление, общий подъём и дежурный ждут подтверждения поколения.\nЖурнал разбирает `taskstate.py`. Дашборд и общий Go-подъём вызывают этот\nразбор через `recovery.py app-legacy`. Python-сторожок вызывает его напрямую.\nВ сохранённом времени старта `Z` и `+00:00` означают UTC. Оба варианта\nчитаются на системном Python 3.9.\nВремя изменения файла сравнивается со стартом в целых наносекундах.\nОшибка чтения удерживает только эту задачу и сообщает причину.\nЗапись о подъёме в более позднюю секунду подтверждает проход, а запись о его\nзавершении снимает удержание. Для неоднозначного подъёма одной записи\nо завершении недостаточно.\nПереход нужен для рабочих запусков, которые начались до сохранения поля\nAppChat. Совместимый разбор можно удалить после того, как такие запуски\nбудут перенесены в машинное состояние, завершены или разобраны вручную.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Этот пункт относится к другому компоненту или входу. Дифф ограничен памятью списка проектов, её тестами и описанием.",
+      "evidence": []
+    },
+    {
+      "id": "project-architecture:block-2ec33a7fa97caf04",
+      "source": "project-architecture",
+      "text": "Подтверждение содержит корень, задачу, попытку, новый ID запуска и PID.\nЕго пишет рабочая оболочка по новому действию собственной сессии. Закрытие\nинцидента повторно сверяет подтверждение под замком состояния задачи.\nОперационный вход и изолированный прогон описаны в\n[документации дежурного](../tools/devkitctl/README.md#первый-запуск-восстановления).",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Этот пункт относится к другому компоненту или входу. Дифф ограничен памятью списка проектов, её тестами и описанием.",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-8bfebc193cc45790",
+      "source": "project-style",
+      "text": "# Стиль devkit",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Раздел «Стиль devkit» служит заголовком.",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-2f21840e1463a01e",
+      "source": "project-style",
+      "text": "Проектные правила дополняют общий стандарт [RULES.style.md](../RULES.style.md).\nПри изменении кода проверяются оба уровня.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Этот пункт относится к другому компоненту или входу. Дифф ограничен памятью списка проектов, её тестами и описанием.",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-9c4dd47968139c01",
+      "source": "project-style",
+      "text": "## Ошибки и отказы",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Раздел «Ошибки и отказы» служит заголовком.",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-88e50c4f780c246c",
+      "source": "project-style",
+      "text": "- Проверочная утилита печатает находки построчно в stdout. Код выхода\n  разделяет три исхода: 0 чисто, 1 находки, 2 ошибка запуска. Образец\n  `tools/devkitctl/describe.py`.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Этот пункт относится к другому компоненту или входу. Дифф ограничен памятью списка проектов, её тестами и описанием.",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-2212761035e243fb",
+      "source": "project-style",
+      "text": "- Рубеж hook-а отказывает строкой в stderr. Строка называет симптом и несёт\n  готовую замену команды. Образец `hooks/check-cd-compound.py`.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Этот пункт относится к другому компоненту или входу. Дифф ограничен памятью списка проектов, её тестами и описанием.",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-41b95475184c2aef",
+      "source": "project-style",
+      "text": "## Раскладка тестов",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Раздел «Раскладка тестов» служит заголовком.",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-519646d7d9f951be",
+      "source": "project-style",
+      "text": "- Тест лежит рядом с модулем. Имя `<модуль>_test.py` у python,\n  `_test.go` у go. Общего файла тестов на несколько модулей нет.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Регрессия лежит рядом с cache.go в cache_test.go.",
+      "evidence": [
+        {
+          "object": "block-519646d7d9f951be",
+          "location": "tools/dashboard/cache_test.go:253",
+          "observation": "Регрессия лежит рядом с cache.go в cache_test.go.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "project-style:block-9573ef33db114342",
+      "source": "project-style",
+      "text": "- Синтетика собирается во временном каталоге: `tempfile.mkdtemp` у python,\n  `t.TempDir()` у go. Боевое дерево devkit тест не трогает.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Тест паники использует t.TempDir. Остальные тесты собирают проекты через newTestEnv.",
+      "evidence": [
+        {
+          "object": "block-9573ef33db114342",
+          "location": "tools/dashboard/cache_test.go:406",
+          "observation": "Тест паники использует t.TempDir. Остальные тесты собирают проекты через newTestEnv.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "project-style:block-f4f0c16e8ec594dc",
+      "source": "project-style",
+      "text": "- Тест бага падает на старом коде и проходит на исправленном. Прогон\n  `regcheck` это подтверждает, взгляд на дифф нет. Порядок запуска в\n  `RULES.md`, раздел «Тесты обязательны», и в скилле `test-standard`.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "В сценарии подтверждён красный прогон базы и зелёный прогон правки.",
+      "evidence": [
+        {
+          "object": "block-f4f0c16e8ec594dc",
+          "location": "tools/dashboard/cache_test.go:253",
+          "observation": "В сценарии подтверждён красный прогон базы и зелёный прогон правки.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "project-style:block-7af95a66ad4ad21b",
+      "source": "project-style",
+      "text": "- Стенд пакета подменяет окружение целиком. У дашборда TestMain уводит\n  дома в запасной каталог и гасит переменные сессии, newTestEnv кладёт\n  фикстуры утилит в PATH. Образец `tools/dashboard/tasks_test.go` и\n  `tools/dashboard/server_test.go`.",
+      "applicability": "applicable",
+      "result": "checked",
+      "reason": "Использованы штатные TestMain и newTestEnv с изоляцией дома и PATH.",
+      "evidence": [
+        {
+          "object": "block-7af95a66ad4ad21b",
+          "location": "tools/dashboard/tasks_test.go:125",
+          "observation": "Использованы штатные TestMain и newTestEnv с изоляцией дома и PATH.",
+          "result": "checked"
+        }
+      ]
+    },
+    {
+      "id": "project-style:block-b03ef741121d44a0",
+      "source": "project-style",
+      "text": "- Живьём у дашборда гоняется только браузер стенда. Он лежит в кеше\n  playwright настоящего дома, заход описан в самом тесте.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Этот пункт относится к другому компоненту или входу. Дифф ограничен памятью списка проектов, её тестами и описанием.",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-a969903cd6ddc137",
+      "source": "project-style",
+      "text": "## Имена",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Раздел «Имена» служит заголовком.",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-c785ad31965daade",
+      "source": "project-style",
+      "text": "- Внутри инструмента файл зовётся по домену префиксом семьи (chat*,\n  goal*, quota* у дашборда). Хендлеры HTTP зовутся handle*, шаги обкатки\n  step*. Образец `tools/dashboard`.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Этот пункт относится к другому компоненту или входу. Дифф ограничен памятью списка проектов, её тестами и описанием.",
+      "evidence": []
+    },
+    {
+      "id": "project-style:block-b3298c360a523f07",
+      "source": "project-style",
+      "text": "- Символы, порядок слов, запрет на англицизмы и одушевление кода расписаны\n  в `RULES.md`, раздел «Код и тексты». Текст здесь не дублируется.",
+      "applicability": "not_applicable",
+      "result": "checked",
+      "reason": "Этот пункт относится к другому компоненту или входу. Дифф ограничен памятью списка проектов, её тестами и описанием.",
+      "evidence": []
+    }
+  ],
+  "static_review": {
+    "checker": "c76c38b6c26892815a3d789f0865e8bc7aec8adfb03e382e822a1e911087bd15",
+    "config": "c1bd071ca69efc4c8b3864d9958e131eade850f493ae98b4f464a0be548545aa",
+    "head": "989e0607ce3beabb63f32ec56fb3a889e54ff6e6",
+    "code": "bac31b52091771b5cea6a7128078f13bbe525798dc8996d48f19c9fd9e8ea47f",
+    "packages": {
+      "tools/dashboard": ""
+    }
+  }
+}

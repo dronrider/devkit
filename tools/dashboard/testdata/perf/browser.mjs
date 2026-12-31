@@ -21,6 +21,11 @@ async function contextPage() {
   assert.equal(login.status(), 200);
   const page = await context.newPage();
   page.setDefaultTimeout(10000);
+  const pending = new Set();
+  page.on("request", (request) => { if (request.url().includes("/api/") && request.resourceType() !== "eventsource") pending.add(request); });
+  page.on("requestfinished", (request) => pending.delete(request));
+  page.on("requestfailed", (request) => pending.delete(request));
+  page.__perfPending = pending;
   await page.addInitScript(() => {
     window.__longTasks = [];
     new PerformanceObserver((list) => {
@@ -93,6 +98,9 @@ async function sample(page) {
     };
   });
   measured.cancelled_requests = cancelledRequests;
+  const drainUntil = Date.now() + 2000;
+  while (page.__perfPending.size && Date.now() < drainUntil) await new Promise((resolve) => setTimeout(resolve, 25));
+  measured.pending_requests = page.__perfPending.size;
   const events = await (await page.request.get(base + "/__perf_events__")).json() || [];
   const overlap = events.filter((e) => e.end_ms >= measured.start_ms && e.start_ms <= measured.end_ms);
   if (overlap.length) {
@@ -125,7 +133,7 @@ async function sample(page) {
     measured.resource_unreadable = unreadable;
   }
   const stages = await (await page.request.get(base + "/__perf_stages__")).json() || [];
-  for (const name of ["board", "archive", "edges", "board_times", "stage_view", "render"]) {
+  for (const name of ["board", "archive", "edges", "board_times", "stage_view", "render", "lock_wait", "lock_held", "docs_before", "docs_after"]) {
     const matches = stages.filter((e) => e.name === name && e.end_ms >= measured.start_ms && e.start_ms <= measured.end_ms);
     if (matches.length) measured["cli_" + name + "_ms"] = matches.reduce((n, e) => n + e.duration_ms, 0);
   }
@@ -139,6 +147,12 @@ async function sample(page) {
   if (observed.length) {
     measured.taskctl_peak_bytes = Math.max(...observed.map((e) => e.max_rss_bytes));
     measured.taskctl_input_blocks = observed.reduce((sum, e) => sum + e.input_blocks, 0);
+  }
+  const git = await (await page.request.get(base + "/__perf_git__")).json() || [];
+  const gitOverlap = git.filter((e) => e.end_ns / 1e6 >= measured.start_ms && e.start_ns / 1e6 <= measured.end_ms);
+  if (gitOverlap.length) {
+    measured.git_ms = gitOverlap.reduce((sum, e) => sum + (e.end_ns - e.start_ns) / 1e6, 0);
+    measured.git_processes = gitOverlap.length;
   }
   delete measured.start_ms;
   delete measured.end_ms;
@@ -184,7 +198,7 @@ try {
   }
   if (temperature === "warm") await pair.context.close();
   const metrics = {};
-  for (const key of ["useful_ms", "request_count", "request_ms", "server_ms", "transfer_ms", "longtask_ms", "queue_ms", "cli_ms", "cancelled_requests", "cli_board_ms", "cli_archive_ms", "cli_edges_ms", "cli_board_times_ms", "cli_stage_view_ms", "cli_render_ms", "observed_processes", "sampled_peak_bytes", "sampled_disk_read_bytes", "resource_samples", "resource_unreadable", "cli_processes", "cli_known_read_bytes", "taskctl_peak_bytes", "taskctl_input_blocks"]) {
+  for (const key of ["useful_ms", "request_count", "request_ms", "server_ms", "transfer_ms", "longtask_ms", "queue_ms", "cli_ms", "cancelled_requests", "pending_requests", "cli_board_ms", "cli_archive_ms", "cli_edges_ms", "cli_board_times_ms", "cli_stage_view_ms", "cli_render_ms", "observed_processes", "sampled_peak_bytes", "sampled_disk_read_bytes", "resource_samples", "resource_unreadable", "cli_processes", "cli_known_read_bytes", "taskctl_peak_bytes", "taskctl_input_blocks", "git_ms", "git_processes", "cli_lock_wait_ms", "cli_lock_held_ms", "cli_docs_before_ms", "cli_docs_after_ms"]) {
     const values = samples.map((s) => s[key]).filter((value) => value !== undefined);
     if (values.length) metrics[key] = stats(values);
   }

@@ -39,6 +39,7 @@ func TestPerfStandBrowser(t *testing.T) {
 	}
 	swapClientHome(t, home)
 	t.Setenv("HOME", home)
+	t.Setenv("DEVKIT_BOARD_SYNC", "")
 	tracePath := filepath.Join(home, "stages.jsonl")
 	t.Setenv("DEVKIT_PERF_TRACE", tracePath)
 	t.Setenv("DEVKIT_PERF_TARGET", filepath.Join(home, "projects", "project1"))
@@ -253,6 +254,27 @@ func TestPerfStandBrowser(t *testing.T) {
 		}
 		_ = json.NewEncoder(w).Encode(out)
 	})
+	mux.HandleFunc("GET /__perf_git__", func(w http.ResponseWriter, r *http.Request) {
+		type process struct {
+			Target   bool  `json:"target"`
+			StartNS  int64 `json:"start_ns"`
+			EndNS    int64 `json:"end_ns"`
+			ExitCode int   `json:"exit_code"`
+		}
+		var out []process
+		f, err := os.Open(os.Getenv("DK1879_GIT_LOG"))
+		if err == nil {
+			defer f.Close()
+			scan := bufio.NewScanner(f)
+			for scan.Scan() {
+				var item process
+				if json.Unmarshal(scan.Bytes(), &item) == nil && item.Target {
+					out = append(out, item)
+				}
+			}
+		}
+		_ = json.NewEncoder(w).Encode(out)
+	})
 	mux.HandleFunc("GET /__perf_stages__", func(w http.ResponseWriter, r *http.Request) {
 		type rawStage struct {
 			PID            int    `json:"pid"`
@@ -281,7 +303,7 @@ func TestPerfStandBrowser(t *testing.T) {
 					continue
 				}
 				switch item.Stage {
-				case "board", "archive", "edges", "board_times", "stage_view", "render":
+				case "board", "archive", "edges", "board_times", "stage_view", "render", "lock_wait", "lock_held", "docs_before", "docs_after":
 				default:
 					continue
 				}

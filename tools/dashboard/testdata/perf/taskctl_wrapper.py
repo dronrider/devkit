@@ -8,9 +8,12 @@ import sys
 import time
 
 
-def run(args):
+def run(args, binary_var="DK1879_TASKCTL_REAL", log_var="DK1879_RESOURCE_LOG", delay_stage=""):
     started = time.time_ns()
-    child = subprocess.Popen([os.environ["DK1879_TASKCTL_REAL"], *args])
+    target = os.environ.get("DEVKIT_PERF_TARGET") in args
+    if target and delay_stage and os.environ.get("DEVKIT_PERF_DELAY") == delay_stage + "=200":
+        time.sleep(.2)
+    child = subprocess.Popen([os.environ[binary_var], *args])
     def forward(signum, _frame):
         try:
             child.send_signal(signum)
@@ -20,12 +23,12 @@ def run(args):
     signal.signal(signal.SIGINT, forward)
     _, status, usage = os.wait4(child.pid, 0)
     child.returncode = os.waitstatus_to_exitcode(status)
-    record = {"target": os.environ.get("DEVKIT_PERF_TARGET") in args,
+    record = {"target": target,
               "pid": child.pid, "start_ns": started, "end_ns": time.time_ns(),
               "max_rss_bytes": usage.ru_maxrss, "input_blocks": usage.ru_inblock,
               "exit_code": child.returncode}
     line = (json.dumps(record, separators=(",", ":")) + "\n").encode()
-    fd = os.open(os.environ["DK1879_RESOURCE_LOG"], os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+    fd = os.open(os.environ[log_var], os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
     try:
         if os.write(fd, line) != len(line):
             raise OSError("short write")

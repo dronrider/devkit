@@ -31,7 +31,16 @@ tmux new-session -d -s chat-dk1879 python3 "$script_dir/chat_writer.py" "$transc
 : "${DK1879_NODE_MODULES:=$HOME/.devkit/pw-runtime/node_modules}"
 : "${DASHBOARD_CHROME:=$(python3 -c 'import glob,os; a=glob.glob(os.path.expanduser("~/Library/Caches/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-*/chrome-headless-shell")); print(sorted(a)[-1] if a else "")')}"
 DK1879_VERSION=$(git -C "$repo" rev-parse HEAD)
-DK1879_STAND_HASH=$(python3 -c 'import hashlib,pathlib,sys; root=pathlib.Path(sys.argv[1]); names=["tools/dashboard/perfstand_test.go","tools/taskctl/perftrace.go","tools/dashboard/testdata/perf/run.sh","tools/dashboard/testdata/perf/run_all.sh","tools/dashboard/testdata/perf/run_set.sh","tools/dashboard/testdata/perf/delay_check.sh","tools/dashboard/testdata/perf/combine.py","tools/dashboard/testdata/perf/perf_report.py","tools/dashboard/testdata/perf/fixture.py","tools/dashboard/testdata/perf/chat_writer.py","tools/dashboard/testdata/perf/browser.mjs","tools/dashboard/testdata/perf/monitor.py","tools/dashboard/testdata/perf/taskctl_wrapper.py"]; h=hashlib.sha256(); [(h.update(name.encode()),h.update((root/name).read_bytes())) for name in names]; print(h.hexdigest())' "$repo")
+DK1879_STAND_HASH=$(python3 -c 'import hashlib,pathlib,sys; root=pathlib.Path(sys.argv[1]); names=["tools/dashboard/perfstand_test.go","tools/taskctl/perftrace.go","tools/dashboard/testdata/perf/run.sh","tools/dashboard/testdata/perf/run_all.sh","tools/dashboard/testdata/perf/run_set.sh","tools/dashboard/testdata/perf/delay_check.sh","tools/dashboard/testdata/perf/combine.py","tools/dashboard/testdata/perf/perf_report.py","tools/dashboard/testdata/perf/fixture.py","tools/dashboard/testdata/perf/chat_writer.py","tools/dashboard/testdata/perf/browser.mjs","tools/dashboard/testdata/perf/monitor.py","tools/dashboard/testdata/perf/taskctl_wrapper.py","tools/dashboard/testdata/perf/git_wrapper.py"]; h=hashlib.sha256(); [(h.update(name.encode()),h.update((root/name).read_bytes())) for name in names]; print(h.hexdigest())' "$repo")
+DK1879_GIT_REAL=$(command -v git)
+DK1879_GIT_LOG="$stand/home/git-processes.jsonl"
+DK1879_GIT_WRAPPER="$script_dir/git_wrapper.py"
+export DK1879_GIT_REAL DK1879_GIT_LOG DK1879_GIT_WRAPPER
+cat > "$stand/bin/git" <<'EOF'
+#!/bin/sh
+exec python3 "$DK1879_GIT_WRAPPER" "$@"
+EOF
+chmod +x "$stand/bin/git"
 DK1879_TASKCTL_REAL="$stand/taskctl"
 DK1879_RESOURCE_LOG="$stand/home/processes.jsonl"
 export DK1879_NODE_MODULES DASHBOARD_CHROME DK1879_VERSION DK1879_STAND_HASH DK1879_TASKCTL_REAL DK1879_RESOURCE_LOG

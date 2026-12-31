@@ -2,8 +2,8 @@
   "version": 1,
   "id": "DK-1908",
   "base_sha": "8008efd0c74ae3fbc56dfad83abdfc047b9226b2",
-  "head_sha": "de3b232263b7736d8f4273f6b8b11614d4260231",
-  "code_hash": "bfb71c68afdc495ec6dcc79d3684c6cdcbb6c2576409adf8e3b7893dd18927c9",
+  "head_sha": "e17d5425bc6ea9c01d6ca47f9cad1f0838bd81c6",
+  "code_hash": "23ac99493b169b2fc5c8908c252d90cd02dd11e38078d9884111c1709dca62eb",
   "task_hash": "de3c3549f002cb267efeeefafc4807f8f305dc7e821b53b9acec12753c219e0d",
   "sources": [
     {
@@ -41,17 +41,15 @@
     "goal": "В обычном чате видеть действительные этапы задачи даже после переноса в архив соседнего проекта.",
     "decision": "При start и record связать нить с проектом и задачей. Вернуть этапы из plannext через существующий пульс.",
     "boundaries": "Состояние хранится на доске. Выбор источника у дашборда, привязка у владельца нити. Результат кэшируется на две секунды по корню и ID.",
-    "alternative": "Вызвать единый расчёт итогового diff и сравнивать время только непустых планов. Ручное повторение этапов оставляет риск расхождения.",
-    "justification": "На базе appChatPlan выбирает свежий непустой список. Для самостоятельной работы этот выбор сохранён. У связанного разговора пустой снимок нарушает то же условие.",
-    "result": "violated",
-    "heading": "### Промежуточные пути и пустой план",
-    "reason": "Два воспроизведённых нарушения при выборе источника и восстановлении путей.",
+    "alternative": "Ручное повторение каждого перехода оставляет причину сбоя. Общий расчёт восстанавливает отображение при следующем опросе.",
+    "justification": "Повторное использование результатов plannext сохраняет зависимости и исключения. Раздельные файлы позволяют вернуться к плану разговора.",
+    "result": "checked",
     "evidence": [
-      "internal/plannext/chat.go:86 Отмена временной миграции в последнем коммите оставляет migrate completed. Сравнение с readMergedTree в load.go:290 даёт только src.txt.",
-      "tools/dashboard/boardplan.go:21 Новый пустой список Codex скрывает завершённую задачу и возвращает ручной пункт в работу.",
+      "internal/plannext/load.go:396 Общий diff всей сдачи исключает промежуточные пути.",
+      "tools/dashboard/appplan.go:111 Пустой план не вытесняет привязку.",
       "internal/plannext/chat.go:38 SetHold оставляет работу в ожидании, снятие паузы возвращает текущий этап.",
       "internal/plannext/chatlink.go:49 Нить дочернего агента отличается от владельца. В TestFollowChatOwner запись появляется только у владельца.",
-      "tools/dashboard/boardplan_test.go:74 Новый set переключает кольцо. Позднее изменение старого файла без set_at оставляет этапы задачи.",
+      "tools/dashboard/boardplan_test.go:83 Новый set переключает кольцо.",
       "internal/plannext/chat_test.go:44 Приёмка человеком добавляет ожидание. После потери следа этап вновь открыт.",
       "tools/dashboard/README.md:564 Описаны отставание ручного плана и переход по start и record."
     ]
@@ -94,27 +92,324 @@
       "source": "common-architecture",
       "text": "- **ARCH-003.** Переиспользуемый код без доменной специфики выделяй в отдельный\n  модуль с понятным назначением. Место модуля выбирай по правилам проекта.\n  Общая логика имеет одного владельца. Перед добавлением копии проверь\n  существующую реализацию. Совпадение нескольких строк само по себе ещё\n  не делает разные предметные операции одной абстракцией.",
       "applicability": "applicable",
-      "result": "pending",
-      "reason": "Как переиспользуется расчёт путей после устранения расхождения с readMergedTree?",
+      "result": "checked",
+      "reason": "Операции доски и её архива разделяют расчёт, выбор данных чата остаётся в дашборде.",
       "evidence": [
         {
-          "object": "internal/plannext/chat.go:86",
-          "result": "pending",
-          "location": "internal/plannext/chat.go:86",
-          "observation": "Как переиспользуется расчёт путей после устранения расхождения с readMergedTree?",
+          "object": "readMergedPaths",
+          "result": "checked",
+          "location": "internal/plannext/load.go:391",
+          "observation": "Сверяет общий diff последней сдачи для живой и архивной задачи.",
+          "symbol": "readMergedPaths",
           "facts": {
-            "question": [
+            "implementation": [
               {
-                "location": "internal/plannext/chat.go:86",
-                "text": "Как переиспользуется расчёт путей после устранения расхождения с readMergedTree?"
+                "location": "internal/plannext/load.go:391",
+                "text": "Сверяет общий diff последней сдачи для живой и архивной задачи.",
+                "quote": "func (s *task) readMergedPaths(shas []string) {"
+              }
+            ],
+            "caller": [
+              {
+                "location": "internal/plannext/load.go:288",
+                "text": "Сверяет общий diff последней сдачи для живой и архивной задачи."
+              },
+              {
+                "location": "internal/plannext/chat.go:82",
+                "text": "Сверяет общий diff последней сдачи для живой и архивной задачи."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "internal/plannext/load.go:391",
+                "text": "Сверяет общий diff последней сдачи для живой и архивной задачи.",
+                "verdict": "domain"
+              }
+            ],
+            "change": [
+              {
+                "location": "internal/plannext/load.go:391",
+                "text": "Сверяет общий diff последней сдачи для живой и архивной задачи."
+              }
+            ],
+            "placement": [
+              {
+                "location": "internal/plannext/load.go:391",
+                "text": "Сверяет общий diff последней сдачи для живой и архивной задачи.",
+                "value": "plannext"
               }
             ]
-          },
-          "heading": "### Область проверки"
+          }
+        },
+        {
+          "object": "ChatProgress",
+          "result": "checked",
+          "location": "internal/plannext/chat.go:14",
+          "observation": "Готовит состояния этапов по данным задачи.",
+          "symbol": "ChatProgress",
+          "facts": {
+            "implementation": [
+              {
+                "location": "internal/plannext/chat.go:14",
+                "text": "Готовит состояния этапов по данным задачи.",
+                "quote": "func ChatProgress(root, id string) ([]ChatStep, error) {"
+              }
+            ],
+            "caller": [
+              {
+                "location": "tools/dashboard/boardplan.go:90",
+                "text": "Готовит состояния этапов по данным задачи."
+              },
+              {
+                "location": "internal/plannext/chat_test.go:16",
+                "text": "Готовит состояния этапов по данным задачи."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "internal/plannext/chat.go:14",
+                "text": "Готовит состояния этапов по данным задачи.",
+                "verdict": "domain"
+              }
+            ],
+            "change": [
+              {
+                "location": "internal/plannext/chat.go:14",
+                "text": "Готовит состояния этапов по данным задачи."
+              }
+            ],
+            "placement": [
+              {
+                "location": "internal/plannext/chat.go:14",
+                "text": "Готовит состояния этапов по данным задачи.",
+                "value": "plannext"
+              }
+            ]
+          }
+        },
+        {
+          "object": "FollowChat",
+          "result": "checked",
+          "location": "internal/plannext/chatlink.go:30",
+          "observation": "Проверяет владельца и сохраняет ссылку на задачу.",
+          "symbol": "FollowChat",
+          "facts": {
+            "implementation": [
+              {
+                "location": "internal/plannext/chatlink.go:30",
+                "text": "Проверяет владельца и сохраняет ссылку на задачу.",
+                "quote": "func FollowChat(root, id string) error {"
+              }
+            ],
+            "caller": [
+              {
+                "location": "tools/agentctl/plannext.go:45",
+                "text": "Проверяет владельца и сохраняет ссылку на задачу."
+              },
+              {
+                "location": "tools/shipctl/codex.go:21",
+                "text": "Проверяет владельца и сохраняет ссылку на задачу."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "internal/plannext/chatlink.go:30",
+                "text": "Проверяет владельца и сохраняет ссылку на задачу.",
+                "verdict": "domain"
+              }
+            ],
+            "change": [
+              {
+                "location": "internal/plannext/chatlink.go:30",
+                "text": "Проверяет владельца и сохраняет ссылку на задачу."
+              }
+            ],
+            "placement": [
+              {
+                "location": "internal/plannext/chatlink.go:30",
+                "text": "Проверяет владельца и сохраняет ссылку на задачу.",
+                "value": "plannext"
+              }
+            ]
+          }
+        },
+        {
+          "object": "ArchivedCard",
+          "result": "checked",
+          "location": "internal/plans/snapshot.go:219",
+          "observation": "Сопоставляет архивный файл задачи со снимком.",
+          "symbol": "ArchivedCard",
+          "facts": {
+            "implementation": [
+              {
+                "location": "internal/plans/snapshot.go:219",
+                "text": "Сопоставляет архивный файл задачи со снимком.",
+                "quote": "func ArchivedCard(root, id string) (string, error) {"
+              }
+            ],
+            "caller": [
+              {
+                "location": "internal/plannext/chat.go:77",
+                "text": "Сопоставляет архивный файл задачи со снимком."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "internal/plans/snapshot.go:219",
+                "text": "Сопоставляет архивный файл задачи со снимком.",
+                "verdict": "domain"
+              }
+            ],
+            "change": [
+              {
+                "location": "internal/plans/snapshot.go:219",
+                "text": "Сопоставляет архивный файл задачи со снимком."
+              }
+            ],
+            "placement": [
+              {
+                "location": "internal/plans/snapshot.go:219",
+                "text": "Сопоставляет архивный файл задачи со снимком.",
+                "value": "plans"
+              }
+            ]
+          }
+        },
+        {
+          "object": "boardChatPlan",
+          "result": "checked",
+          "location": "tools/dashboard/boardplan.go:19",
+          "observation": "Применяет приоритет нового плана и проверяет проект.",
+          "symbol": "boardChatPlan",
+          "facts": {
+            "implementation": [
+              {
+                "location": "tools/dashboard/boardplan.go:19",
+                "text": "Применяет приоритет нового плана и проверяет проект.",
+                "quote": "func (s *server) boardChatPlan(sid string, panel, native time.Time) []planItem {"
+              }
+            ],
+            "caller": [
+              {
+                "location": "tools/dashboard/appplan.go:128",
+                "text": "Применяет приоритет нового плана и проверяет проект."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "tools/dashboard/boardplan.go:19",
+                "text": "Применяет приоритет нового плана и проверяет проект.",
+                "verdict": "domain"
+              }
+            ],
+            "change": [
+              {
+                "location": "tools/dashboard/boardplan.go:19",
+                "text": "Применяет приоритет нового плана и проверяет проект."
+              }
+            ],
+            "placement": [
+              {
+                "location": "tools/dashboard/boardplan.go:19",
+                "text": "Применяет приоритет нового плана и проверяет проект.",
+                "value": "dashboard"
+              }
+            ]
+          }
+        },
+        {
+          "object": "ringSteps",
+          "result": "checked",
+          "location": "tools/dashboard/boardplan.go:52",
+          "observation": "Ограничивает ожидание расчёта для всех вкладок.",
+          "symbol": "ringSteps",
+          "facts": {
+            "implementation": [
+              {
+                "location": "tools/dashboard/boardplan.go:52",
+                "text": "Ограничивает ожидание расчёта для всех вкладок.",
+                "quote": "func (s *server) ringSteps(root, id string) []planItem {"
+              }
+            ],
+            "caller": [
+              {
+                "location": "tools/dashboard/boardplan.go:46",
+                "text": "Ограничивает ожидание расчёта для всех вкладок."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "tools/dashboard/boardplan.go:52",
+                "text": "Ограничивает ожидание расчёта для всех вкладок.",
+                "verdict": "domain"
+              }
+            ],
+            "change": [
+              {
+                "location": "tools/dashboard/boardplan.go:52",
+                "text": "Ограничивает ожидание расчёта для всех вкладок."
+              }
+            ],
+            "placement": [
+              {
+                "location": "tools/dashboard/boardplan.go:52",
+                "text": "Ограничивает ожидание расчёта для всех вкладок.",
+                "value": "dashboard"
+              }
+            ]
+          }
+        },
+        {
+          "object": "refreshRing",
+          "result": "checked",
+          "location": "tools/dashboard/boardplan.go:89",
+          "observation": "Передаёт результаты расчёта в кэш вкладок.",
+          "symbol": "refreshRing",
+          "facts": {
+            "implementation": [
+              {
+                "location": "tools/dashboard/boardplan.go:89",
+                "text": "Передаёт результаты расчёта в кэш вкладок.",
+                "quote": "func (s *server) refreshRing(root, id string, entry *ringProgress) {"
+              }
+            ],
+            "caller": [
+              {
+                "location": "tools/dashboard/boardplan.go:70",
+                "text": "Передаёт результаты расчёта в кэш вкладок."
+              }
+            ],
+            "dependency": [
+              {
+                "location": "tools/dashboard/boardplan.go:89",
+                "text": "Передаёт результаты расчёта в кэш вкладок.",
+                "verdict": "domain"
+              }
+            ],
+            "change": [
+              {
+                "location": "tools/dashboard/boardplan.go:89",
+                "text": "Передаёт результаты расчёта в кэш вкладок."
+              }
+            ],
+            "placement": [
+              {
+                "location": "tools/dashboard/boardplan.go:89",
+                "text": "Передаёт результаты расчёта в кэш вкладок.",
+                "value": "dashboard"
+              }
+            ]
+          }
         }
       ],
       "objects": [
-        "internal/plannext/chat.go:86"
+        "readMergedPaths",
+        "ChatProgress",
+        "FollowChat",
+        "ArchivedCard",
+        "boardChatPlan",
+        "ringSteps",
+        "refreshRing"
       ]
     },
     {
@@ -138,8 +433,8 @@
       "source": "common-architecture",
       "text": "- **ARCH-005.** Контракт операции явно и однозначно задаёт допустимые входы,\n  результат, ошибки и побочные эффекты. Для существенных пограничных состояний\n  и исключений укажи, при каких условиях они возникают и что получит вызывающий.\n  Если поле допускает разные типы, пустое значение, `null` или отсутствие,\n  укажи допустимые формы в описании поля или дай из него явную ссылку на эти\n  условия. Если состав результата задаётся конфигурацией, контракт явно\n  задаёт разрешённые для выдачи поля или однозначное правило их отбора.\n  Схема, описание и примеры должны согласовываться. Из контракта должно\n  быть ясно, можно ли повторить вызов и какое состояние останется после отказа.",
       "applicability": "applicable",
-      "result": "pending",
-      "reason": "Какой план получит потребитель при пустом событии после исправления?",
+      "result": "checked",
+      "reason": "Связанный разговор получает состояние этапов, самостоятельный сохраняет выбор по времени.",
       "checks": [
         "schema",
         "output",
@@ -147,56 +442,263 @@
       ],
       "evidence": [
         {
-          "object": "tools/dashboard/boardplan.go:21",
-          "result": "pending",
-          "location": "tools/dashboard/boardplan.go:21",
-          "observation": "Какой план получит потребитель при пустом событии после исправления?",
-          "facts": {
-            "question": [
-              {
-                "location": "tools/dashboard/boardplan.go:21",
-                "text": "Какой план получит потребитель при пустом событии после исправления?"
-              }
-            ]
-          },
+          "object": "Закрытие без снимка",
+          "result": "checked",
+          "location": "internal/plannext/chat.go:14",
+          "observation": "Закрытая задача без плана представлена одним завершённым пунктом.",
           "check": "schema",
-          "heading": "### Область проверки"
-        },
-        {
-          "object": "tools/dashboard/boardplan.go:21",
-          "result": "pending",
-          "location": "tools/dashboard/boardplan.go:21",
-          "observation": "Какой план получит потребитель при пустом событии после исправления?",
           "facts": {
-            "question": [
+            "schema": [
               {
-                "location": "tools/dashboard/boardplan.go:21",
-                "text": "Какой план получит потребитель при пустом событии после исправления?"
+                "location": "internal/plannext/chat.go:14",
+                "text": "Закрытая задача без плана представлена одним завершённым пунктом.",
+                "quote": "func ChatProgress(root, id string) ([]ChatStep, error) {",
+                "case": "Закрытие без снимка",
+                "forms": [
+                  "[]ChatStep"
+                ]
               }
             ]
-          },
+          }
+        },
+        {
+          "object": "Закрытие без снимка",
+          "result": "checked",
+          "location": "internal/plannext/chat.go:14",
+          "observation": "Закрытая задача без плана представлена одним завершённым пунктом.",
           "check": "output",
-          "heading": "### Область проверки"
-        },
-        {
-          "object": "tools/dashboard/boardplan.go:21",
-          "result": "pending",
-          "location": "tools/dashboard/boardplan.go:21",
-          "observation": "Какой план получит потребитель при пустом событии после исправления?",
           "facts": {
-            "question": [
+            "input": [
               {
-                "location": "tools/dashboard/boardplan.go:21",
-                "text": "Какой план получит потребитель при пустом событии после исправления?"
+                "location": "internal/plannext/chat_test.go:56",
+                "text": "Закрытая задача без плана представлена одним завершённым пунктом.",
+                "case": "Закрытие без снимка"
+              }
+            ],
+            "output": [
+              {
+                "location": "internal/plannext/chat.go:30",
+                "text": "Закрытая задача без плана представлена одним завершённым пунктом.",
+                "case": "Закрытие без снимка",
+                "forms": [
+                  "[]ChatStep"
+                ]
               }
             ]
-          },
+          }
+        },
+        {
+          "object": "Закрытие без снимка",
+          "result": "checked",
+          "location": "internal/plannext/chat.go:14",
+          "observation": "Закрытая задача без плана представлена одним завершённым пунктом.",
           "check": "consumer",
-          "heading": "### Область проверки"
+          "facts": {
+            "contract": [
+              {
+                "location": "task:9",
+                "text": "Закрытая задача без плана представлена одним завершённым пунктом.",
+                "quote": "Когда в чате ведут задачу доски, в кольце должны быть видны фактические этапы этой задачи. Смена хода и переход в другой проект не должны оставлять старый счётчик после завершения работы.",
+                "case": "Закрытие без снимка"
+              }
+            ]
+          }
+        },
+        {
+          "object": "Ожидание приёмки",
+          "result": "checked",
+          "location": "internal/plannext/chat.go:14",
+          "observation": "К этапам добавлено ожидание решения человека.",
+          "check": "schema",
+          "facts": {
+            "schema": [
+              {
+                "location": "internal/plannext/chat.go:14",
+                "text": "К этапам добавлено ожидание решения человека.",
+                "quote": "func ChatProgress(root, id string) ([]ChatStep, error) {",
+                "case": "Ожидание приёмки",
+                "forms": [
+                  "[]ChatStep"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "Ожидание приёмки",
+          "result": "checked",
+          "location": "internal/plannext/chat.go:14",
+          "observation": "К этапам добавлено ожидание решения человека.",
+          "check": "output",
+          "facts": {
+            "input": [
+              {
+                "location": "internal/plannext/chat_test.go:44",
+                "text": "К этапам добавлено ожидание решения человека.",
+                "case": "Ожидание приёмки"
+              }
+            ],
+            "output": [
+              {
+                "location": "internal/plannext/chat.go:71",
+                "text": "К этапам добавлено ожидание решения человека.",
+                "case": "Ожидание приёмки",
+                "forms": [
+                  "[]ChatStep"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "Ожидание приёмки",
+          "result": "checked",
+          "location": "internal/plannext/chat.go:14",
+          "observation": "К этапам добавлено ожидание решения человека.",
+          "check": "consumer",
+          "facts": {
+            "contract": [
+              {
+                "location": "task:23",
+                "text": "К этапам добавлено ожидание решения человека.",
+                "quote": "План связанного разговора отражает движение по этапам, ожидание, повторную работу и архив без ручного дублирования каждого перехода. Проверены изоляция разговоров и сохранность самостоятельных планов. Причина и правила обновления описаны в документации.",
+                "case": "Ожидание приёмки"
+              }
+            ]
+          }
+        },
+        {
+          "object": "Новый самостоятельный план",
+          "result": "checked",
+          "location": "tools/dashboard/appplan.go:125",
+          "observation": "Новый set возвращает собственные пункты и шаблон.",
+          "check": "schema",
+          "facts": {
+            "schema": [
+              {
+                "location": "tools/dashboard/appplan.go:125",
+                "text": "Новый set возвращает собственные пункты и шаблон.",
+                "quote": "func (s *server) appChatPlan(sid string) ([]planItem, string) {",
+                "case": "Новый самостоятельный план",
+                "forms": [
+                  "[]planItem, string"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "Новый самостоятельный план",
+          "result": "checked",
+          "location": "tools/dashboard/appplan.go:125",
+          "observation": "Новый set возвращает собственные пункты и шаблон.",
+          "check": "output",
+          "facts": {
+            "input": [
+              {
+                "location": "tools/dashboard/boardplan_test.go:79",
+                "text": "Новый set возвращает собственные пункты и шаблон.",
+                "case": "Новый самостоятельный план"
+              }
+            ],
+            "output": [
+              {
+                "location": "tools/dashboard/appplan.go:133",
+                "text": "Новый set возвращает собственные пункты и шаблон.",
+                "case": "Новый самостоятельный план",
+                "forms": [
+                  "[]planItem, string"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "Новый самостоятельный план",
+          "result": "checked",
+          "location": "tools/dashboard/appplan.go:125",
+          "observation": "Новый set возвращает собственные пункты и шаблон.",
+          "check": "consumer",
+          "facts": {
+            "contract": [
+              {
+                "location": "task:13",
+                "text": "Новый set возвращает собственные пункты и шаблон.",
+                "quote": "Свободные планы без связи с задачей остаются самостоятельными. Упоминание чужого ID, работа субагента и чтение карточки не должны завершать пункты другого разговора. Не считать успешный ответ на отдельную реплику приёмкой задачи.",
+                "case": "Новый самостоятельный план"
+              }
+            ]
+          }
+        },
+        {
+          "object": "Пустой план Codex",
+          "result": "checked",
+          "location": "tools/dashboard/appplan.go:125",
+          "observation": "Пустое событие сохраняет этапы задачи.",
+          "check": "schema",
+          "facts": {
+            "schema": [
+              {
+                "location": "tools/dashboard/appplan.go:125",
+                "text": "Пустое событие сохраняет этапы задачи.",
+                "quote": "func (s *server) appChatPlan(sid string) ([]planItem, string) {",
+                "case": "Пустой план Codex",
+                "forms": [
+                  "[]planItem, string"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "Пустой план Codex",
+          "result": "checked",
+          "location": "tools/dashboard/appplan.go:125",
+          "observation": "Пустое событие сохраняет этапы задачи.",
+          "check": "output",
+          "facts": {
+            "input": [
+              {
+                "location": "tools/dashboard/boardplan_test.go:63",
+                "text": "Пустое событие сохраняет этапы задачи.",
+                "case": "Пустой план Codex"
+              }
+            ],
+            "output": [
+              {
+                "location": "tools/dashboard/appplan.go:129",
+                "text": "Пустое событие сохраняет этапы задачи.",
+                "case": "Пустой план Codex",
+                "forms": [
+                  "[]planItem, string"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "object": "Пустой план Codex",
+          "result": "checked",
+          "location": "tools/dashboard/appplan.go:125",
+          "observation": "Пустое событие сохраняет этапы задачи.",
+          "check": "consumer",
+          "facts": {
+            "contract": [
+              {
+                "location": "task:9",
+                "text": "Пустое событие сохраняет этапы задачи.",
+                "quote": "Когда в чате ведут задачу доски, в кольце должны быть видны фактические этапы этой задачи. Смена хода и переход в другой проект не должны оставлять старый счётчик после завершения работы.",
+                "case": "Пустой план Codex"
+              }
+            ]
+          }
         }
       ],
       "objects": [
-        "tools/dashboard/boardplan.go:21"
+        "Закрытие без снимка",
+        "Ожидание приёмки",
+        "Новый самостоятельный план",
+        "Пустой план Codex"
       ]
     },
     {
@@ -236,15 +738,14 @@
       "source": "common-architecture",
       "text": "- **ARCH-008.** Для данных определены источник истины и право записи. У копий и кешей\n  известны способ обновления и допустимое устаревание.",
       "applicability": "applicable",
-      "result": "violated",
-      "reason": "Более свежий пустой снимок перекрывает связь и показывает старые данные.",
+      "result": "checked",
+      "reason": "Пустой снимок не переносит время обновления на выбор связи.",
       "evidence": [
         {
           "object": "if err != nil || native.After(at) {",
-          "result": "violated",
+          "result": "checked",
           "location": "tools/dashboard/boardplan.go:21",
-          "observation": "Более свежий пустой снимок перекрывает связь и показывает старые данные.",
-          "heading": "### Промежуточные пути и пустой план"
+          "observation": "Пустой снимок не переносит время обновления на выбор связи."
         }
       ]
     },
@@ -333,29 +834,59 @@
       "source": "common-architecture",
       "text": "- **ARCH-014.** Ошибку можно отличить от штатного результата и связать с операцией.\n  Диагностика не раскрывает секреты и данные, не нужные получателю.",
       "applicability": "applicable",
-      "result": "pending",
-      "reason": "Как диагностируется отказ чтения истории после изменения архивного расчёта?",
+      "result": "checked",
+      "reason": "При ошибке ChatProgress виден недоступный статус. В журнал попадает причина.",
       "evidence": [
         {
           "object": "tools/dashboard/boardplan.go:90",
-          "result": "pending",
+          "result": "checked",
           "location": "tools/dashboard/boardplan.go:90",
-          "observation": "Как диагностируется отказ чтения истории после изменения архивного расчёта?",
+          "observation": "При ошибке ChatProgress виден недоступный статус. В журнал попадает причина.",
           "facts": {
-            "question": [
-              {
-                "location": "tools/dashboard/boardplan.go:90",
-                "text": "Как диагностируется отказ чтения истории после изменения архивного расчёта?"
-              }
-            ],
             "origin": [
               {
                 "location": "tools/dashboard/boardplan.go:90",
-                "text": "Вызов ChatProgress может вернуть ошибку чтения."
+                "text": "Чтение этапов из проекта."
+              }
+            ],
+            "classification": [
+              {
+                "location": "tools/dashboard/boardplan.go:96",
+                "text": "Ошибка источника плана.",
+                "quote": "items = append(items, planItem{Text: id + \" (этапы недоступны)\", State: \"pending\", Src: planSrcErr})",
+                "value": "planSrcErr",
+                "verdict": "match"
+              }
+            ],
+            "classification_definition": [
+              {
+                "location": "tools/dashboard/sessions.go:3884",
+                "text": "Общее значение для ошибки чтения.",
+                "quote": "const planSrcErr = \"err\""
+              }
+            ],
+            "boundary": [
+              {
+                "location": "tools/dashboard/boardplan.go:96",
+                "text": "Состояние ожидания с пометкой ошибки.",
+                "value": "planSrcErr"
+              }
+            ],
+            "cause": [
+              {
+                "location": "tools/dashboard/boardplan.go:94",
+                "text": "Исходная причина в журнале.",
+                "verdict": "preserved"
+              }
+            ],
+            "message": [
+              {
+                "location": "tools/dashboard/boardplan.go:94",
+                "text": "Одна запись на неудачное обновление.",
+                "verdict": "once"
               }
             ]
-          },
-          "heading": "### Область проверки"
+          }
         }
       ],
       "objects": [
@@ -600,8 +1131,8 @@
       "source": "common-style",
       "text": "- **STYLE-001.** Название модуля, функции, переменной или типа соответствует его\n  назначению. По имени видно, за что отвечает модуль, что делает функция\n  и что содержит значение. При изменении назначения пересмотри имя.\n  Для каждого имени проверь смысл. Сопоставь с кодом результат и изменение\n  данных, которые обещаны именем или контрактом. Для неприменимой\n  подпроверки укажи основание в коде. Неожиданные побочные эффекты\n  проверь по STYLE-002.",
       "applicability": "applicable",
-      "result": "pending",
-      "reason": "Проверены значения всех 28 имён. Открыты отдельные переходы результатов и записей через помощники после возврата на доработку.",
+      "result": "checked",
+      "reason": "Имена сверены с выбором этапов, привязкой чата, выдачей и тестами.",
       "checks": [
         "meaning",
         "result",
@@ -657,7 +1188,9 @@
         {
           "path": "internal/plannext/load.go",
           "objects": [
-            "internal/plannext/load.go:121#task.readBoard"
+            "internal/plannext/load.go:121#task.readBoard",
+            "internal/plannext/load.go:270#task.readMergedTree",
+            "internal/plannext/load.go:391#task.readMergedPaths"
           ]
         },
         {
@@ -691,7 +1224,8 @@
         {
           "path": "tools/dashboard/appplan.go",
           "objects": [
-            "tools/dashboard/appplan.go:122#server.appChatPlan"
+            "tools/dashboard/appplan.go:94#server.appPlanRead",
+            "tools/dashboard/appplan.go:125#server.appChatPlan"
           ]
         },
         {
@@ -806,6 +1340,16 @@
           "location": "internal/plannext/load.go:121"
         },
         {
+          "object": "internal/plannext/load.go:270#task.readMergedTree",
+          "symbol": "readMergedTree",
+          "location": "internal/plannext/load.go:270"
+        },
+        {
+          "object": "internal/plannext/load.go:391#task.readMergedPaths",
+          "symbol": "readMergedPaths",
+          "location": "internal/plannext/load.go:391"
+        },
+        {
           "object": "internal/plans/snapshot.go:107#ReadTask",
           "symbol": "ReadTask",
           "location": "internal/plans/snapshot.go:107"
@@ -831,9 +1375,14 @@
           "location": "tools/agentctl/plannext.go:37"
         },
         {
-          "object": "tools/dashboard/appplan.go:122#server.appChatPlan",
+          "object": "tools/dashboard/appplan.go:94#server.appPlanRead",
+          "symbol": "appPlanRead",
+          "location": "tools/dashboard/appplan.go:94"
+        },
+        {
+          "object": "tools/dashboard/appplan.go:125#server.appChatPlan",
           "symbol": "appChatPlan",
-          "location": "tools/dashboard/appplan.go:122"
+          "location": "tools/dashboard/appplan.go:125"
         },
         {
           "object": "tools/dashboard/boardplan.go:19#server.boardChatPlan",
@@ -879,12 +1428,15 @@
         "internal/plannext/evidence.go:123#task.evidence",
         "internal/plannext/evidence.go:496#task.exempt",
         "internal/plannext/load.go:121#task.readBoard",
+        "internal/plannext/load.go:270#task.readMergedTree",
+        "internal/plannext/load.go:391#task.readMergedPaths",
         "internal/plans/snapshot.go:107#ReadTask",
         "internal/plans/snapshot.go:141#archivedFiles",
         "internal/plans/snapshot.go:219#ArchivedCard",
         "tools/agentctl/plan.go:394#planRun",
         "tools/agentctl/plannext.go:37#planRecord",
-        "tools/dashboard/appplan.go:122#server.appChatPlan",
+        "tools/dashboard/appplan.go:94#server.appPlanRead",
+        "tools/dashboard/appplan.go:125#server.appChatPlan",
         "tools/dashboard/boardplan.go:19#server.boardChatPlan",
         "tools/dashboard/boardplan.go:52#server.ringSteps",
         "tools/dashboard/boardplan.go:89#server.refreshRing",
@@ -971,6 +1523,66 @@
           }
         },
         {
+          "object": "internal/plannext/chat.go:14#ChatProgress",
+          "result": "checked",
+          "location": "internal/plannext/chat.go:37",
+          "observation": "Возвращает состояния этапов для кольца чата.  Условная сверка слияния в evidence.go:295 освобождает временный каталог после проверки дерева.",
+          "check": "writes",
+          "object_comparison": {
+            "expected": [
+              "Chat",
+              "Progress"
+            ],
+            "actual": "results",
+            "actual_at": "internal/plannext/chat.go:37",
+            "proof": {
+              "expression": "results",
+              "words": [
+                {
+                  "word": "Chat",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/plannext/chat.go:37",
+                    "text": "Возвращает состояния этапов для кольца чата.  Условная сверка слияния в evidence.go:295 освобождает временный каталог после проверки дерева.",
+                    "quote": "results = s.stageResults()",
+                    "value": "results"
+                  }
+                },
+                {
+                  "word": "Progress",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/plannext/chat.go:37",
+                    "text": "Возвращает состояния этапов для кольца чата.  Условная сверка слияния в evidence.go:295 освобождает временный каталог после проверки дерева.",
+                    "quote": "results = s.stageResults()",
+                    "value": "results"
+                  }
+                }
+              ],
+              "assignment": {
+                "writes": [
+                  {
+                    "at": "internal/plannext/chat.go:37",
+                    "target": "results",
+                    "value": "s.stageResults()"
+                  }
+                ],
+                "use": {
+                  "declaration": "internal/plannext/chat.go:14",
+                  "at": "internal/plannext/chat.go:46",
+                  "expression": "results[stage.Key]"
+                }
+              }
+            }
+          },
+          "write_evidence": {
+            "word": "Progress",
+            "target": "results",
+            "value": "s.stageResults()",
+            "write_at": "internal/plannext/chat.go:37"
+          }
+        },
+        {
           "object": "internal/plannext/chat.go:76#task.archivedChatContext",
           "result": "checked",
           "location": "internal/plannext/chat.go:76",
@@ -1009,6 +1621,77 @@
           "check": "result"
         },
         {
+          "object": "internal/plannext/chat.go:76#task.archivedChatContext",
+          "result": "checked",
+          "location": "internal/plannext/chat.go:77",
+          "observation": "Восстанавливает пути и карточку в контексте архивной задачи для чата. Карточка сохраняется в s.boardDoc для проверки исключений в evidence.go:498.",
+          "check": "writes",
+          "object_comparison": {
+            "expected": [
+              "archived",
+              "Chat",
+              "Context"
+            ],
+            "actual": "doc",
+            "actual_at": "internal/plannext/chat.go:77",
+            "proof": {
+              "expression": "doc",
+              "words": [
+                {
+                  "word": "archived",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/plannext/chat.go:77",
+                    "text": "Восстанавливает пути и карточку в контексте архивной задачи для чата. Карточка сохраняется в s.boardDoc для проверки исключений в evidence.go:498.",
+                    "quote": "doc, err := plans.ArchivedCard(s.root, s.id)",
+                    "value": "doc"
+                  }
+                },
+                {
+                  "word": "Chat",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/plannext/chat.go:77",
+                    "text": "Восстанавливает пути и карточку в контексте архивной задачи для чата. Карточка сохраняется в s.boardDoc для проверки исключений в evidence.go:498.",
+                    "quote": "doc, err := plans.ArchivedCard(s.root, s.id)",
+                    "value": "doc"
+                  }
+                },
+                {
+                  "word": "Context",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/plannext/chat.go:77",
+                    "text": "Восстанавливает пути и карточку в контексте архивной задачи для чата. Карточка сохраняется в s.boardDoc для проверки исключений в evidence.go:498.",
+                    "quote": "doc, err := plans.ArchivedCard(s.root, s.id)",
+                    "value": "doc"
+                  }
+                }
+              ],
+              "assignment": {
+                "writes": [
+                  {
+                    "at": "internal/plannext/chat.go:77",
+                    "target": "doc",
+                    "value": "plans.ArchivedCard(s.root, s.id)"
+                  }
+                ],
+                "use": {
+                  "declaration": "internal/plannext/chat.go:76",
+                  "at": "internal/plannext/chat.go:81",
+                  "expression": "doc"
+                }
+              }
+            }
+          },
+          "write_evidence": {
+            "word": "Context",
+            "target": "doc",
+            "value": "plans.ArchivedCard(s.root, s.id)",
+            "write_at": "internal/plannext/chat.go:77"
+          }
+        },
+        {
           "object": "internal/plannext/chat_test.go:14#wantChat",
           "result": "checked",
           "location": "internal/plannext/chat_test.go:14",
@@ -1038,6 +1721,66 @@
           "location": "internal/plannext/chat_test.go:14",
           "observation": "Сравнивает выдачу для чата с ожидаемыми этапами. Только эффект или ошибка без прикладного результата.",
           "check": "result"
+        },
+        {
+          "object": "internal/plannext/chat_test.go:14#wantChat",
+          "result": "checked",
+          "location": "internal/plannext/chat_test.go:16",
+          "observation": "Сравнивает выдачу для чата с ожидаемыми этапами.  Условная сверка слияния в evidence.go:295 освобождает временный каталог после проверки дерева.",
+          "check": "writes",
+          "object_comparison": {
+            "expected": [
+              "want",
+              "Chat"
+            ],
+            "actual": "got",
+            "actual_at": "internal/plannext/chat_test.go:16",
+            "proof": {
+              "expression": "got",
+              "words": [
+                {
+                  "word": "want",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/plannext/chat_test.go:16",
+                    "text": "Сравнивает выдачу для чата с ожидаемыми этапами.  Условная сверка слияния в evidence.go:295 освобождает временный каталог после проверки дерева.",
+                    "quote": "got, err := ChatProgress(root, sampleID)",
+                    "value": "got"
+                  }
+                },
+                {
+                  "word": "Chat",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/plannext/chat_test.go:16",
+                    "text": "Сравнивает выдачу для чата с ожидаемыми этапами.  Условная сверка слияния в evidence.go:295 освобождает временный каталог после проверки дерева.",
+                    "quote": "got, err := ChatProgress(root, sampleID)",
+                    "value": "got"
+                  }
+                }
+              ],
+              "assignment": {
+                "writes": [
+                  {
+                    "at": "internal/plannext/chat_test.go:16",
+                    "target": "got",
+                    "value": "ChatProgress(root, sampleID)"
+                  }
+                ],
+                "use": {
+                  "declaration": "internal/plannext/chat_test.go:14",
+                  "at": "internal/plannext/chat_test.go:17",
+                  "expression": "got"
+                }
+              }
+            }
+          },
+          "write_evidence": {
+            "word": "Chat",
+            "target": "got",
+            "value": "ChatProgress(root, sampleID)",
+            "write_at": "internal/plannext/chat_test.go:16"
+          }
         },
         {
           "object": "internal/plannext/chat_test.go:22#TestChatProgressIndependentStages",
@@ -2041,6 +2784,66 @@
           "check": "result"
         },
         {
+          "object": "internal/plannext/chatlink.go:30#FollowChat",
+          "result": "checked",
+          "location": "internal/plannext/chatlink.go:60",
+          "observation": "Записывает проект и задачу только владельцу нити. В WriteJSON внутренний файл заменяет путь через Rename в internal/chat/json.go:20.",
+          "check": "writes",
+          "object_comparison": {
+            "expected": [
+              "Follow",
+              "Chat"
+            ],
+            "actual": "path",
+            "actual_at": "internal/plannext/chatlink.go:60",
+            "proof": {
+              "expression": "path",
+              "words": [
+                {
+                  "word": "Follow",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/plannext/chatlink.go:60",
+                    "text": "Записывает проект и задачу только владельцу нити. В WriteJSON внутренний файл заменяет путь через Rename в internal/chat/json.go:20.",
+                    "quote": "path := ChatLinkPath(home, sid)",
+                    "value": "path"
+                  }
+                },
+                {
+                  "word": "Chat",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/plannext/chatlink.go:60",
+                    "text": "Записывает проект и задачу только владельцу нити. В WriteJSON внутренний файл заменяет путь через Rename в internal/chat/json.go:20.",
+                    "quote": "path := ChatLinkPath(home, sid)",
+                    "value": "path"
+                  }
+                }
+              ],
+              "assignment": {
+                "writes": [
+                  {
+                    "at": "internal/plannext/chatlink.go:60",
+                    "target": "path",
+                    "value": "ChatLinkPath(home, sid)"
+                  }
+                ],
+                "use": {
+                  "declaration": "internal/plannext/chatlink.go:30",
+                  "at": "internal/plannext/chatlink.go:64",
+                  "expression": "path"
+                }
+              }
+            }
+          },
+          "write_evidence": {
+            "word": "Chat",
+            "target": "path",
+            "value": "ChatLinkPath(home, sid)",
+            "write_at": "internal/plannext/chatlink.go:60"
+          }
+        },
+        {
           "object": "internal/plannext/chatlink_test.go:10#TestFollowChatOwner",
           "result": "checked",
           "location": "internal/plannext/chatlink_test.go:10",
@@ -2242,6 +3045,55 @@
           }
         },
         {
+          "object": "internal/plannext/decision.go:101#task.evaluate",
+          "result": "checked",
+          "location": "internal/plannext/decision.go:106",
+          "observation": "Возвращает решение с учётом остановки и состояния доски.  Условная сверка слияния в evidence.go:295 освобождает временный каталог после проверки дерева.",
+          "check": "writes",
+          "object_comparison": {
+            "expected": [
+              "evaluate"
+            ],
+            "actual": "r",
+            "actual_at": "internal/plannext/decision.go:106",
+            "proof": {
+              "expression": "r",
+              "words": [
+                {
+                  "word": "evaluate",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/plannext/decision.go:106",
+                    "text": "Возвращает решение с учётом остановки и состояния доски.  Условная сверка слияния в evidence.go:295 освобождает временный каталог после проверки дерева.",
+                    "quote": "r := transition(s.hold.State, s.hold.Code, s.hold.Message, s.hold.Resume)",
+                    "value": "r"
+                  }
+                }
+              ],
+              "assignment": {
+                "writes": [
+                  {
+                    "at": "internal/plannext/decision.go:106",
+                    "target": "r",
+                    "value": "transition(s.hold.State, s.hold.Code, s.hold.Message, s.hold.Resume)"
+                  }
+                ],
+                "use": {
+                  "declaration": "internal/plannext/decision.go:101",
+                  "at": "internal/plannext/decision.go:108",
+                  "expression": "r"
+                }
+              }
+            }
+          },
+          "write_evidence": {
+            "word": "evaluate",
+            "target": "r",
+            "value": "transition(s.hold.State, s.hold.Code, s.hold.Message, s.hold.Resume)",
+            "write_at": "internal/plannext/decision.go:106"
+          }
+        },
+        {
           "object": "internal/plannext/decision.go:117#task.stageResults",
           "result": "checked",
           "location": "internal/plannext/decision.go:117",
@@ -2317,6 +3169,66 @@
               "value": "results",
               "use_expression": "results[stage.Key]"
             }
+          }
+        },
+        {
+          "object": "internal/plannext/decision.go:117#task.stageResults",
+          "result": "checked",
+          "location": "internal/plannext/decision.go:123",
+          "observation": "Возвращает результаты по ключам с учётом зависимостей.  Условная сверка слияния в evidence.go:295 освобождает временный каталог после проверки дерева.",
+          "check": "writes",
+          "object_comparison": {
+            "expected": [
+              "stage",
+              "Results"
+            ],
+            "actual": "results",
+            "actual_at": "internal/plannext/decision.go:123",
+            "proof": {
+              "expression": "results",
+              "words": [
+                {
+                  "word": "stage",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/plannext/decision.go:123",
+                    "text": "Возвращает результаты по ключам с учётом зависимостей.  Условная сверка слияния в evidence.go:295 освобождает временный каталог после проверки дерева.",
+                    "quote": "results := make(map[string]outcome, len(stages))",
+                    "value": "results"
+                  }
+                },
+                {
+                  "word": "Results",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/plannext/decision.go:123",
+                    "text": "Возвращает результаты по ключам с учётом зависимостей.  Условная сверка слияния в evidence.go:295 освобождает временный каталог после проверки дерева.",
+                    "quote": "results := make(map[string]outcome, len(stages))",
+                    "value": "results"
+                  }
+                }
+              ],
+              "assignment": {
+                "writes": [
+                  {
+                    "at": "internal/plannext/decision.go:123",
+                    "target": "results",
+                    "value": "make(map[string]outcome, len(stages))"
+                  }
+                ],
+                "use": {
+                  "declaration": "internal/plannext/decision.go:117",
+                  "at": "internal/plannext/decision.go:163",
+                  "expression": "results"
+                }
+              }
+            }
+          },
+          "write_evidence": {
+            "word": "Results",
+            "target": "results",
+            "value": "make(map[string]outcome, len(stages))",
+            "write_at": "internal/plannext/decision.go:123"
           }
         },
         {
@@ -2465,6 +3377,55 @@
           }
         },
         {
+          "object": "internal/plannext/evidence.go:123#task.evidence",
+          "result": "checked",
+          "location": "internal/plannext/evidence.go:143",
+          "observation": "Возвращает исход сверки доказательств этапа.  Условная сверка слияния в evidence.go:295 освобождает временный каталог после проверки дерева.",
+          "check": "writes",
+          "object_comparison": {
+            "expected": [
+              "evidence"
+            ],
+            "actual": "r",
+            "actual_at": "internal/plannext/evidence.go:143",
+            "proof": {
+              "expression": "r",
+              "words": [
+                {
+                  "word": "evidence",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/plannext/evidence.go:143",
+                    "text": "Возвращает исход сверки доказательств этапа.  Условная сверка слияния в evidence.go:295 освобождает временный каталог после проверки дерева.",
+                    "quote": "r, ok := s.facts.Results[step.Key]",
+                    "value": "r"
+                  }
+                }
+              ],
+              "assignment": {
+                "writes": [
+                  {
+                    "at": "internal/plannext/evidence.go:143",
+                    "target": "r",
+                    "value": "s.facts.Results[step.Key]"
+                  }
+                ],
+                "use": {
+                  "declaration": "internal/plannext/evidence.go:123",
+                  "at": "internal/plannext/evidence.go:144",
+                  "expression": "r.Track"
+                }
+              }
+            }
+          },
+          "write_evidence": {
+            "word": "evidence",
+            "target": "r",
+            "value": "s.facts.Results[step.Key]",
+            "write_at": "internal/plannext/evidence.go:143"
+          }
+        },
+        {
           "object": "internal/plannext/evidence.go:496#task.exempt",
           "result": "checked",
           "location": "internal/plannext/evidence.go:496",
@@ -2480,6 +3441,49 @@
               "result": "checked"
             }
           ]
+        },
+        {
+          "object": "internal/plannext/evidence.go:496#task.exempt",
+          "result": "checked",
+          "location": "internal/plannext/evidence.go:497",
+          "observation": "Проверяет применимость исключения для автоматического этапа.",
+          "check": "result",
+          "object_comparison": {
+            "expected": [
+              "exempt"
+            ],
+            "actual": "step.Confirm == plans.ConfirmAuto && !operationTrace(step.Trace) && (trace.PlanException(s.ctx.Doc, step.Title, step.Key, step.Trace) || trace.PlanException(s.boardDoc, step.Title, step.Key, step.Trace))",
+            "actual_at": "internal/plannext/evidence.go:497",
+            "proof": {
+              "expression": "step.Confirm == plans.ConfirmAuto && !operationTrace(step.Trace) && (trace.PlanException(s.ctx.Doc, step.Title, step.Key, step.Trace) || trace.PlanException(s.boardDoc, step.Title, step.Key, step.Trace))",
+              "words": [
+                {
+                  "word": "exempt",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/plannext/evidence.go:497",
+                    "text": "Проверяет применимость исключения для автоматического этапа.",
+                    "quote": "return step.Confirm == plans.ConfirmAuto && !operationTrace(step.Trace) && (trace.PlanException(s.ctx.Doc, step.Title, step.Key, step.Trace) ||",
+                    "value": "step.Confirm"
+                  }
+                }
+              ],
+              "type": "bool"
+            }
+          },
+          "result_evidence": {
+            "word": "exempt",
+            "returned": "step.Confirm == plans.ConfirmAuto && !operationTrace(step.Trace) && (trace.PlanException(s.ctx.Doc, step.Title, step.Key, step.Trace) || trace.PlanException(s.boardDoc, step.Title, step.Key, step.Trace))",
+            "return_at": "internal/plannext/evidence.go:497",
+            "consumer": "evidence",
+            "consumer_at": "internal/plannext/evidence.go:129",
+            "flow": {
+              "caller": "internal/plannext/evidence.go:123",
+              "call_at": "internal/plannext/evidence.go:129",
+              "value": "",
+              "use_expression": "s.exempt(step)"
+            }
+          }
         },
         {
           "object": "internal/plannext/evidence.go:496#task.exempt",
@@ -2520,6 +3524,55 @@
           "check": "result"
         },
         {
+          "object": "internal/plannext/load.go:121#task.readBoard",
+          "result": "checked",
+          "location": "internal/plannext/load.go:153",
+          "observation": "Читает строку доски и сохраняет раздел в задаче. ",
+          "check": "writes",
+          "object_comparison": {
+            "expected": [
+              "Board"
+            ],
+            "actual": "accept",
+            "actual_at": "internal/plannext/load.go:153",
+            "proof": {
+              "expression": "s.accept",
+              "words": [
+                {
+                  "word": "Board",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/plannext/load.go:153",
+                    "text": "Читает строку доски и сохраняет раздел в задаче. ",
+                    "quote": "s.accept = accept.KindOf(title)",
+                    "value": "s.accept"
+                  }
+                }
+              ],
+              "assignment": {
+                "writes": [
+                  {
+                    "at": "internal/plannext/load.go:153",
+                    "target": "s.accept",
+                    "value": "accept.KindOf(title)"
+                  }
+                ],
+                "use": {
+                  "declaration": "internal/plannext/load.go:121",
+                  "at": "internal/plannext/load.go:154",
+                  "expression": "s.accept"
+                }
+              }
+            }
+          },
+          "write_evidence": {
+            "word": "Board",
+            "target": "s.accept",
+            "value": "accept.KindOf(title)",
+            "write_at": "internal/plannext/load.go:153"
+          }
+        },
+        {
           "object": "internal/plans/snapshot.go:107#ReadTask",
           "result": "checked",
           "location": "internal/plans/snapshot.go:107",
@@ -2542,6 +3595,49 @@
               "result": "checked"
             }
           ]
+        },
+        {
+          "object": "internal/plans/snapshot.go:107#ReadTask",
+          "result": "checked",
+          "location": "internal/plans/snapshot.go:138",
+          "observation": "Возвращает сохранённый снимок плана задачи.",
+          "check": "result",
+          "object_comparison": {
+            "expected": [
+              "Task"
+            ],
+            "actual": "s",
+            "actual_at": "internal/plans/snapshot.go:138",
+            "proof": {
+              "expression": "s",
+              "words": [
+                {
+                  "word": "Task",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/plans/snapshot.go:138",
+                    "text": "Возвращает сохранённый снимок плана задачи.",
+                    "quote": "return s, nil",
+                    "value": "s"
+                  }
+                }
+              ],
+              "type": "*Snapshot"
+            }
+          },
+          "result_evidence": {
+            "word": "Task",
+            "returned": "s",
+            "return_at": "internal/plans/snapshot.go:138",
+            "consumer": "TestPlanSnapshotRevisions",
+            "consumer_at": "internal/plans/snapshot_test.go:118",
+            "flow": {
+              "caller": "internal/plans/snapshot_test.go:71",
+              "call_at": "internal/plans/snapshot_test.go:114",
+              "value": "got",
+              "use_expression": "got.Current()"
+            }
+          }
         },
         {
           "object": "internal/plans/snapshot.go:107#ReadTask",
@@ -2889,9 +3985,124 @@
           ]
         },
         {
-          "object": "tools/dashboard/appplan.go:122#server.appChatPlan",
+          "object": "tools/agentctl/plannext.go:37#planRecord",
           "result": "checked",
-          "location": "tools/dashboard/appplan.go:122",
+          "location": "tools/agentctl/plannext.go:48",
+          "observation": "После записи результата и связи возвращает текст следующего шага.",
+          "check": "result",
+          "object_comparison": {
+            "expected": [
+              "plan",
+              "Record"
+            ],
+            "actual": "planNext",
+            "actual_at": "tools/agentctl/plannext.go:48",
+            "proof": {
+              "expression": "planNext(start, id, false)",
+              "words": [
+                {
+                  "word": "plan",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/plannext.go:48",
+                    "text": "После записи результата и связи возвращает текст следующего шага.",
+                    "quote": "return planNext(start, id, false)",
+                    "value": "planNext(start, id, false)"
+                  }
+                },
+                {
+                  "word": "Record",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/plannext.go:48",
+                    "text": "После записи результата и связи возвращает текст следующего шага.",
+                    "quote": "return planNext(start, id, false)",
+                    "value": "planNext(start, id, false)"
+                  }
+                }
+              ],
+              "type": "string"
+            }
+          },
+          "result_evidence": {
+            "word": "Record",
+            "returned": "planNext(start, id, false)",
+            "return_at": "tools/agentctl/plannext.go:48",
+            "consumer": "main",
+            "consumer_at": "tools/agentctl/main.go:739",
+            "facts": [
+              {
+                "location": "tools/agentctl/main.go:625",
+                "text": "Команда record сохраняет текст в msg. После break вывод в main.go:739.",
+                "quote": "msg, err = planRecord(*dir, pos[1], plannext.Result{StepKey: pos[2], Progress: *progress, Outcome: *outcome, Note: *note})"
+              }
+            ]
+          }
+        },
+        {
+          "object": "tools/agentctl/plannext.go:37#planRecord",
+          "result": "checked",
+          "location": "tools/agentctl/plannext.go:38",
+          "observation": "После записи результата и связи возвращает текст следующего шага. Record записывает результат, FollowChat обновляет привязку через WriteJSON.",
+          "check": "writes",
+          "object_comparison": {
+            "expected": [
+              "plan",
+              "Record"
+            ],
+            "actual": "root",
+            "actual_at": "tools/agentctl/plannext.go:38",
+            "proof": {
+              "expression": "root",
+              "words": [
+                {
+                  "word": "plan",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/plannext.go:38",
+                    "text": "После записи результата и связи возвращает текст следующего шага. Record записывает результат, FollowChat обновляет привязку через WriteJSON.",
+                    "quote": "root, err := findRoot(start)",
+                    "value": "root"
+                  }
+                },
+                {
+                  "word": "Record",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/agentctl/plannext.go:38",
+                    "text": "После записи результата и связи возвращает текст следующего шага. Record записывает результат, FollowChat обновляет привязку через WriteJSON.",
+                    "quote": "root, err := findRoot(start)",
+                    "value": "root"
+                  }
+                }
+              ],
+              "assignment": {
+                "writes": [
+                  {
+                    "at": "tools/agentctl/plannext.go:38",
+                    "target": "root",
+                    "value": "findRoot(start)"
+                  }
+                ],
+                "use": {
+                  "declaration": "tools/agentctl/plannext.go:37",
+                  "at": "tools/agentctl/plannext.go:42",
+                  "expression": "root"
+                }
+              }
+            }
+          },
+          "write_evidence": {
+            "word": "Record",
+            "target": "root",
+            "value": "findRoot(start)",
+            "write_at": "tools/agentctl/plannext.go:38"
+          }
+        },
+        {
+          "object": "tools/dashboard/appplan.go:125#server.appChatPlan",
+          "result": "checked",
+          "location": "tools/dashboard/appplan.go:125",
           "observation": "Отбирает список и шаблон для пульса управляемого чата.",
           "check": "meaning",
           "symbol": "appChatPlan",
@@ -2900,29 +4111,29 @@
               "word": "app",
               "meaning": "Клиент",
               "fact": "Отбирает список и шаблон для пульса управляемого чата.",
-              "location": "tools/dashboard/appplan.go:122",
+              "location": "tools/dashboard/appplan.go:125",
               "result": "checked"
             },
             {
               "word": "Chat",
               "meaning": "Чат",
               "fact": "Отбирает список и шаблон для пульса управляемого чата.",
-              "location": "tools/dashboard/appplan.go:122",
+              "location": "tools/dashboard/appplan.go:125",
               "result": "checked"
             },
             {
               "word": "Plan",
               "meaning": "План",
               "fact": "Отбирает список и шаблон для пульса управляемого чата.",
-              "location": "tools/dashboard/appplan.go:122",
+              "location": "tools/dashboard/appplan.go:125",
               "result": "checked"
             }
           ]
         },
         {
-          "object": "tools/dashboard/appplan.go:122#server.appChatPlan",
+          "object": "tools/dashboard/appplan.go:125#server.appChatPlan",
           "result": "checked",
-          "location": "tools/dashboard/appplan.go:126",
+          "location": "tools/dashboard/appplan.go:129",
           "observation": "Отбирает список и шаблон для пульса управляемого чата.",
           "check": "result",
           "object_comparison": {
@@ -2932,7 +4143,7 @@
               "Plan"
             ],
             "actual": "steps",
-            "actual_at": "tools/dashboard/appplan.go:126",
+            "actual_at": "tools/dashboard/appplan.go:129",
             "proof": {
               "expression": "steps",
               "words": [
@@ -2940,7 +4151,7 @@
                   "word": "app",
                   "role": "context",
                   "fact": {
-                    "location": "tools/dashboard/appplan.go:126",
+                    "location": "tools/dashboard/appplan.go:129",
                     "text": "Отбирает список и шаблон для пульса управляемого чата.",
                     "quote": "return steps, \"\"",
                     "value": "steps"
@@ -2950,7 +4161,7 @@
                   "word": "Chat",
                   "role": "context",
                   "fact": {
-                    "location": "tools/dashboard/appplan.go:126",
+                    "location": "tools/dashboard/appplan.go:129",
                     "text": "Отбирает список и шаблон для пульса управляемого чата.",
                     "quote": "return steps, \"\"",
                     "value": "steps"
@@ -2960,7 +4171,7 @@
                   "word": "Plan",
                   "role": "context",
                   "fact": {
-                    "location": "tools/dashboard/appplan.go:126",
+                    "location": "tools/dashboard/appplan.go:129",
                     "text": "Отбирает список и шаблон для пульса управляемого чата.",
                     "quote": "return steps, \"\"",
                     "value": "steps"
@@ -2973,7 +4184,7 @@
           "result_evidence": {
             "word": "Plan",
             "returned": "steps",
-            "return_at": "tools/dashboard/appplan.go:126",
+            "return_at": "tools/dashboard/appplan.go:129",
             "consumer": "TestChatRingClosedInOtherProject",
             "consumer_at": "tools/dashboard/boardplan_test.go:54",
             "flow": {
@@ -2982,6 +4193,77 @@
               "value": "got",
               "use_expression": "got[0].State"
             }
+          }
+        },
+        {
+          "object": "tools/dashboard/appplan.go:125#server.appChatPlan",
+          "result": "checked",
+          "location": "tools/dashboard/appplan.go:126",
+          "observation": "Отбирает список и шаблон для пульса управляемого чата. Если есть связь, boardChatPlan запускает обновление кэша в boardplan.go:70.",
+          "check": "writes",
+          "object_comparison": {
+            "expected": [
+              "app",
+              "Chat",
+              "Plan"
+            ],
+            "actual": "native",
+            "actual_at": "tools/dashboard/appplan.go:126",
+            "proof": {
+              "expression": "native",
+              "words": [
+                {
+                  "word": "app",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/appplan.go:126",
+                    "text": "Отбирает список и шаблон для пульса управляемого чата. Если есть связь, boardChatPlan запускает обновление кэша в boardplan.go:70.",
+                    "quote": "native, nativeAt := s.appPlanRead(sid)",
+                    "value": "native"
+                  }
+                },
+                {
+                  "word": "Chat",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/appplan.go:126",
+                    "text": "Отбирает список и шаблон для пульса управляемого чата. Если есть связь, boardChatPlan запускает обновление кэша в boardplan.go:70.",
+                    "quote": "native, nativeAt := s.appPlanRead(sid)",
+                    "value": "native"
+                  }
+                },
+                {
+                  "word": "Plan",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/appplan.go:126",
+                    "text": "Отбирает список и шаблон для пульса управляемого чата. Если есть связь, boardChatPlan запускает обновление кэша в boardplan.go:70.",
+                    "quote": "native, nativeAt := s.appPlanRead(sid)",
+                    "value": "native"
+                  }
+                }
+              ],
+              "assignment": {
+                "writes": [
+                  {
+                    "at": "tools/dashboard/appplan.go:126",
+                    "target": "native",
+                    "value": "s.appPlanRead(sid)"
+                  }
+                ],
+                "use": {
+                  "declaration": "tools/dashboard/appplan.go:125",
+                  "at": "tools/dashboard/appplan.go:135",
+                  "expression": "native"
+                }
+              }
+            }
+          },
+          "write_evidence": {
+            "word": "Plan",
+            "target": "native",
+            "value": "s.appPlanRead(sid)",
+            "write_at": "tools/dashboard/appplan.go:126"
           }
         },
         {
@@ -3071,13 +4353,84 @@
             "returned": "s.ringSteps(root, link.Task)",
             "return_at": "tools/dashboard/boardplan.go:46",
             "consumer": "appChatPlan",
-            "consumer_at": "tools/dashboard/appplan.go:126",
+            "consumer_at": "tools/dashboard/appplan.go:129",
             "flow": {
-              "caller": "tools/dashboard/appplan.go:122",
-              "call_at": "tools/dashboard/appplan.go:125",
+              "caller": "tools/dashboard/appplan.go:125",
+              "call_at": "tools/dashboard/appplan.go:128",
               "value": "steps",
               "use_expression": "steps"
             }
+          }
+        },
+        {
+          "object": "tools/dashboard/boardplan.go:19#server.boardChatPlan",
+          "result": "checked",
+          "location": "tools/dashboard/boardplan.go:20",
+          "observation": "Выбирает этапы связанной задачи по владельцу и временам планов. При совпадении нити и проекта ringSteps обновляет кэш.",
+          "check": "writes",
+          "object_comparison": {
+            "expected": [
+              "board",
+              "Chat",
+              "Plan"
+            ],
+            "actual": "data",
+            "actual_at": "tools/dashboard/boardplan.go:20",
+            "proof": {
+              "expression": "data",
+              "words": [
+                {
+                  "word": "board",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/boardplan.go:20",
+                    "text": "Выбирает этапы связанной задачи по владельцу и временам планов. При совпадении нити и проекта ringSteps обновляет кэш.",
+                    "quote": "data, at, err := readPlanData(plannext.ChatLinkPath(s.cfg.Home, sid))",
+                    "value": "data"
+                  }
+                },
+                {
+                  "word": "Chat",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/boardplan.go:20",
+                    "text": "Выбирает этапы связанной задачи по владельцу и временам планов. При совпадении нити и проекта ringSteps обновляет кэш.",
+                    "quote": "data, at, err := readPlanData(plannext.ChatLinkPath(s.cfg.Home, sid))",
+                    "value": "data"
+                  }
+                },
+                {
+                  "word": "Plan",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/boardplan.go:20",
+                    "text": "Выбирает этапы связанной задачи по владельцу и временам планов. При совпадении нити и проекта ringSteps обновляет кэш.",
+                    "quote": "data, at, err := readPlanData(plannext.ChatLinkPath(s.cfg.Home, sid))",
+                    "value": "data"
+                  }
+                }
+              ],
+              "assignment": {
+                "writes": [
+                  {
+                    "at": "tools/dashboard/boardplan.go:20",
+                    "target": "data",
+                    "value": "readPlanData(plannext.ChatLinkPath(s.cfg.Home, sid))"
+                  }
+                ],
+                "use": {
+                  "declaration": "tools/dashboard/boardplan.go:19",
+                  "at": "tools/dashboard/boardplan.go:39",
+                  "expression": "data"
+                }
+              }
+            }
+          },
+          "write_evidence": {
+            "word": "Plan",
+            "target": "data",
+            "value": "readPlanData(plannext.ChatLinkPath(s.cfg.Home, sid))",
+            "write_at": "tools/dashboard/boardplan.go:20"
           }
         },
         {
@@ -3250,6 +4603,66 @@
           "check": "result"
         },
         {
+          "object": "tools/dashboard/boardplan.go:89#server.refreshRing",
+          "result": "checked",
+          "location": "tools/dashboard/boardplan.go:99",
+          "observation": "Заменяет этапы в кэше и уведомляет ожидающие вкладки. Список публикуется под замком и читается после сигнала в boardplan.go:78.",
+          "check": "writes",
+          "object_comparison": {
+            "expected": [
+              "refresh",
+              "Ring"
+            ],
+            "actual": "items",
+            "actual_at": "tools/dashboard/boardplan.go:99",
+            "proof": {
+              "expression": "items",
+              "words": [
+                {
+                  "word": "refresh",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/boardplan.go:99",
+                    "text": "Заменяет этапы в кэше и уведомляет ожидающие вкладки. Список публикуется под замком и читается после сигнала в boardplan.go:78.",
+                    "quote": "items = append(items, planItem{Text: step.Text, State: step.State})",
+                    "value": "items"
+                  }
+                },
+                {
+                  "word": "Ring",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/boardplan.go:99",
+                    "text": "Заменяет этапы в кэше и уведомляет ожидающие вкладки. Список публикуется под замком и читается после сигнала в boardplan.go:78.",
+                    "quote": "items = append(items, planItem{Text: step.Text, State: step.State})",
+                    "value": "items"
+                  }
+                }
+              ],
+              "assignment": {
+                "writes": [
+                  {
+                    "at": "tools/dashboard/boardplan.go:99",
+                    "target": "items",
+                    "value": "append(items, planItem{Text: step.Text, State: step.State})"
+                  }
+                ],
+                "use": {
+                  "declaration": "tools/dashboard/boardplan.go:89",
+                  "at": "tools/dashboard/boardplan.go:103",
+                  "expression": "items"
+                }
+              }
+            }
+          },
+          "write_evidence": {
+            "word": "Ring",
+            "target": "items",
+            "value": "append(items, planItem{Text: step.Text, State: step.State})",
+            "write_at": "tools/dashboard/boardplan.go:99"
+          }
+        },
+        {
           "object": "tools/dashboard/boardplan_test.go:13#TestChatRingClosedInOtherProject",
           "result": "checked",
           "location": "tools/dashboard/boardplan_test.go:13",
@@ -3314,6 +4727,121 @@
           "location": "tools/dashboard/boardplan_test.go:13",
           "observation": "Проверяет возврат архивного состояния соседнего проекта в кольцо. Только эффект или ошибка без прикладного результата.",
           "check": "result"
+        },
+        {
+          "object": "tools/dashboard/boardplan_test.go:13#TestChatRingClosedInOtherProject",
+          "result": "checked",
+          "location": "tools/dashboard/boardplan_test.go:14",
+          "observation": "Проверяет возврат архивного состояния соседнего проекта в кольцо. В каталоге mkProject создаёт файл доски в projects_test.go:18.",
+          "check": "writes",
+          "object_comparison": {
+            "expected": [
+              "Test",
+              "Chat",
+              "Ring",
+              "Closed",
+              "In",
+              "Other",
+              "Project"
+            ],
+            "actual": "home",
+            "actual_at": "tools/dashboard/boardplan_test.go:14",
+            "proof": {
+              "expression": "home",
+              "words": [
+                {
+                  "word": "Test",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/boardplan_test.go:14",
+                    "text": "Проверяет возврат архивного состояния соседнего проекта в кольцо. В каталоге mkProject создаёт файл доски в projects_test.go:18.",
+                    "quote": "home := t.TempDir()",
+                    "value": "home"
+                  }
+                },
+                {
+                  "word": "Chat",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/boardplan_test.go:14",
+                    "text": "Проверяет возврат архивного состояния соседнего проекта в кольцо. В каталоге mkProject создаёт файл доски в projects_test.go:18.",
+                    "quote": "home := t.TempDir()",
+                    "value": "home"
+                  }
+                },
+                {
+                  "word": "Ring",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/boardplan_test.go:14",
+                    "text": "Проверяет возврат архивного состояния соседнего проекта в кольцо. В каталоге mkProject создаёт файл доски в projects_test.go:18.",
+                    "quote": "home := t.TempDir()",
+                    "value": "home"
+                  }
+                },
+                {
+                  "word": "Closed",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/boardplan_test.go:14",
+                    "text": "Проверяет возврат архивного состояния соседнего проекта в кольцо. В каталоге mkProject создаёт файл доски в projects_test.go:18.",
+                    "quote": "home := t.TempDir()",
+                    "value": "home"
+                  }
+                },
+                {
+                  "word": "In",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/boardplan_test.go:14",
+                    "text": "Проверяет возврат архивного состояния соседнего проекта в кольцо. В каталоге mkProject создаёт файл доски в projects_test.go:18.",
+                    "quote": "home := t.TempDir()",
+                    "value": "home"
+                  }
+                },
+                {
+                  "word": "Other",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/boardplan_test.go:14",
+                    "text": "Проверяет возврат архивного состояния соседнего проекта в кольцо. В каталоге mkProject создаёт файл доски в projects_test.go:18.",
+                    "quote": "home := t.TempDir()",
+                    "value": "home"
+                  }
+                },
+                {
+                  "word": "Project",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/boardplan_test.go:14",
+                    "text": "Проверяет возврат архивного состояния соседнего проекта в кольцо. В каталоге mkProject создаёт файл доски в projects_test.go:18.",
+                    "quote": "home := t.TempDir()",
+                    "value": "home"
+                  }
+                }
+              ],
+              "assignment": {
+                "writes": [
+                  {
+                    "at": "tools/dashboard/boardplan_test.go:14",
+                    "target": "home",
+                    "value": "t.TempDir()"
+                  }
+                ],
+                "use": {
+                  "declaration": "tools/dashboard/boardplan_test.go:13",
+                  "at": "tools/dashboard/boardplan_test.go:15",
+                  "expression": "home"
+                }
+              }
+            }
+          },
+          "write_evidence": {
+            "word": "Project",
+            "target": "home",
+            "value": "t.TempDir()",
+            "write_at": "tools/dashboard/boardplan_test.go:14"
+          }
         },
         {
           "object": "tools/shipctl/codex.go:15#bindCodexStart",
@@ -3412,310 +4940,374 @@
           }
         },
         {
-          "object": "internal/plannext/chat.go:14#ChatProgress",
-          "result": "pending",
-          "location": "internal/plannext/chat.go:14",
-          "observation": "Возвращает состояния этапов для кольца чата. При каких входах stageResults дойдёт до удаления временного каталога проверки слияния?",
-          "check": "writes",
-          "kind": "flow",
-          "facts": {
-            "question": [
-              {
-                "location": "internal/plannext/chat.go:37",
-                "text": "При каких входах stageResults дойдёт до удаления временного каталога проверки слияния?",
-                "value": "stageResults"
-              }
-            ]
-          },
-          "heading": "### Область проверки"
-        },
-        {
-          "object": "internal/plannext/chat.go:76#task.archivedChatContext",
-          "result": "pending",
-          "location": "internal/plannext/chat.go:76",
-          "observation": "Восстанавливает пути и карточку в контексте архивной задачи для чата. Как подтвердить чтение boardDoc тем же экземпляром при проверке исключения?",
-          "check": "writes",
-          "kind": "flow",
-          "facts": {
-            "question": [
-              {
-                "location": "internal/plannext/chat.go:81",
-                "text": "Как подтвердить чтение boardDoc тем же экземпляром при проверке исключения?",
-                "value": "boardDoc"
-              }
-            ]
-          },
-          "heading": "### Область проверки"
-        },
-        {
-          "object": "internal/plannext/chat_test.go:14#wantChat",
-          "result": "pending",
-          "location": "internal/plannext/chat_test.go:14",
-          "observation": "Сравнивает выдачу для чата с ожидаемыми этапами. Когда ChatProgress в этой фикстуре запускает проверку дерева с временным каталогом?",
-          "check": "writes",
-          "kind": "flow",
-          "facts": {
-            "question": [
-              {
-                "location": "internal/plannext/chat_test.go:16",
-                "text": "Когда ChatProgress в этой фикстуре запускает проверку дерева с временным каталогом?",
-                "value": "ChatProgress"
-              }
-            ]
-          },
-          "heading": "### Область проверки"
-        },
-        {
-          "object": "internal/plannext/chatlink.go:30#FollowChat",
-          "result": "pending",
-          "location": "internal/plannext/chatlink.go:30",
-          "observation": "Записывает проект и задачу только владельцу нити. Как за вызовом WriteJSON проследить подмену файла связи через временный файл?",
-          "check": "writes",
-          "kind": "flow",
-          "facts": {
-            "question": [
-              {
-                "location": "internal/plannext/chatlink.go:64",
-                "text": "Как за вызовом WriteJSON проследить подмену файла связи через временный файл?",
-                "value": "WriteJSON"
-              }
-            ]
-          },
-          "heading": "### Область проверки"
-        },
-        {
-          "object": "internal/plannext/decision.go:101#task.evaluate",
-          "result": "pending",
-          "location": "internal/plannext/decision.go:101",
-          "observation": "Возвращает решение с учётом остановки и состояния доски. Какие этапы stageResults доходят до побочного эффекта проверки слияния?",
-          "check": "writes",
-          "kind": "flow",
-          "facts": {
-            "question": [
-              {
-                "location": "internal/plannext/decision.go:114",
-                "text": "Какие этапы stageResults доходят до побочного эффекта проверки слияния?",
-                "value": "stageResults"
-              }
-            ]
-          },
-          "heading": "### Область проверки"
-        },
-        {
-          "object": "internal/plannext/decision.go:117#task.stageResults",
-          "result": "pending",
-          "location": "internal/plannext/decision.go:117",
-          "observation": "Возвращает результаты по ключам с учётом зависимостей. На каком наборе зависимостей step доходит до вызова проверки дерева слияния?",
-          "check": "writes",
-          "kind": "flow",
-          "facts": {
-            "question": [
-              {
-                "location": "internal/plannext/decision.go:153",
-                "text": "На каком наборе зависимостей step доходит до вызова проверки дерева слияния?",
-                "value": "step"
-              }
-            ]
-          },
-          "heading": "### Область проверки"
-        },
-        {
-          "object": "internal/plannext/evidence.go:123#task.evidence",
-          "result": "pending",
-          "location": "internal/plannext/evidence.go:123",
-          "observation": "Возвращает исход сверки доказательств этапа. При каких данных rehearsalEvidence создаёт и удаляет каталог сверки?",
-          "check": "writes",
-          "kind": "flow",
-          "facts": {
-            "question": [
-              {
-                "location": "internal/plannext/evidence.go:158",
-                "text": "При каких данных rehearsalEvidence создаёт и удаляет каталог сверки?",
-                "value": "rehearsalEvidence"
-              }
-            ]
-          },
-          "heading": "### Область проверки"
-        },
-        {
-          "object": "internal/plannext/evidence.go:496#task.exempt",
-          "result": "pending",
-          "location": "internal/plannext/evidence.go:496",
-          "observation": "Проверяет применимость исключения для автоматического этапа. Какое полное условие с PlanException получает потребитель после правки архива?",
-          "check": "result",
-          "kind": "flow",
-          "facts": {
-            "question": [
-              {
-                "location": "internal/plannext/evidence.go:497",
-                "text": "Какое полное условие с PlanException получает потребитель после правки архива?",
-                "value": "PlanException"
-              }
-            ]
-          },
-          "heading": "### Область проверки"
-        },
-        {
-          "object": "internal/plannext/load.go:121#task.readBoard",
-          "result": "pending",
-          "location": "internal/plannext/load.go:121",
-          "observation": "Читает строку доски и сохраняет раздел в задаче. Как проследить чтение section у того же экземпляра после выхода из readBoard?",
-          "check": "writes",
-          "kind": "flow",
-          "facts": {
-            "question": [
-              {
-                "location": "internal/plannext/load.go:151",
-                "text": "Как проследить чтение section у того же экземпляра после выхода из readBoard?",
-                "value": "section"
-              }
-            ]
-          },
-          "heading": "### Область проверки"
-        },
-        {
-          "object": "internal/plans/snapshot.go:107#ReadTask",
-          "result": "pending",
-          "location": "internal/plans/snapshot.go:107",
-          "observation": "Возвращает сохранённый снимок плана задачи. Какое чтение снимка s подтвердит использование всех редакций у потребителя?",
-          "check": "result",
-          "kind": "flow",
-          "facts": {
-            "question": [
-              {
-                "location": "internal/plans/snapshot.go:138",
-                "text": "Какое чтение снимка s подтвердит использование всех редакций у потребителя?",
-                "value": "s"
-              }
-            ]
-          },
-          "heading": "### Область проверки"
-        },
-        {
-          "object": "tools/agentctl/plannext.go:37#planRecord",
-          "result": "pending",
-          "location": "tools/agentctl/plannext.go:37",
-          "observation": "После записи результата и связи возвращает текст следующего шага. Какое использование текста planNext у вызывающего сохраняется до печати?",
-          "check": "result",
-          "kind": "flow",
-          "facts": {
-            "question": [
-              {
-                "location": "tools/agentctl/plannext.go:48",
-                "text": "Какое использование текста planNext у вызывающего сохраняется до печати?",
-                "value": "planNext"
-              }
-            ]
-          },
-          "heading": "### Область проверки"
-        },
-        {
-          "object": "tools/agentctl/plannext.go:37#planRecord",
-          "result": "pending",
-          "location": "tools/agentctl/plannext.go:37",
-          "observation": "После записи результата и связи возвращает текст следующего шага. Какая запись остаётся после Record при сбое привязки?",
-          "check": "writes",
-          "kind": "flow",
-          "facts": {
-            "question": [
-              {
-                "location": "tools/agentctl/plannext.go:42",
-                "text": "Какая запись остаётся после Record при сбое привязки?",
-                "value": "Record"
-              }
-            ]
-          },
-          "heading": "### Область проверки"
-        },
-        {
-          "object": "tools/dashboard/appplan.go:122#server.appChatPlan",
-          "result": "pending",
-          "location": "tools/dashboard/appplan.go:122",
-          "observation": "Отбирает список и шаблон для пульса управляемого чата. В каких случаях boardChatPlan обновляет кэш после пустого события?",
-          "check": "writes",
-          "kind": "flow",
-          "facts": {
-            "question": [
-              {
-                "location": "tools/dashboard/appplan.go:125",
-                "text": "В каких случаях boardChatPlan обновляет кэш после пустого события?",
-                "value": "boardChatPlan"
-              }
-            ]
-          },
-          "heading": "### Область проверки"
-        },
-        {
-          "object": "tools/dashboard/boardplan.go:19#server.boardChatPlan",
-          "result": "pending",
-          "location": "tools/dashboard/boardplan.go:19",
-          "observation": "Выбирает этапы связанной задачи по владельцу и временам планов. Как связать вызов ringSteps с публикацией результата в кэше для одного ключа?",
-          "check": "writes",
-          "kind": "flow",
-          "facts": {
-            "question": [
-              {
-                "location": "tools/dashboard/boardplan.go:46",
-                "text": "Как связать вызов ringSteps с публикацией результата в кэше для одного ключа?",
-                "value": "ringSteps"
-              }
-            ]
-          },
-          "heading": "### Область проверки"
-        },
-        {
-          "object": "tools/dashboard/boardplan.go:89#server.refreshRing",
-          "result": "pending",
-          "location": "tools/dashboard/boardplan.go:89",
-          "observation": "Заменяет этапы в кэше и уведомляет ожидающие вкладки. Как подтвердить чтение items у того же экземпляра после пробуждения по каналу?",
-          "check": "writes",
-          "kind": "flow",
-          "facts": {
-            "question": [
-              {
-                "location": "tools/dashboard/boardplan.go:103",
-                "text": "Как подтвердить чтение items у того же экземпляра после пробуждения по каналу?",
-                "value": "items"
-              }
-            ]
-          },
-          "heading": "### Область проверки"
-        },
-        {
-          "object": "tools/dashboard/boardplan_test.go:13#TestChatRingClosedInOtherProject",
-          "result": "pending",
-          "location": "tools/dashboard/boardplan_test.go:13",
-          "observation": "Проверяет возврат архивного состояния соседнего проекта в кольцо. Как от записи mkProject проследить файл доски до повторного чтения связанного чата?",
-          "check": "writes",
-          "kind": "flow",
-          "facts": {
-            "question": [
-              {
-                "location": "tools/dashboard/boardplan_test.go:16",
-                "text": "Как от записи mkProject проследить файл доски до повторного чтения связанного чата?",
-                "value": "mkProject"
-              }
-            ]
-          },
-          "heading": "### Область проверки"
-        },
-        {
           "object": "tools/shipctl/codex.go:15#bindCodexStart",
-          "result": "pending",
-          "location": "tools/shipctl/codex.go:15",
-          "observation": "При запуске связывает нить и возвращает подтверждение продолжения. Как проследить запись FollowChat до конечного файла при ошибке последующей команды bind?",
+          "result": "checked",
+          "location": "tools/shipctl/codex.go:20",
+          "observation": "При запуске связывает нить и возвращает подтверждение продолжения. Для владельца FollowChat сохраняет связь ещё до вызова codex bind.",
           "check": "writes",
-          "kind": "flow",
-          "facts": {
-            "question": [
-              {
-                "location": "tools/shipctl/codex.go:21",
-                "text": "Как проследить запись FollowChat до конечного файла при ошибке последующей команды bind?",
-                "value": "FollowChat"
+          "object_comparison": {
+            "expected": [
+              "bind",
+              "Codex",
+              "Start"
+            ],
+            "actual": "id",
+            "actual_at": "tools/shipctl/codex.go:20",
+            "proof": {
+              "expression": "id",
+              "words": [
+                {
+                  "word": "bind",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/shipctl/codex.go:20",
+                    "text": "При запуске связывает нить и возвращает подтверждение продолжения. Для владельца FollowChat сохраняет связь ещё до вызова codex bind.",
+                    "quote": "id = strings.ToUpper(id)",
+                    "value": "id"
+                  }
+                },
+                {
+                  "word": "Codex",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/shipctl/codex.go:20",
+                    "text": "При запуске связывает нить и возвращает подтверждение продолжения. Для владельца FollowChat сохраняет связь ещё до вызова codex bind.",
+                    "quote": "id = strings.ToUpper(id)",
+                    "value": "id"
+                  }
+                },
+                {
+                  "word": "Start",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/shipctl/codex.go:20",
+                    "text": "При запуске связывает нить и возвращает подтверждение продолжения. Для владельца FollowChat сохраняет связь ещё до вызова codex bind.",
+                    "quote": "id = strings.ToUpper(id)",
+                    "value": "id"
+                  }
+                }
+              ],
+              "assignment": {
+                "writes": [
+                  {
+                    "at": "tools/shipctl/codex.go:20",
+                    "target": "id",
+                    "value": "strings.ToUpper(id)"
+                  }
+                ],
+                "use": {
+                  "declaration": "tools/shipctl/codex.go:15",
+                  "at": "tools/shipctl/codex.go:21",
+                  "expression": "id"
+                }
               }
-            ]
+            }
           },
-          "heading": "### Область проверки"
+          "write_evidence": {
+            "word": "Start",
+            "target": "id",
+            "value": "strings.ToUpper(id)",
+            "write_at": "tools/shipctl/codex.go:20"
+          }
+        },
+        {
+          "object": "internal/plannext/load.go:270#task.readMergedTree",
+          "result": "checked",
+          "location": "internal/plannext/load.go:270",
+          "observation": "Читает голову и состав слитого дерева для задачи.",
+          "check": "meaning",
+          "symbol": "readMergedTree",
+          "word_checks": [
+            {
+              "word": "read",
+              "meaning": "Читать",
+              "fact": "Читает голову и состав слитого дерева для задачи.",
+              "location": "internal/plannext/load.go:270",
+              "result": "checked"
+            },
+            {
+              "word": "Merged",
+              "meaning": "Слитое",
+              "fact": "Читает голову и состав слитого дерева для задачи.",
+              "location": "internal/plannext/load.go:270",
+              "result": "checked"
+            },
+            {
+              "word": "Tree",
+              "meaning": "Дерево",
+              "fact": "Читает голову и состав слитого дерева для задачи.",
+              "location": "internal/plannext/load.go:270",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/plannext/load.go:270#task.readMergedTree",
+          "result": "not_applicable",
+          "location": "internal/plannext/load.go:270",
+          "observation": "Читает голову и состав слитого дерева для задачи.",
+          "check": "result"
+        },
+        {
+          "object": "internal/plannext/load.go:270#task.readMergedTree",
+          "result": "checked",
+          "location": "internal/plannext/load.go:271",
+          "observation": "Читает голову и состав слитого дерева для задачи. ",
+          "check": "writes",
+          "object_comparison": {
+            "expected": [
+              "Merged",
+              "Tree"
+            ],
+            "actual": "shas",
+            "actual_at": "internal/plannext/load.go:271",
+            "proof": {
+              "expression": "shas",
+              "words": [
+                {
+                  "word": "Merged",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/plannext/load.go:271",
+                    "text": "Читает голову и состав слитого дерева для задачи. ",
+                    "quote": "shas := taskform.LatestMergedShas(s.boardDoc)",
+                    "value": "shas"
+                  }
+                },
+                {
+                  "word": "Tree",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/plannext/load.go:271",
+                    "text": "Читает голову и состав слитого дерева для задачи. ",
+                    "quote": "shas := taskform.LatestMergedShas(s.boardDoc)",
+                    "value": "shas"
+                  }
+                }
+              ],
+              "assignment": {
+                "writes": [
+                  {
+                    "at": "internal/plannext/load.go:271",
+                    "target": "shas",
+                    "value": "taskform.LatestMergedShas(s.boardDoc)"
+                  }
+                ],
+                "use": {
+                  "declaration": "internal/plannext/load.go:270",
+                  "at": "internal/plannext/load.go:288",
+                  "expression": "shas"
+                }
+              }
+            }
+          },
+          "write_evidence": {
+            "word": "Tree",
+            "target": "shas",
+            "value": "taskform.LatestMergedShas(s.boardDoc)",
+            "write_at": "internal/plannext/load.go:271"
+          }
+        },
+        {
+          "object": "internal/plannext/load.go:391#task.readMergedPaths",
+          "result": "checked",
+          "location": "internal/plannext/load.go:391",
+          "observation": "Читает пути итогового изменения в сданной серии.",
+          "check": "meaning",
+          "symbol": "readMergedPaths",
+          "word_checks": [
+            {
+              "word": "read",
+              "meaning": "Читать",
+              "fact": "Читает пути итогового изменения в сданной серии.",
+              "location": "internal/plannext/load.go:391",
+              "result": "checked"
+            },
+            {
+              "word": "Merged",
+              "meaning": "Слитые",
+              "fact": "Читает пути итогового изменения в сданной серии.",
+              "location": "internal/plannext/load.go:391",
+              "result": "checked"
+            },
+            {
+              "word": "Paths",
+              "meaning": "Пути",
+              "fact": "Читает пути итогового изменения в сданной серии.",
+              "location": "internal/plannext/load.go:391",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "internal/plannext/load.go:391#task.readMergedPaths",
+          "result": "not_applicable",
+          "location": "internal/plannext/load.go:391",
+          "observation": "Читает пути итогового изменения в сданной серии.",
+          "check": "result"
+        },
+        {
+          "object": "internal/plannext/load.go:391#task.readMergedPaths",
+          "result": "checked",
+          "location": "internal/plannext/load.go:396",
+          "observation": "Читает пути итогового изменения в сданной серии. Пути передаются в s.paths, известность отражается в s.diffKnown.",
+          "check": "writes",
+          "object_comparison": {
+            "expected": [
+              "Merged",
+              "Paths"
+            ],
+            "actual": "raw",
+            "actual_at": "internal/plannext/load.go:396",
+            "proof": {
+              "expression": "raw",
+              "words": [
+                {
+                  "word": "Merged",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/plannext/load.go:396",
+                    "text": "Читает пути итогового изменения в сданной серии. Пути передаются в s.paths, известность отражается в s.diffKnown.",
+                    "quote": "raw, err := git(s.root, \"diff\", \"--no-ext-diff\", \"--name-only\", \"-z\", base, shas[0], \"--\")",
+                    "value": "raw"
+                  }
+                },
+                {
+                  "word": "Paths",
+                  "role": "context",
+                  "fact": {
+                    "location": "internal/plannext/load.go:396",
+                    "text": "Читает пути итогового изменения в сданной серии. Пути передаются в s.paths, известность отражается в s.diffKnown.",
+                    "quote": "raw, err := git(s.root, \"diff\", \"--no-ext-diff\", \"--name-only\", \"-z\", base, shas[0], \"--\")",
+                    "value": "raw"
+                  }
+                }
+              ],
+              "assignment": {
+                "writes": [
+                  {
+                    "at": "internal/plannext/load.go:396",
+                    "target": "raw",
+                    "value": "git(s.root, \"diff\", \"--no-ext-diff\", \"--name-only\", \"-z\", base, shas[0], \"--\")"
+                  }
+                ],
+                "use": {
+                  "declaration": "internal/plannext/load.go:391",
+                  "at": "internal/plannext/load.go:398",
+                  "expression": "raw"
+                }
+              }
+            }
+          },
+          "write_evidence": {
+            "word": "Paths",
+            "target": "raw",
+            "value": "git(s.root, \"diff\", \"--no-ext-diff\", \"--name-only\", \"-z\", base, shas[0], \"--\")",
+            "write_at": "internal/plannext/load.go:396"
+          }
+        },
+        {
+          "object": "tools/dashboard/appplan.go:94#server.appPlanRead",
+          "result": "checked",
+          "location": "tools/dashboard/appplan.go:94",
+          "observation": "Приводит план Codex к списку пунктов и времени изменения.",
+          "check": "meaning",
+          "symbol": "appPlanRead",
+          "word_checks": [
+            {
+              "word": "app",
+              "meaning": "Клиент",
+              "fact": "Приводит план Codex к списку пунктов и времени изменения.",
+              "location": "tools/dashboard/appplan.go:94",
+              "result": "checked"
+            },
+            {
+              "word": "Plan",
+              "meaning": "План",
+              "fact": "Приводит план Codex к списку пунктов и времени изменения.",
+              "location": "tools/dashboard/appplan.go:94",
+              "result": "checked"
+            },
+            {
+              "word": "Read",
+              "meaning": "Читать",
+              "fact": "Приводит план Codex к списку пунктов и времени изменения.",
+              "location": "tools/dashboard/appplan.go:94",
+              "result": "checked"
+            }
+          ]
+        },
+        {
+          "object": "tools/dashboard/appplan.go:94#server.appPlanRead",
+          "result": "not_applicable",
+          "location": "tools/dashboard/appplan.go:94",
+          "observation": "Приводит план Codex к списку пунктов и времени изменения.",
+          "check": "writes"
+        },
+        {
+          "object": "tools/dashboard/appplan.go:94#server.appPlanRead",
+          "result": "checked",
+          "location": "tools/dashboard/appplan.go:122",
+          "observation": "Приводит план Codex к списку пунктов и времени изменения.",
+          "check": "result",
+          "object_comparison": {
+            "expected": [
+              "app",
+              "Plan",
+              "Read"
+            ],
+            "actual": "out",
+            "actual_at": "tools/dashboard/appplan.go:122",
+            "proof": {
+              "expression": "out",
+              "words": [
+                {
+                  "word": "app",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/appplan.go:122",
+                    "text": "Приводит план Codex к списку пунктов и времени изменения.",
+                    "quote": "return out, at",
+                    "value": "out"
+                  }
+                },
+                {
+                  "word": "Plan",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/appplan.go:122",
+                    "text": "Приводит план Codex к списку пунктов и времени изменения.",
+                    "quote": "return out, at",
+                    "value": "out"
+                  }
+                },
+                {
+                  "word": "Read",
+                  "role": "context",
+                  "fact": {
+                    "location": "tools/dashboard/appplan.go:122",
+                    "text": "Приводит план Codex к списку пунктов и времени изменения.",
+                    "quote": "return out, at",
+                    "value": "out"
+                  }
+                }
+              ],
+              "type": "[]planItem"
+            }
+          },
+          "result_evidence": {
+            "word": "Read",
+            "returned": "out",
+            "return_at": "tools/dashboard/appplan.go:122",
+            "consumer": "appChatPlan",
+            "consumer_at": "tools/dashboard/appplan.go:135",
+            "flow": {
+              "caller": "tools/dashboard/appplan.go:125",
+              "call_at": "tools/dashboard/appplan.go:126",
+              "value": "native",
+              "use_expression": "native"
+            }
+          }
         }
       ]
     },
@@ -3861,27 +5453,86 @@
       "source": "common-style",
       "text": "- **STYLE-011.** Выбирай структуру, в которой видны основной путь и условия отказа.\n  Уплотнение выражений не должно скрывать порядок действий или обработку\n  ошибки. Удаляй недостижимый код и остатки прежнего решения.\n  По коду должно быть видно, в каком порядке выполняются вызовы, где операция\n  возвращает результат и где останавливается при ошибке. Если после получения\n  результата или ошибки остаётся только передать их вызывающему, возвращай их\n  сразу. Одну и ту же классификацию ошибки применяй один раз. Если у ошибки\n  есть публичный код, присваивай его на границе, которая отвечает за ответ\n  вызывающему.",
       "applicability": "applicable",
-      "result": "pending",
-      "reason": "Какой результат вернётся при ошибке исправленного запроса истории?",
+      "result": "checked",
+      "reason": "Чтение этапов и обработка отказа завершаются обновлением кэша под замком.",
       "evidence": [
         {
-          "object": "internal/plannext/chat.go:88",
-          "result": "pending",
-          "location": "internal/plannext/chat.go:88",
-          "observation": "Какой результат вернётся при ошибке исправленного запроса истории?",
+          "object": "refreshRing",
+          "result": "checked",
+          "location": "tools/dashboard/boardplan.go:89",
+          "observation": "Чтение этапов и обработка отказа завершаются обновлением кэша под замком.",
           "facts": {
-            "question": [
+            "entry": [
               {
-                "location": "internal/plannext/chat.go:88",
-                "text": "Какой результат вернётся при ошибке исправленного запроса истории?"
+                "location": "tools/dashboard/boardplan.go:89",
+                "text": "Фоновый запрос этапов."
+              }
+            ],
+            "condition": [
+              {
+                "location": "tools/dashboard/boardplan.go:68",
+                "text": "Нет выполняющегося чтения, данные устарели."
+              }
+            ],
+            "step": [
+              {
+                "location": "tools/dashboard/boardplan.go:90",
+                "text": "Запрос статуса задачи.",
+                "failure": true
+              },
+              {
+                "location": "tools/dashboard/boardplan.go:105",
+                "text": "Уведомление ожидающих вкладок.",
+                "failure": false
+              }
+            ],
+            "use": [
+              {
+                "location": "tools/dashboard/boardplan.go:98",
+                "text": "Список преобразуется в пункты.",
+                "related": "tools/dashboard/boardplan.go:90",
+                "value": "steps",
+                "verdict": "used"
+              },
+              {
+                "location": "tools/dashboard/boardplan.go:76",
+                "text": "Пробуждение ожидания.",
+                "related": "tools/dashboard/boardplan.go:105",
+                "value": "entry.loading",
+                "verdict": "effect"
+              }
+            ],
+            "outcome": [
+              {
+                "location": "tools/dashboard/boardplan.go:103",
+                "text": "Кэш содержит этапы либо диагностику."
+              }
+            ],
+            "control": [
+              {
+                "location": "tools/dashboard/boardplan.go:92",
+                "text": "Ошибка выделена в отдельную ветку."
+              }
+            ],
+            "return_value": [
+              {
+                "location": "tools/dashboard/boardplan.go:103",
+                "text": "Результат публикуется через поле.",
+                "value": "entry.items"
+              }
+            ],
+            "return_error": [
+              {
+                "location": "tools/dashboard/boardplan.go:96",
+                "text": "Ошибка обозначается в источнике.",
+                "value": "planSrcErr"
               }
             ]
-          },
-          "heading": "### Область проверки"
+          }
         }
       ],
       "objects": [
-        "internal/plannext/chat.go:88"
+        "refreshRing"
       ]
     },
     {
@@ -3937,8 +5588,8 @@
       "source": "common-style",
       "text": "- **STYLE-015.** Комментарий объясняет неочевидную причину, ограничение или компромисс.\n  Пересказ соседней строки не нужен. После изменения кода проверь, что\n  оставшийся комментарий всё ещё верен.\n  При изменении поведения проверь все комментарии, которые его описывают,\n  включая комментарии вне диффа. Исправь утверждения, которые расходятся\n  с кодом.",
       "applicability": "applicable",
-      "result": "violated",
-      "reason": "Комментарий о пустом снимке расходится с обработкой события Codex.",
+      "result": "checked",
+      "reason": "Комментарии согласованы с кодом.",
       "files": [
         {
           "path": "internal/plannext/chat.go",
@@ -3971,7 +5622,10 @@
         },
         {
           "path": "internal/plannext/load.go",
-          "reason": "В изменённом участке отсутствуют новые или изменённые комментарии."
+          "objects": [
+            "internal/plannext/load.go:275",
+            "internal/plannext/load.go:389"
+          ]
         },
         {
           "path": "internal/plans/snapshot.go",
@@ -4002,7 +5656,7 @@
         {
           "path": "tools/dashboard/appplan.go",
           "objects": [
-            "tools/dashboard/appplan.go:128"
+            "tools/dashboard/appplan.go:131"
           ]
         },
         {
@@ -4054,6 +5708,22 @@
           ]
         },
         {
+          "object": "internal/plannext/load.go:275",
+          "symbol": "task.readMergedTree",
+          "location": "internal/plannext/load.go:275",
+          "comment_fragments": [
+            "До новой ветки после возврата в работу в карточке ещё лежит прошлый выкат."
+          ]
+        },
+        {
+          "object": "internal/plannext/load.go:389",
+          "symbol": "task.readMergedPaths",
+          "location": "internal/plannext/load.go:389",
+          "comment_fragments": [
+            "Сверяем результат всей сдачи, чтобы временные файлы между коммитами не добавляли этапы в кольцо после закрытия."
+          ]
+        },
+        {
           "object": "internal/plans/snapshot.go:105",
           "symbol": "ReadTask",
           "location": "internal/plans/snapshot.go:105",
@@ -4089,9 +5759,9 @@
           ]
         },
         {
-          "object": "tools/dashboard/appplan.go:128",
+          "object": "tools/dashboard/appplan.go:131",
           "symbol": "server.appChatPlan",
-          "location": "tools/dashboard/appplan.go:128",
+          "location": "tools/dashboard/appplan.go:131",
           "comment_fragments": [
             "Пустой снимок или ошибка не скрывают шаги из другого источника."
           ]
@@ -4111,11 +5781,13 @@
         "internal/plannext/chat.go:74",
         "internal/plannext/chatlink.go:16",
         "internal/plannext/chatlink.go:28",
+        "internal/plannext/load.go:275",
+        "internal/plannext/load.go:389",
         "internal/plans/snapshot.go:105",
         "internal/plans/snapshot.go:218",
         "tools/agentctl/plan.go:41",
         "tools/agentctl/plan.go:391",
-        "tools/dashboard/appplan.go:128",
+        "tools/dashboard/appplan.go:131",
         "tools/dashboard/boardplan.go:11"
       ],
       "evidence": [
@@ -4138,7 +5810,7 @@
                 "location": "internal/plannext/chat.go:82",
                 "text": "После удаления ветки для архива нужны другие данные.",
                 "quote": "Сверяем исключения и пути по последней сдаче.",
-                "value": "shas := taskform.LatestMergedShas(doc)",
+                "value": "s.readMergedPaths(taskform.LatestMergedShas(doc))",
                 "verdict": "checked"
               },
               {
@@ -4215,6 +5887,54 @@
               {
                 "location": "tools/agentctl/plannext.go:26",
                 "text": "Связь создаётся после записи, чтобы чтение не перехватывало чат."
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/plannext/load.go:275",
+          "result": "checked",
+          "location": "internal/plannext/load.go:276",
+          "observation": "После провала старый выкат не подменяет работу.",
+          "comment_quote": "До новой ветки после возврата в работу в карточке ещё лежит прошлый выкат.",
+          "facts": {
+            "claim": [
+              {
+                "location": "internal/plannext/load.go:276",
+                "text": "После провала старый выкат не подменяет работу.",
+                "quote": "До новой ветки после возврата в работу в карточке ещё лежит прошлый выкат.",
+                "value": "if s.section == \"in-progress\" && (s.failedCheck || taskform.SmokeCovers(s.boardDoc)) {",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "internal/plannext/load.go:276",
+                "text": "После провала старый выкат не подменяет работу."
+              }
+            ]
+          }
+        },
+        {
+          "object": "internal/plannext/load.go:389",
+          "result": "checked",
+          "location": "internal/plannext/load.go:396",
+          "observation": "Общий diff исключает отмену файла.",
+          "comment_quote": "Сверяем результат всей сдачи, чтобы временные файлы между коммитами не добавляли этапы в кольцо после закрытия.",
+          "facts": {
+            "claim": [
+              {
+                "location": "internal/plannext/load.go:396",
+                "text": "Общий diff исключает отмену файла.",
+                "quote": "Сверяем результат всей сдачи, чтобы временные файлы между коммитами не добавляли этапы в кольцо после закрытия.",
+                "value": "raw, err := git(s.root, \"diff\", \"--no-ext-diff\", \"--name-only\", \"-z\", base, shas[0], \"--\")",
+                "verdict": "checked"
+              }
+            ],
+            "purpose": [
+              {
+                "location": "internal/plannext/load.go:396",
+                "text": "Общий diff исключает отмену файла."
               }
             ]
           }
@@ -4337,30 +6057,28 @@
           }
         },
         {
-          "object": "tools/dashboard/appplan.go:128",
-          "result": "violated",
-          "location": "tools/dashboard/boardplan.go:21",
-          "observation": "Пустой план с более свежим временем скрывает этапы задачи.",
+          "object": "tools/dashboard/appplan.go:131",
+          "result": "checked",
+          "location": "tools/dashboard/appplan.go:111",
+          "observation": "Пустой план не влияет на выдачу задачи.",
           "comment_quote": "Пустой снимок или ошибка не скрывают шаги из другого источника.",
           "facts": {
             "claim": [
               {
-                "location": "tools/dashboard/boardplan.go:21",
-                "text": "Пустой план с более свежим временем скрывает этапы задачи.",
+                "location": "tools/dashboard/appplan.go:111",
+                "text": "Пустой план не влияет на выдачу задачи.",
                 "quote": "Пустой снимок или ошибка не скрывают шаги из другого источника.",
-                "value": "if err != nil || native.After(at) {",
-                "verdict": "violated"
+                "value": "if len(p.Plan) == 0 {",
+                "verdict": "checked"
               }
             ],
-            "contradiction": [
+            "purpose": [
               {
-                "location": "tools/dashboard/boardplan.go:21",
-                "text": "Пустой план с более свежим временем скрывает этапы задачи."
+                "location": "tools/dashboard/appplan.go:111",
+                "text": "Пустой план не влияет на выдачу задачи."
               }
             ]
-          },
-          "kind": "contradiction",
-          "heading": "### Промежуточные пути и пустой план"
+          }
         },
         {
           "object": "tools/dashboard/boardplan.go:11",
@@ -4407,30 +6125,29 @@
       "source": "common-style",
       "text": "- **STYLE-016.** Описание публичной операции отражает её контракт: результат, существенные\n  ограничения и побочные эффекты. По примеру использования должно быть\n  понятно, как обработать успех и отказ.\n  Описание, таблицы и примеры должны согласовываться друг с другом и с\n  фактическим поведением операции при одинаковых условиях.",
       "applicability": "applicable",
-      "result": "violated",
-      "reason": "Сверены правила переключения источника и состав архива. Пустое событие и отмена правки расходятся с описанием.",
+      "result": "checked",
+      "reason": "Сверены правила переключения источника и состав архива.",
       "evidence": [
         {
           "object": "tools/dashboard/README.md:584",
-          "result": "violated",
+          "result": "checked",
           "location": "tools/dashboard/README.md:584",
-          "observation": "Сравнивается время даже пустого события.",
+          "observation": "Время пустого события отброшено.",
           "facts": {
             "statement": [
               {
                 "location": "tools/dashboard/README.md:584",
-                "text": "Сравнивается время даже пустого события.",
+                "text": "Время пустого события отброшено.",
                 "quote": "свежий непустой список этого разговора по времени изменения файлов."
               }
             ],
             "implementation": [
               {
-                "location": "tools/dashboard/boardplan.go:21",
-                "text": "Сравнивается время даже пустого события."
+                "location": "tools/dashboard/appplan.go:111",
+                "text": "Время пустого события отброшено."
               }
             ]
-          },
-          "heading": "### Промежуточные пути и пустой план"
+          }
         },
         {
           "object": "tools/dashboard/README.md:564",
@@ -4455,25 +6172,24 @@
         },
         {
           "object": "tools/dashboard/README.md:571",
-          "result": "violated",
+          "result": "checked",
           "location": "tools/dashboard/README.md:571",
-          "observation": "В архив попадают пути промежуточных коммитов.",
+          "observation": "В архиве видно итоговое изменение.",
           "facts": {
             "statement": [
               {
                 "location": "tools/dashboard/README.md:571",
-                "text": "В архив попадают пути промежуточных коммитов.",
+                "text": "В архиве видно итоговое изменение.",
                 "quote": "отметки. В архиве видны завершённые этапы. Просмотр карточки, запрос"
               }
             ],
             "implementation": [
               {
-                "location": "internal/plannext/chat.go:86",
-                "text": "В архив попадают пути промежуточных коммитов."
+                "location": "internal/plannext/load.go:396",
+                "text": "В архиве видно итоговое изменение."
               }
             ]
-          },
-          "heading": "### Промежуточные пути и пустой план"
+          }
         },
         {
           "object": "tools/dashboard/README.md:574",
@@ -4569,7 +6285,7 @@
             "test": [
               {
                 "location": "internal/plannext/chat_test.go:22",
-                "text": "go -C internal test ./plannext -run ^TestChatProgressIndependentStages$"
+                "text": "GOWORK=off go -C internal test ./plannext -run ^TestChatProgressIndependentStages$"
               }
             ],
             "dependency": [
@@ -4587,7 +6303,7 @@
             "integration_selection": [
               {
                 "location": "internal/plannext/chat_test.go:22",
-                "text": "go -C internal test ./plannext -run ^TestChatProgressIndependentStages$"
+                "text": "GOWORK=off go -C internal test ./plannext -run ^TestChatProgressIndependentStages$"
               }
             ]
           }
@@ -4601,7 +6317,7 @@
             "test": [
               {
                 "location": "internal/plannext/chat_test.go:35",
-                "text": "go -C internal test ./plannext -run ^TestChatProgressAcceptanceAndRollback$"
+                "text": "GOWORK=off go -C internal test ./plannext -run ^TestChatProgressAcceptanceAndRollback$"
               }
             ],
             "dependency": [
@@ -4619,7 +6335,7 @@
             "integration_selection": [
               {
                 "location": "internal/plannext/chat_test.go:35",
-                "text": "go -C internal test ./plannext -run ^TestChatProgressAcceptanceAndRollback$"
+                "text": "GOWORK=off go -C internal test ./plannext -run ^TestChatProgressAcceptanceAndRollback$"
               }
             ]
           }
@@ -4633,7 +6349,7 @@
             "test": [
               {
                 "location": "internal/plannext/chat_test.go:50",
-                "text": "go -C internal test ./plannext -run ^TestChatProgressArchive$"
+                "text": "GOWORK=off go -C internal test ./plannext -run ^TestChatProgressArchive$"
               }
             ],
             "dependency": [
@@ -4651,7 +6367,7 @@
             "integration_selection": [
               {
                 "location": "internal/plannext/chat_test.go:50",
-                "text": "go -C internal test ./plannext -run ^TestChatProgressArchive$"
+                "text": "GOWORK=off go -C internal test ./plannext -run ^TestChatProgressArchive$"
               }
             ]
           }
@@ -4665,7 +6381,7 @@
             "test": [
               {
                 "location": "internal/plannext/chat_test.go:67",
-                "text": "go -C internal test ./plannext -run ^TestChatProgressHold$"
+                "text": "GOWORK=off go -C internal test ./plannext -run ^TestChatProgressHold$"
               }
             ],
             "dependency": [
@@ -4683,7 +6399,7 @@
             "integration_selection": [
               {
                 "location": "internal/plannext/chat_test.go:67",
-                "text": "go -C internal test ./plannext -run ^TestChatProgressHold$"
+                "text": "GOWORK=off go -C internal test ./plannext -run ^TestChatProgressHold$"
               }
             ]
           }
@@ -4697,7 +6413,7 @@
             "test": [
               {
                 "location": "internal/plannext/chat_test.go:80",
-                "text": "go -C internal test ./plannext -run ^TestChatProgressArchivedPaths$"
+                "text": "GOWORK=off go -C internal test ./plannext -run ^TestChatProgressArchivedPaths$"
               }
             ],
             "dependency": [
@@ -4715,7 +6431,7 @@
             "integration_selection": [
               {
                 "location": "internal/plannext/chat_test.go:80",
-                "text": "go -C internal test ./plannext -run ^TestChatProgressArchivedPaths$"
+                "text": "GOWORK=off go -C internal test ./plannext -run ^TestChatProgressArchivedPaths$"
               }
             ]
           }
@@ -4729,7 +6445,7 @@
             "test": [
               {
                 "location": "internal/plannext/chatlink_test.go:10",
-                "text": "go -C internal test ./plannext -run ^TestFollowChatOwner$"
+                "text": "GOWORK=off go -C internal test ./plannext -run ^TestFollowChatOwner$"
               }
             ],
             "dependency": [
@@ -4747,7 +6463,7 @@
             "integration_selection": [
               {
                 "location": "internal/plannext/chatlink_test.go:10",
-                "text": "go -C internal test ./plannext -run ^TestFollowChatOwner$"
+                "text": "GOWORK=off go -C internal test ./plannext -run ^TestFollowChatOwner$"
               }
             ]
           }
@@ -4761,7 +6477,7 @@
             "test": [
               {
                 "location": "tools/dashboard/boardplan_test.go:13",
-                "text": "go -C tools/dashboard test . -run ^TestChatRingClosedInOtherProject$"
+                "text": "GOWORK=off go -C tools/dashboard test . -run ^TestChatRingClosedInOtherProject$"
               }
             ],
             "dependency": [
@@ -4779,7 +6495,7 @@
             "integration_selection": [
               {
                 "location": "tools/dashboard/boardplan_test.go:13",
-                "text": "go -C tools/dashboard test . -run ^TestChatRingClosedInOtherProject$"
+                "text": "GOWORK=off go -C tools/dashboard test . -run ^TestChatRingClosedInOtherProject$"
               }
             ]
           }
@@ -4801,7 +6517,7 @@
       "text": "- **TEST-005.** Тест ставится под конкретную поломку, а не ради покрытия: до его тела назвать правку кода, от которой он покраснеет. Ожидание выводится руками, посчитанное тем же кодом сойдётся при любом его поведении; образец чужого вывода (панель, ответ сервиса, чужой формат) снимается живьём в `testdata`, а сочинённый по памяти закрепляет наше представление и переживает настоящий дефект.\n  Проверяй каждое свойство на самом низком уровне, на котором его можно\n  проверить полностью. Повторяй проверку на другом уровне, если она\n  подтверждает дополнительную гарантию, например корректную передачу данных\n  между компонентами или соблюдение внешнего контракта. Если два теста\n  проверяют одно и то же свойство в одинаковых условиях и ловят один и тот же\n  дефект, оставь повторяющееся утверждение в одном тесте. Сохрани проверки,\n  которые дают отдельную гарантию.",
       "applicability": "applicable",
       "result": "checked",
-      "reason": "Каждый тест имеет отдельную точку наблюдения. Для двух дополнительно воспроизведённых отказов требуется расширение сценариев.",
+      "reason": "Каждый тест имеет отдельную точку наблюдения. Для двух дополнительно воспроизведённых отказов расширены сценарии.",
       "checks": [
         "strength",
         "overlap"
@@ -5050,13 +6766,13 @@
         {
           "object": "TestChatProgressArchivedPaths",
           "result": "checked",
-          "location": "internal/plannext/chat_test.go:95",
+          "location": "internal/plannext/chat_test.go:103",
           "observation": "Лишняя миграция или стенд изменят состав списка.",
           "check": "strength",
           "facts": {
             "assertion": [
               {
-                "location": "internal/plannext/chat_test.go:95",
+                "location": "internal/plannext/chat_test.go:103",
                 "text": "Лишняя миграция или стенд изменят состав списка.",
                 "quote": "wantChat(t, root, ChatStep{\"work\", \"completed\"}, ChatStep{\"code\", \"completed\"})"
               }
@@ -5069,7 +6785,7 @@
             ],
             "failure_case": [
               {
-                "location": "internal/plannext/chat_test.go:95",
+                "location": "internal/plannext/chat_test.go:103",
                 "text": "Лишняя миграция или стенд изменят состав списка."
               }
             ]
@@ -5078,14 +6794,14 @@
         {
           "object": "TestChatProgressArchivedPaths",
           "result": "checked",
-          "location": "internal/plannext/chat_test.go:95",
+          "location": "internal/plannext/chat_test.go:103",
           "observation": "Лишняя миграция или стенд изменят состав списка.",
           "check": "overlap",
           "kind": "single",
           "facts": {
             "first": [
               {
-                "location": "internal/plannext/chat_test.go:95",
+                "location": "internal/plannext/chat_test.go:103",
                 "text": "Лишняя миграция или стенд изменят состав списка.",
                 "quote": "wantChat(t, root, ChatStep{\"work\", \"completed\"}, ChatStep{\"code\", \"completed\"})",
                 "related": "internal/plannext/chat_test.go:80"
@@ -5170,13 +6886,13 @@
         {
           "object": "TestChatRingClosedInOtherProject",
           "result": "checked",
-          "location": "tools/dashboard/boardplan_test.go:74",
+          "location": "tools/dashboard/boardplan_test.go:83",
           "observation": "Новый самостоятельный план должен заменить этапы задачи.",
           "check": "strength",
           "facts": {
             "assertion": [
               {
-                "location": "tools/dashboard/boardplan_test.go:74",
+                "location": "tools/dashboard/boardplan_test.go:83",
                 "text": "Новый самостоятельный план должен заменить этапы задачи.",
                 "quote": "if got, _ := s.appChatPlan(sid); len(got) != 1 || got[0].Text != \"Новая работа\" {"
               }
@@ -5189,7 +6905,7 @@
             ],
             "failure_case": [
               {
-                "location": "tools/dashboard/boardplan_test.go:74",
+                "location": "tools/dashboard/boardplan_test.go:83",
                 "text": "Новый самостоятельный план должен заменить этапы задачи."
               }
             ]
@@ -5198,14 +6914,14 @@
         {
           "object": "TestChatRingClosedInOtherProject",
           "result": "checked",
-          "location": "tools/dashboard/boardplan_test.go:74",
+          "location": "tools/dashboard/boardplan_test.go:83",
           "observation": "Новый самостоятельный план должен заменить этапы задачи.",
           "check": "overlap",
           "kind": "single",
           "facts": {
             "first": [
               {
-                "location": "tools/dashboard/boardplan_test.go:74",
+                "location": "tools/dashboard/boardplan_test.go:83",
                 "text": "Новый самостоятельный план должен заменить этапы задачи.",
                 "quote": "if got, _ := s.appChatPlan(sid); len(got) != 1 || got[0].Text != \"Новая работа\" {",
                 "related": "tools/dashboard/boardplan_test.go:13"
@@ -5243,27 +6959,15 @@
       "source": "common-tests",
       "text": "- **TEST-006.** Перед тем как считать правку закрытой, прогнать по ней типовые мутации (не та константа, сдвинутая граница, не та ветка, пропавший побочный эффект, пустой возврат, снятая проверка на пустой ввод) и убедиться, что на каждой падает хоть один тест. Для новой функциональности это и есть замена краснеющему прогону, старого кода с багом у неё нет; разбор с примерами в `tools/regcheck/README.md`.",
       "applicability": "applicable",
-      "result": "pending",
-      "reason": "Каков результат итогового прогона после добавления обоих сценариев?",
+      "result": "checked",
+      "reason": "Шесть проб через go test -overlay дали ожидаемые падения. Замена completed на pending сломала Archive, граница <=1 и обратная проверка hold сломали Hold, отмена WriteJSON сломала FollowChatOwner, пустой список сломал IndependentStages, снятие проверки пустого события сломало ChatRingClosedInOtherProject.",
       "evidence": [
         {
-          "object": "tools/dashboard/boardplan_test.go:53",
-          "result": "pending",
-          "location": "tools/dashboard/boardplan_test.go:53",
-          "observation": "Каков результат итогового прогона после добавления обоих сценариев?",
-          "facts": {
-            "question": [
-              {
-                "location": "tools/dashboard/boardplan_test.go:53",
-                "text": "Каков результат итогового прогона после добавления обоих сценариев?"
-              }
-            ]
-          },
-          "heading": "### Область проверки"
+          "object": "wantChat(t, root, ChatStep{\"work\", \"completed\"}, ChatStep{\"code\", \"com",
+          "result": "checked",
+          "location": "internal/plannext/chat_test.go:103",
+          "observation": "Шесть проб через go test -overlay дали ожидаемые падения. Замена completed на pending сломала Archive, граница <=1 и обратная проверка hold сломали Hold, отмена WriteJSON сломала FollowChatOwner, пустой список сломал IndependentStages, снятие проверки пустого события сломало ChatRingClosedInOtherProject."
         }
-      ],
-      "objects": [
-        "tools/dashboard/boardplan_test.go:53"
       ]
     },
     {
@@ -5275,9 +6979,9 @@
       "reason": "Для старой и новой даты явно устанавливается mtime. Ожидание асинхронного ответа ограничено тремя секундами.",
       "evidence": [
         {
-          "object": "future := time.Now().Add(time.Hour)",
+          "object": "t.Fatal(err)",
           "result": "checked",
-          "location": "tools/dashboard/boardplan_test.go:63",
+          "location": "tools/dashboard/boardplan_test.go:66",
           "observation": "Для старой и новой даты явно устанавливается mtime. Ожидание асинхронного ответа ограничено тремя секундами."
         }
       ]
@@ -5377,7 +7081,7 @@
         {
           "object": "if steps := s.boardChatPlan(sid, panelAt, nativeAt); len(steps) > 0 {",
           "result": "checked",
-          "location": "tools/dashboard/appplan.go:125",
+          "location": "tools/dashboard/appplan.go:128",
           "observation": "Выбор выполняется сервером в текущем пульсе, новых маршрутов нет."
         }
       ]
@@ -5443,7 +7147,7 @@
         {
           "object": "return steps, \"\"",
           "result": "checked",
-          "location": "tools/dashboard/appplan.go:126",
+          "location": "tools/dashboard/appplan.go:129",
           "observation": "Список возвращается в поле Pulse.Plan в pulse.go:668. Кодирование API сохранено."
         }
       ]
@@ -5574,13 +7278,13 @@
       "text": "- Всякий подъём процесса в дереве дашборда называет рабочий каталог (DK-1373):\n  без него процесс под launchd наследует корень файловой системы, обходит\n  защищённые папки macOS и поднимает диалоги доступа на имя дашборда. Каталогом\n  служит служебный пустой каталог `internal/clientdir`, каталог команды у\n  `agentctl exec`, «-c» у tmux-сессий и WorkingDirectory у launchd-агентов.\n  Новую дорогу запуска без каталога ловит сторож TestLaunchSitesNameDir\n  (`tools/dashboard/launchdir_test.go`) прогоном, а не диалогами на машине.",
       "applicability": "applicable",
       "result": "checked",
-      "reason": "Для git указан корень через -C в load.go:353. Новый запуск в самом dashboard не добавлен.",
+      "reason": "Git запускается в корне проекта через -C в load.go:350.",
       "evidence": [
         {
-          "object": "raw, err := git(s.root, append(args, \"--\")...)",
+          "object": "raw, err := git(s.root, \"diff\", \"--no-ext-diff\", \"--name-only\", \"-z\", ",
           "result": "checked",
-          "location": "internal/plannext/chat.go:88",
-          "observation": "Для git указан корень через -C в load.go:353. Новый запуск в самом dashboard не добавлен."
+          "location": "internal/plannext/load.go:396",
+          "observation": "Git запускается в корне проекта через -C в load.go:350."
         }
       ]
     },
@@ -5620,7 +7324,7 @@
         {
           "object": "if steps := s.boardChatPlan(sid, panelAt, nativeAt); len(steps) > 0 {",
           "result": "checked",
-          "location": "tools/dashboard/appplan.go:125",
+          "location": "tools/dashboard/appplan.go:128",
           "observation": "appChatPlan остаётся в старой семье файлов чата."
         }
       ]
@@ -5762,13 +7466,13 @@
       "text": "- Тест бага падает на старом коде и проходит на исправленном. Прогон\n  `regcheck` это подтверждает, взгляд на дифф нет. Порядок запуска в\n  `RULES.md`, раздел «Тесты обязательны», и в скилле `test-standard`.",
       "applicability": "applicable",
       "result": "checked",
-      "reason": "На 8008efd0c регрессионный тест красный, на de3b23226 зелёный по regcheck.",
+      "reason": "При GOWORK=off regcheck подтвердил падение на 8008efd0c и успех на e17d5425b.",
       "evidence": [
         {
           "object": "got, _ := s.appChatPlan(sid)",
           "result": "checked",
           "location": "tools/dashboard/boardplan_test.go:53",
-          "observation": "На 8008efd0c регрессионный тест красный, на de3b23226 зелёный по regcheck."
+          "observation": "При GOWORK=off regcheck подтвердил падение на 8008efd0c и успех на e17d5425b."
         }
       ]
     },
@@ -5842,8 +7546,8 @@
   "static_review": {
     "checker": "6110459da8175a291f684fc0383e01df847b0ab48be62b65ae01d77be5935066",
     "config": "c1bd071ca69efc4c8b3864d9958e131eade850f493ae98b4f464a0be548545aa",
-    "head": "de3b232263b7736d8f4273f6b8b11614d4260231",
-    "code": "bfb71c68afdc495ec6dcc79d3684c6cdcbb6c2576409adf8e3b7893dd18927c9",
+    "head": "e17d5425bc6ea9c01d6ca47f9cad1f0838bd81c6",
+    "code": "23ac99493b169b2fc5c8908c252d90cd02dd11e38078d9884111c1709dca62eb",
     "packages": {
       "internal/plannext": "",
       "internal/plans": "",
@@ -5851,5 +7555,514 @@
       "tools/dashboard": "",
       "tools/shipctl": ""
     }
+  },
+  "refresh": {
+    "previous_sha": "de3b232263b7736d8f4273f6b8b11614d4260231",
+    "checks": [
+      {
+        "object": "internal/plannext/chat.go:14#ChatProgress",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plannext/chat.go:14#ChatProgress",
+        "check": "result",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plannext/chat.go:76#task.archivedChatContext",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plannext/chat.go:76#task.archivedChatContext",
+        "check": "result",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plannext/chat_test.go:14#wantChat",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plannext/chat_test.go:14#wantChat",
+        "check": "result",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plannext/chat_test.go:22#TestChatProgressIndependentStages",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plannext/chat_test.go:22#TestChatProgressIndependentStages",
+        "check": "result",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plannext/chat_test.go:22#TestChatProgressIndependentStages",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plannext/chat_test.go:35#TestChatProgressAcceptanceAndRollback",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plannext/chat_test.go:35#TestChatProgressAcceptanceAndRollback",
+        "check": "result",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plannext/chat_test.go:35#TestChatProgressAcceptanceAndRollback",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plannext/chat_test.go:50#TestChatProgressArchive",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plannext/chat_test.go:50#TestChatProgressArchive",
+        "check": "result",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plannext/chat_test.go:50#TestChatProgressArchive",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plannext/chat_test.go:67#TestChatProgressHold",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plannext/chat_test.go:67#TestChatProgressHold",
+        "check": "result",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plannext/chat_test.go:67#TestChatProgressHold",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plannext/chat_test.go:80#TestChatProgressArchivedPaths",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plannext/chat_test.go:80#TestChatProgressArchivedPaths",
+        "check": "result",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plannext/chat_test.go:80#TestChatProgressArchivedPaths",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plannext/chatlink.go:24#ChatLinkPath",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plannext/chatlink.go:24#ChatLinkPath",
+        "check": "result",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plannext/chatlink.go:24#ChatLinkPath",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plannext/chatlink.go:30#FollowChat",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plannext/chatlink.go:30#FollowChat",
+        "check": "result",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plannext/chatlink_test.go:10#TestFollowChatOwner",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plannext/chatlink_test.go:10#TestFollowChatOwner",
+        "check": "result",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plannext/chatlink_test.go:10#TestFollowChatOwner",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plannext/decision.go:101#task.evaluate",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plannext/decision.go:101#task.evaluate",
+        "check": "result",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plannext/decision.go:117#task.stageResults",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plannext/decision.go:117#task.stageResults",
+        "check": "result",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plannext/decision.go:166#task.chooseStep",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plannext/decision.go:166#task.chooseStep",
+        "check": "result",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plannext/decision.go:166#task.chooseStep",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plannext/evidence.go:123#task.evidence",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plannext/evidence.go:123#task.evidence",
+        "check": "result",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plannext/evidence.go:496#task.exempt",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plannext/evidence.go:496#task.exempt",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plannext/load.go:121#task.readBoard",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plannext/load.go:121#task.readBoard",
+        "check": "result",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plans/snapshot.go:107#ReadTask",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plans/snapshot.go:107#ReadTask",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plans/snapshot.go:141#archivedFiles",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plans/snapshot.go:141#archivedFiles",
+        "check": "result",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plans/snapshot.go:141#archivedFiles",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plans/snapshot.go:219#ArchivedCard",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plans/snapshot.go:219#ArchivedCard",
+        "check": "result",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plans/snapshot.go:219#ArchivedCard",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "tools/agentctl/plan.go:394#planRun",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "tools/agentctl/plan.go:394#planRun",
+        "check": "result",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "tools/agentctl/plan.go:394#planRun",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "tools/agentctl/plannext.go:37#planRecord",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "tools/dashboard/appplan.go:122#server.appChatPlan",
+        "check": "meaning",
+        "result": "removed",
+        "reason": "Цель отсутствует в новом перечне."
+      },
+      {
+        "object": "tools/dashboard/appplan.go:122#server.appChatPlan",
+        "check": "result",
+        "result": "removed",
+        "reason": "Цель отсутствует в новом перечне."
+      },
+      {
+        "object": "tools/dashboard/boardplan.go:19#server.boardChatPlan",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "tools/dashboard/boardplan.go:19#server.boardChatPlan",
+        "check": "result",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "tools/dashboard/boardplan.go:52#server.ringSteps",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "tools/dashboard/boardplan.go:52#server.ringSteps",
+        "check": "result",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "tools/dashboard/boardplan.go:52#server.ringSteps",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "tools/dashboard/boardplan.go:89#server.refreshRing",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "tools/dashboard/boardplan.go:89#server.refreshRing",
+        "check": "result",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "tools/dashboard/boardplan_test.go:13#TestChatRingClosedInOtherProject",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "tools/dashboard/boardplan_test.go:13#TestChatRingClosedInOtherProject",
+        "check": "result",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "tools/shipctl/codex.go:15#bindCodexStart",
+        "check": "meaning",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "tools/shipctl/codex.go:15#bindCodexStart",
+        "check": "result",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plannext/chat.go:14#ChatProgress",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plannext/chat.go:76#task.archivedChatContext",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plannext/chat_test.go:14#wantChat",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plannext/chatlink.go:30#FollowChat",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plannext/decision.go:101#task.evaluate",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plannext/decision.go:117#task.stageResults",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plannext/evidence.go:123#task.evidence",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plannext/evidence.go:496#task.exempt",
+        "check": "result",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plannext/load.go:121#task.readBoard",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "internal/plans/snapshot.go:107#ReadTask",
+        "check": "result",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "tools/agentctl/plannext.go:37#planRecord",
+        "check": "result",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "tools/agentctl/plannext.go:37#planRecord",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "tools/dashboard/appplan.go:122#server.appChatPlan",
+        "check": "writes",
+        "result": "removed",
+        "reason": "Цель отсутствует в новом перечне."
+      },
+      {
+        "object": "tools/dashboard/boardplan.go:19#server.boardChatPlan",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "tools/dashboard/boardplan.go:89#server.refreshRing",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "tools/dashboard/boardplan_test.go:13#TestChatRingClosedInOtherProject",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      },
+      {
+        "object": "tools/shipctl/codex.go:15#bindCodexStart",
+        "check": "writes",
+        "result": "recheck",
+        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+      }
+    ]
   }
 }

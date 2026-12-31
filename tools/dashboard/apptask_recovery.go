@@ -605,7 +605,7 @@ func (s *server) appTaskRecoveryGuard(p *Project, sid string, st chatStore) erro
 }
 
 func (s *server) appTaskRecoveryEligible(p *Project, st chatStore) (bool, error) {
-	raw, err := boardJSON(s.cfg.Home, p.Path)
+	raw, err := s.boardJSON(p.Path)
 	if err != nil {
 		return false, err
 	}

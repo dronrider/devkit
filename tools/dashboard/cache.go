@@ -297,7 +297,7 @@ func (s *server) fly(dir, stamp string, stamped bool, fl *boardFlight) {
 	if s.boardProbe != nil {
 		s.boardProbe(dir)
 	}
-	raw, err := boardJSON(s.cfg.Home, dir)
+	raw, err := s.boardJSON(dir)
 	if s.boardTiming != nil {
 		s.boardTiming(dir, measureQueued, measureBegun.Sub(measureQueued), time.Since(measureBegun))
 	}

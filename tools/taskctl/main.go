@@ -1095,6 +1095,9 @@ func main() {
 		if len(pos) == 1 {
 			sect = pos[0]
 		}
+		if *jsonOut {
+			cliReadOnly = true
+		}
 		if *safe {
 			msg, err = cmdSafeBoardList(root(*dir), sect, *debtOnly, *jsonOut)
 		} else if *jsonOut {
@@ -1524,6 +1527,7 @@ func main() {
 				id = pos[0]
 			}
 			if *jsonOut {
+				cliReadOnly = true
 				msg, err = cmdDepListJSON(root(*dir), id)
 			} else {
 				msg, err = cmdDepList(root(*dir), id)

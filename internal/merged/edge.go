@@ -61,21 +61,30 @@ func (b *Book) Edge(p Prereq) Edge {
 	return e
 }
 
-func (b *Book) edge(p Prereq) Edge {
+// FixedEdge resolves a prerequisite whose state is fully known from the board.
+func (p Prereq) FixedEdge() (Edge, bool) {
 	e := Edge{Dep: p.ID, State: StateWaits}
 	switch {
 	case p.Archived:
 		e.State, e.Why = StateClosed, p.ID+" закрыта"
-		return e
+		return e, true
 	case p.Title == "":
 		e.Why = p.ID + " нет ни на доске, ни в архиве"
-		return e
+		return e, true
 	case accept.KindOf(p.Title) == "user":
 		e.Why, e.Park = p.ID+" с приёмкой user держит ребро до закрытия", ParkClose
-		return e
+		return e, true
 	}
 	if m := failRe.FindStringSubmatch(p.Title); m != nil {
 		e.Why, e.Park = p.ID+" провалена: "+strings.TrimSpace(m[1]), ParkMerge
+		return e, true
+	}
+	return e, false
+}
+
+func (b *Book) edge(p Prereq) Edge {
+	e, fixed := p.FixedEdge()
+	if fixed {
 		return e
 	}
 	v, err := b.Task(p.ID)

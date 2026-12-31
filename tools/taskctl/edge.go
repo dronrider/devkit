@@ -73,11 +73,15 @@ func boardIDs(b *Board) []string {
 
 // of это снятость ребра на предпосылку dep.
 func (e *edges) of(dep string) merged.Edge {
+	return e.book.Edge(e.prereq(dep))
+}
+
+func (e *edges) prereq(dep string) merged.Prereq {
 	p := merged.Prereq{ID: dep, Archived: e.arch != nil && e.arch.has(dep)}
 	if r := e.b.find(dep); r != nil {
 		p.Title = r.Title
 	}
-	return e.book.Edge(p)
+	return p
 }
 
 // held возвращает неснятые рёбра строки в порядке маркера.

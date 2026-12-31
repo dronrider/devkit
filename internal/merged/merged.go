@@ -69,18 +69,19 @@ func Task(root, main, id string) (Verdict, error) {
 // коммитов и список деревьев у них общие. Книга живёт одну команду и
 // перечитывать себя не умеет: доска и main за это время не двигаются.
 type Book struct {
-	root, main string
-	mainErr    error
-	read       bool
-	log        []logLine
-	logErr     error
-	trees      []string
-	work       map[string]bool
-	edges      map[Prereq]Edge
-	want       []string
-	warmed     bool
-	docs       map[string]string
-	recs       map[string][]string
+	root, main  string
+	mainErr     error
+	read        bool
+	log         []logLine
+	logErr      error
+	trees       []string
+	work        map[string]bool
+	edges       map[Prereq]Edge
+	want        []string
+	warmed      bool
+	docs        map[string]string
+	recs        map[string][]string
+	workRecords map[string][]string
 }
 
 type logLine struct{ sha, subj string }
@@ -91,6 +92,15 @@ type logLine struct{ sha, subj string }
 func Open(root string) *Book {
 	b := &Book{root: root}
 	b.main, b.mainErr = Main(root)
+	return b
+}
+
+// OpenWithWorktreeRecords uses release records captured by a caller under its
+// board lock. The caller supplies every task it will query, including tasks
+// without a record. The book still reads committed records from main.
+func OpenWithWorktreeRecords(root string, records map[string][]string) *Book {
+	b := Open(root)
+	b.workRecords = records
 	return b
 }
 
@@ -185,9 +195,6 @@ func (b *Book) isWork(sha string) (bool, error) {
 }
 
 func (b *Book) record(id string) []string {
-	if b.trees == nil {
-		b.trees = trees(b.root)
-	}
 	b.warm()
 	if rec, ok := b.recs[id]; ok {
 		return rec
@@ -203,7 +210,15 @@ func (b *Book) record(id string) []string {
 	} else if out, err := git(b.root, "show", b.main+":docs/tasks/"+id+".md"); err == nil {
 		docs = append(docs, out)
 	}
-	rec := recordShas(append(docs, treeDocs(b.trees, id)...))
+	var rec []string
+	if b.workRecords != nil {
+		rec = append(recordShas(docs), b.workRecords[id]...)
+	} else {
+		if b.trees == nil {
+			b.trees = trees(b.root)
+		}
+		rec = recordShas(append(docs, treeDocs(b.trees, id)...))
+	}
 	if b.recs == nil {
 		b.recs = map[string][]string{}
 	}
@@ -243,9 +258,6 @@ func (b *Book) warm() {
 	b.warmed = true
 	if len(b.want) == 0 || b.mainErr != nil {
 		return
-	}
-	if b.trees == nil {
-		b.trees = trees(b.root)
 	}
 	b.docs = batchDocs(b.root, b.main, b.want)
 	lines, err := b.lines()
@@ -426,17 +438,21 @@ func record(root, main, id string, dirs []string) []string {
 func treeDocs(dirs []string, id string) []string {
 	var docs []string
 	for _, dir := range dirs {
-		files := []string{filepath.Join(dir, "docs", "tasks", id+".md")}
-		if more, err := filepath.Glob(filepath.Join(dir, "docs", "tasks", "archive", "*", id+".md")); err == nil {
-			files = append(files, more...)
-		}
-		for _, f := range files {
+		for _, f := range WorktreeRecordPaths(dir, id) {
 			if data, err := os.ReadFile(f); err == nil {
 				docs = append(docs, string(data))
 			}
 		}
 	}
 	return docs
+}
+
+// WorktreeRecordPaths returns the active location and existing archive
+// locations of a task's release record in one checkout.
+func WorktreeRecordPaths(root, id string) []string {
+	active := filepath.Join(root, "docs", "tasks", id+".md")
+	archived, _ := filepath.Glob(filepath.Join(root, "docs", "tasks", "archive", "*", id+".md"))
+	return append([]string{active}, archived...)
 }
 
 // recordShas собирает коммиты записи «Выкат» из прочитанных файлов задачи.

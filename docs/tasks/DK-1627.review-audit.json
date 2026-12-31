@@ -10,124 +10,124 @@
       "Постановка «Чего хотим», DoD 1. Для GET /api/projects, /healthz и поиска проекта общий projects закрепляет владельца под s.mu, читатели ждут done, весь обход выполняется вне замка (tools/dashboard/cache.go:130-169). Две волны по четыре запроса и три кандидата дают 3 вызова git на волну. При удалении общего обхода обе волны дают 12.",
       "DoD 2. На точной границе пяти секунд новый обход видит удалённый alpha и добавленный beta, кандидат side исключён как worktree (tools/dashboard/cache_test.go:253-344). Обновление загруженных корней до публикации приводит к повтору с новым набором (tools/dashboard/cache.go:152-166, tools/dashboard/cache_test.go:346-392). Корни файла применяются в cmdServe при запуске (tools/dashboard/main.go:264, tools/dashboard/README.md:1644).",
       "DoD 3. При тайм-ауте два git-кандидата сохраняют прежний статус, /healthz включает ошибки (tools/dashboard/projects.go:161-182, tools/dashboard/server.go:572-595). Два читателя получают ошибку синтетической паники и следующий запрос повторяет обход (tools/dashboard/cache_test.go:428-462). Обычные отказы корня и ошибки git не ведут в recover всего обхода.",
-      "DoD 4. Независимые regcheck ed2c3ccaa -> 64476bfe и devkitctl test tools/dashboard -race -run TestScanCache|TestScanProjects|TestHealth прошли. Мутация без общего обхода из dec68f32b при оставленном TTL от конца ломает барьер и счётчик. Документация срока, корней и тайм-аута в tools/dashboard/README.md:1640-1647.",
+      "DoD 4. Независимые regcheck ed2c3ccaa -> 58f94216f и devkitctl test tools/dashboard -race -run TestScanCache|TestScanProjects|TestHealth прошли. Мутация без общего обхода из dec68f32b при оставленном TTL от конца ломает барьер и счётчик. Документация срока, корней и тайм-аута в tools/dashboard/README.md:1640-1647.",
       "Формы ответов сохранены для штатных путей. /api/projects возвращает проекты и ошибки после healthErrs, /healthz возвращает количество и ошибки, findProject ищет имя и выдаёт 404 при отсутствии, resources использует найденные проекты (tools/dashboard/server.go:572-595, 698-713, 759-769, tools/dashboard/resources.go:177)."
     ]
   },
-  "base_sha": "ed2c3ccaa483510a064495acac14e9a456bed5e6",
-  "code_hash": "70e3c6c876e18ba8fa727552b7e21592bf6b2266d05c6e47e8dc5ca979b3fe37",
-  "head_sha": "64476bfe084221e4672084a9630aa0683d17692c",
+  "base_sha": "3e9299bf3662b44d9235c8f3143a7c17faf56d24",
+  "code_hash": "6b4ebb56f0329cf8e1d1adc6da8fe480634ef87559a448158a6493c3a7e9f4c0",
+  "head_sha": "58f94216f0414a2fe4d512102351656996912445",
   "id": "DK-1627",
   "refresh": {
-    "previous_sha": "6093a948880b917c6d151f5384146b7a5b92eb7c",
+    "previous_sha": "64476bfe084221e4672084a9630aa0683d17692c",
     "checks": [
       {
         "object": "tools/dashboard/cache.go:130#server.projects",
         "check": "meaning",
         "result": "recheck",
-        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+        "reason": "Изменились база, постановка или правила."
       },
       {
         "object": "tools/dashboard/cache.go:130#server.projects",
         "check": "result",
         "result": "recheck",
-        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+        "reason": "Изменились база, постановка или правила."
       },
       {
         "object": "tools/dashboard/cache.go:130#server.projects",
         "check": "writes",
         "result": "recheck",
-        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+        "reason": "Изменились база, постановка или правила."
       },
       {
         "object": "tools/dashboard/cache.go:161#server.finishScan",
         "check": "meaning",
         "result": "recheck",
-        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+        "reason": "Изменились база, постановка или правила."
       },
       {
         "object": "tools/dashboard/cache.go:161#server.finishScan",
         "check": "result",
         "result": "recheck",
-        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+        "reason": "Изменились база, постановка или правила."
       },
       {
         "object": "tools/dashboard/cache.go:161#server.finishScan",
         "check": "writes",
         "result": "recheck",
-        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+        "reason": "Изменились база, постановка или правила."
       },
       {
         "object": "tools/dashboard/cache_test.go:253#TestScanCacheSharesConcurrentRequests",
         "check": "meaning",
         "result": "recheck",
-        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+        "reason": "Изменились база, постановка или правила."
       },
       {
         "object": "tools/dashboard/cache_test.go:253#TestScanCacheSharesConcurrentRequests",
         "check": "result",
         "result": "recheck",
-        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+        "reason": "Изменились база, постановка или правила."
       },
       {
         "object": "tools/dashboard/cache_test.go:253#TestScanCacheSharesConcurrentRequests",
         "check": "writes",
         "result": "recheck",
-        "reason": "У изменённого пакета были внешние или неразрешённые зависимости."
+        "reason": "Изменились база, постановка или правила."
       },
       {
-        "object": "tools/dashboard/cache_test.go:338#TestScanCacheChangesRootsDuringScan",
+        "object": "tools/dashboard/cache_test.go:346#TestScanCacheChangesRootsDuringScan",
         "check": "meaning",
-        "result": "removed",
-        "reason": "Цель отсутствует в новом перечне."
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
       },
       {
-        "object": "tools/dashboard/cache_test.go:338#TestScanCacheChangesRootsDuringScan",
+        "object": "tools/dashboard/cache_test.go:346#TestScanCacheChangesRootsDuringScan",
         "check": "result",
-        "result": "removed",
-        "reason": "Цель отсутствует в новом перечне."
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
       },
       {
-        "object": "tools/dashboard/cache_test.go:338#TestScanCacheChangesRootsDuringScan",
+        "object": "tools/dashboard/cache_test.go:346#TestScanCacheChangesRootsDuringScan",
         "check": "writes",
-        "result": "removed",
-        "reason": "Цель отсутствует в новом перечне."
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
       },
       {
-        "object": "tools/dashboard/cache_test.go:387#TestScanCacheKeepsWorktreeVerdictAfterTimeout",
+        "object": "tools/dashboard/cache_test.go:395#TestScanCacheKeepsWorktreeVerdictAfterTimeout",
         "check": "meaning",
-        "result": "removed",
-        "reason": "Цель отсутствует в новом перечне."
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
       },
       {
-        "object": "tools/dashboard/cache_test.go:387#TestScanCacheKeepsWorktreeVerdictAfterTimeout",
+        "object": "tools/dashboard/cache_test.go:395#TestScanCacheKeepsWorktreeVerdictAfterTimeout",
         "check": "result",
-        "result": "removed",
-        "reason": "Цель отсутствует в новом перечне."
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
       },
       {
-        "object": "tools/dashboard/cache_test.go:387#TestScanCacheKeepsWorktreeVerdictAfterTimeout",
+        "object": "tools/dashboard/cache_test.go:395#TestScanCacheKeepsWorktreeVerdictAfterTimeout",
         "check": "writes",
-        "result": "removed",
-        "reason": "Цель отсутствует в новом перечне."
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
       },
       {
-        "object": "tools/dashboard/cache_test.go:420#TestScanCacheRetriesAfterPanic",
+        "object": "tools/dashboard/cache_test.go:428#TestScanCacheRetriesAfterPanic",
         "check": "meaning",
-        "result": "removed",
-        "reason": "Цель отсутствует в новом перечне."
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
       },
       {
-        "object": "tools/dashboard/cache_test.go:420#TestScanCacheRetriesAfterPanic",
+        "object": "tools/dashboard/cache_test.go:428#TestScanCacheRetriesAfterPanic",
         "check": "result",
-        "result": "removed",
-        "reason": "Цель отсутствует в новом перечне."
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
       },
       {
-        "object": "tools/dashboard/cache_test.go:420#TestScanCacheRetriesAfterPanic",
+        "object": "tools/dashboard/cache_test.go:428#TestScanCacheRetriesAfterPanic",
         "check": "writes",
-        "result": "removed",
-        "reason": "Цель отсутствует в новом перечне."
+        "result": "recheck",
+        "reason": "Изменились база, постановка или правила."
       }
     ]
   },
@@ -3066,8 +3066,8 @@
   "static_review": {
     "checker": "c76c38b6c26892815a3d789f0865e8bc7aec8adfb03e382e822a1e911087bd15",
     "config": "c1bd071ca69efc4c8b3864d9958e131eade850f493ae98b4f464a0be548545aa",
-    "head": "64476bfe084221e4672084a9630aa0683d17692c",
-    "code": "70e3c6c876e18ba8fa727552b7e21592bf6b2266d05c6e47e8dc5ca979b3fe37",
+    "head": "58f94216f0414a2fe4d512102351656996912445",
+    "code": "6b4ebb56f0329cf8e1d1adc6da8fe480634ef87559a448158a6493c3a7e9f4c0",
     "packages": {
       "tools/dashboard": ""
     }

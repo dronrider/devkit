@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -14,9 +15,75 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 )
+
+func perfCommand(ctx context.Context, dir, name string, args ...string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.Dir = dir
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Cancel = func() error {
+		err := syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+		if errors.Is(err, syscall.ESRCH) {
+			return os.ErrProcessDone
+		}
+		return err
+	}
+	cmd.WaitDelay = 5 * time.Second
+	return cmd
+}
+
+func perfStopGroup(cmd *exec.Cmd) {
+	if cmd.Process != nil {
+		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+	}
+}
+
+func TestPerfCommandStopsProcessGroup(t *testing.T) {
+	for _, role := range []string{"node", "monitor"} {
+		t.Run(role, func(t *testing.T) {
+			program := filepath.Join(t.TempDir(), role)
+			body := "#!/bin/sh\nsleep 300 >/dev/null 2>&1 &\necho $!\nwait\n"
+			if err := os.WriteFile(program, []byte(body), 0755); err != nil {
+				t.Fatal(err)
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			cmd := perfCommand(ctx, ".", program)
+			out, err := cmd.StdoutPipe()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := cmd.Start(); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() {
+				perfStopGroup(cmd)
+				if cmd.ProcessState == nil {
+					_ = cmd.Wait()
+				}
+			})
+			line, err := bufio.NewReader(out).ReadString('\n')
+			if err != nil {
+				t.Fatal(err)
+			}
+			child, err := strconv.Atoi(strings.TrimSpace(line))
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = syscall.Kill(child, syscall.SIGKILL) })
+			cancel()
+			if err := cmd.Wait(); err == nil {
+				t.Fatal("зависший процесс пережил отмену")
+			}
+			if !standGone(child) {
+				t.Fatal("потомок остался после остановки группы")
+			}
+		})
+	}
+}
 
 type perfWriterResult struct {
 	Writes int   `json:"writes"`
@@ -208,8 +275,9 @@ func TestPerfStandBrowser(t *testing.T) {
 			t.Errorf("запись стенда: %v", result.Err)
 		}
 	}()
-	monitor := exec.Command("python3", "testdata/perf/monitor.py", strconv.Itoa(os.Getpid()))
-	monitor.Dir = "."
+	ctx, cancel := chromeBudget(t)
+	defer cancel()
+	monitor := perfCommand(ctx, ".", "python3", "testdata/perf/monitor.py", strconv.Itoa(os.Getpid()))
 	monitorOut, err := monitor.StdoutPipe()
 	if err != nil {
 		t.Fatal(err)
@@ -233,7 +301,7 @@ func TestPerfStandBrowser(t *testing.T) {
 			resourceMu.Unlock()
 		}
 	}()
-	defer func() { _ = monitor.Process.Kill(); _ = monitor.Wait(); <-monitorDone }()
+	defer func() { perfStopGroup(monitor); _ = monitor.Wait(); <-monitorDone }()
 	var mu sync.Mutex
 	var events []perfBoardEvent
 	var requestEvents []perfBoardEvent
@@ -504,11 +572,11 @@ func TestPerfStandBrowser(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
-	cmd := exec.Command("node", "testdata/perf/browser.mjs", srv.URL, chrome, modules)
-	cmd.Dir = "."
+	cmd := perfCommand(ctx, ".", "node", "testdata/perf/browser.mjs", srv.URL, chrome, modules)
 	var diagnostic bytes.Buffer
 	cmd.Stderr = &diagnostic
 	out, err := cmd.Output()
+	perfStopGroup(cmd)
 	if err != nil {
 		t.Fatalf("браузерный стенд: %v\n%s", err, diagnostic.String())
 	}

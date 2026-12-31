@@ -30,10 +30,11 @@ type server struct {
 
 	// Память процесса на обход корней и на ответы taskctl (cache.go). Запросы
 	// идут разом, и своими горутинами ходит каждый из них, поэтому под замком.
-	mu     sync.Mutex
-	scan   scanEntry
-	boards map[string]boardEntry
-	heads  map[string]headEntry
+	mu         sync.Mutex
+	scan       scanEntry
+	scanFlight *scanFlight
+	boards     map[string]boardEntry
+	heads      map[string]headEntry
 	// Момент последней реплики человека по транскрипту (waiting.go). Имя с
 	// приставкой human: семья said* в outbox.go про журнал отправленного, и
 	// одно слово на два разных знания читалось бы как одно.

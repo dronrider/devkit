@@ -6,10 +6,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"runtime"
 	"strconv"
@@ -19,6 +21,12 @@ import (
 	"testing"
 	"time"
 )
+
+func perfBudget(t *testing.T) (context.Context, context.CancelFunc) {
+	budget, cancel := chromeBudget(t)
+	ctx, stop := signal.NotifyContext(budget, os.Interrupt, syscall.SIGTERM)
+	return ctx, func() { stop(); cancel() }
+}
 
 func perfCommand(ctx context.Context, dir, name string, args ...string) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, name, args...)
@@ -82,6 +90,79 @@ func TestPerfCommandStopsProcessGroup(t *testing.T) {
 				t.Fatal("потомок остался после остановки группы")
 			}
 		})
+	}
+}
+
+func TestPerfSignalHelper(t *testing.T) {
+	if os.Getenv("DK1879_SIGNAL_HELPER") != "1" {
+		return
+	}
+	ctx, cancel := perfBudget(t)
+	defer cancel()
+	for _, role := range []string{"node", "monitor"} {
+		cmd := perfCommand(ctx, ".", "sh", "-c", "sleep 300 >/dev/null 2>&1 & echo $!; wait")
+		out, err := cmd.StdoutPipe()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := cmd.Start(); err != nil {
+			t.Fatal(err)
+		}
+		defer func() { perfStopGroup(cmd); _ = cmd.Wait() }()
+		line, err := bufio.NewReader(out).ReadString('\n')
+		if err != nil {
+			t.Fatal(err)
+		}
+		fmt.Printf("PERF_CHILD %s %d %s\n", role, cmd.Process.Pid, strings.TrimSpace(line))
+	}
+	<-ctx.Done()
+}
+
+func TestPerfSignalStopsSeparatedGroups(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	cmd := perfCommand(ctx, ".", os.Args[0], "-test.run=^TestPerfSignalHelper$")
+	cmd.Env = append(os.Environ(), "DK1879_SIGNAL_HELPER=1")
+	out, err := cmd.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	var children []int
+	t.Cleanup(func() {
+		perfStopGroup(cmd)
+		if cmd.ProcessState == nil {
+			_ = cmd.Wait()
+		}
+		for _, pid := range children {
+			_ = syscall.Kill(pid, syscall.SIGKILL)
+		}
+	})
+	reader := bufio.NewReader(out)
+	for range 2 {
+		line, err := reader.ReadString('\n')
+		if err != nil {
+			t.Fatal(err)
+		}
+		var tag, role string
+		var parent, child int
+		if _, err := fmt.Sscanf(line, "%s %s %d %d", &tag, &role, &parent, &child); err != nil || tag != "PERF_CHILD" {
+			t.Fatalf("неверный ответ помощника: %q %v", line, err)
+		}
+		children = append(children, parent, child)
+	}
+	if err := syscall.Kill(-cmd.Process.Pid, syscall.SIGTERM); err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Wait(); err != nil {
+		t.Fatalf("помощник не завершился после сигнала: %v", err)
+	}
+	for _, pid := range children {
+		if !standGone(pid) {
+			t.Errorf("дочерний процесс %d остался после сигнала", pid)
+		}
 	}
 }
 
@@ -275,7 +356,7 @@ func TestPerfStandBrowser(t *testing.T) {
 			t.Errorf("запись стенда: %v", result.Err)
 		}
 	}()
-	ctx, cancel := chromeBudget(t)
+	ctx, cancel := perfBudget(t)
 	defer cancel()
 	monitor := perfCommand(ctx, ".", "python3", "testdata/perf/monitor.py", strconv.Itoa(os.Getpid()))
 	monitorOut, err := monitor.StdoutPipe()

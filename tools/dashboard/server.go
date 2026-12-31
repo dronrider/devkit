@@ -73,7 +73,8 @@ type server struct {
 	wt *worktreeMemo
 	// Шов для теста паники внутри опроса доски: тест ставит сюда панику, в
 	// работе поле пустое (cache.go, fly).
-	boardProbe func(dir string)
+	boardProbe  func(dir string)
+	boardTiming func(dir string, start time.Time, queue, execution time.Duration)
 	// Память разбора хвостов транскриптов (busyEntry): по ней считается, идёт
 	// ли ход в сессии. Разбор стоит чтения и парсинга хвоста файла, а спрашивают
 	// его и сборка работ, и живой опрос таба сессий.

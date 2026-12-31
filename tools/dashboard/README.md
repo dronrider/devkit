@@ -6428,3 +6428,22 @@ devkitctl test tools/dashboard -run '^TestOverview(DraftsExcludesHistoryBeforeLi
 
 Первая команда выбирает только изолированный тест. Вторая выбирает обе
 проверки через HTTP и процессы-фикстуры.
+
+### Сводка замеров экрана
+
+Для подготовки распределений и сравнения двух наборов числовых замеров есть
+`testdata/perf/perf_report.py`. Он читает JSON с полями `version` (хеш
+коммита), `load` (число) и `records` (массив измерений). В измерении нужны
+`scenario` (`list`, `task`, `chat`), `temperature` (`cold`, `warm`) и `load`
+(`idle`, `writer`, `slow`). Названия числовых показателей перечислены в
+`METRICS` внутри скрипта. Отсутствующий показатель не считается нулём.
+
+```sh
+python3 testdata/perf/perf_report.py measurements.json > report.json
+python3 testdata/perf/perf_report.py next.json --compare report.json > comparison.json
+```
+
+Скрипт считает p50 и p95 методом ближайшего ранга, максимум, число замеров и
+ошибок. Признак `coverage.complete` требует 30 замеров каждого сочетания и
+все показатели в каждом замере. Сам скрипт не собирает замеры и не заменяет
+браузерный стенд.

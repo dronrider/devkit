@@ -63,7 +63,7 @@ async function act(page) {
     await page.getByText("Материал стенда.", { exact: true }).waitFor();
   } else {
     await page.locator("#cpin .cslot:not(.off) .cdrow").filter({ hasText: "Проверка стенда" }).click();
-    await page.locator("#cpin .cslot:not(.off)").getByText("Проверка стенда", { exact: true }).last().waitFor();
+    await page.locator("#cpin .cslot:not(.off) .chatfeed .msg").getByText("Сообщение готовности стенда", { exact: true }).waitFor();
   }
 }
 
@@ -81,7 +81,30 @@ async function sample(page) {
   const onFailure = (request) => { if (request.url().includes("/api/")) { if (request.failure()?.errorText === "net::ERR_ABORTED") cancelledRequests++; else requestErrors++; if (process.env.DK1879_DEBUG) process.stderr.write(`failure ${request.failure()?.errorText} ${new URL(request.url()).pathname}\n`); } };
   page.on("response", onResponse);
   page.on("requestfailed", onFailure);
-  try { await act(page); } finally { page.off("response", onResponse); page.off("requestfailed", onFailure); }
+  let verifyRoute;
+  let releaseFeed;
+  let feedRequested;
+  if (process.env.DK1879_VERIFY_FEED && scenario === "chat") {
+    const gate = new Promise((resolve) => { releaseFeed = resolve; });
+    feedRequested = new Promise((resolve) => {
+      verifyRoute = async (route) => { resolve(); await gate; await route.continue(); };
+    });
+    await page.route("**/api/projects/project1/sessions/perf-chat?n=*", verifyRoute);
+  }
+  try {
+    const action = act(page);
+    if (feedRequested) {
+      try {
+        await Promise.race([feedRequested, new Promise((_, reject) => setTimeout(() => reject(Error("feed request missing")), 10000))]);
+        assert.equal(await page.locator("#cpin .cslot:not(.off) .chatfeed .msg").getByText("Сообщение готовности стенда", { exact: true }).count(), 0);
+      } finally { releaseFeed(); }
+    }
+    await action;
+  } finally {
+    if (verifyRoute) await page.unroute("**/api/projects/project1/sessions/perf-chat?n=*", verifyRoute);
+    page.off("response", onResponse);
+    page.off("requestfailed", onFailure);
+  }
   if (requestErrors) throw Error("api request failed");
   const measured = await page.evaluate(async () => {
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));

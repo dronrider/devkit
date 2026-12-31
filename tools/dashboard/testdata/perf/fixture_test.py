@@ -1,3 +1,4 @@
+import json
 import tempfile
 from pathlib import Path
 import unittest
@@ -15,7 +16,10 @@ class FixtureTest(unittest.TestCase):
             self.assertEqual([len(list((p / "docs" / "tasks").glob("*.md"))) for p in projects], [3, 3, 2])
             self.assertTrue(all((p / ".git").is_dir() for p in projects))
             self.assertTrue(all((p / "docs" / "TASKS-archive.md").is_file() for p in projects))
-            self.assertEqual(len(list((home / ".claude" / "projects").glob("*/*.jsonl"))), 1)
+            transcripts = list((home / ".claude" / "projects").glob("*/*.jsonl"))
+            self.assertEqual(len(transcripts), 1)
+            messages = [json.loads(line) for line in transcripts[0].read_text(encoding="utf-8").splitlines()]
+            self.assertEqual(messages[1]["message"]["content"][0]["text"], "Сообщение готовности стенда")
             with self.assertRaises(FileExistsError):
                 create_fixture(home)
 

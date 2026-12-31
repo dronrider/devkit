@@ -44,7 +44,11 @@ def create_fixture(base, project_count=7, document_count=2000):
     line = {"type": "user", "message": {"role": "user", "content": "Проверка стенда"},
             "timestamp": now, "gitBranch": "main"}
     transcript = sessions / "perf-chat.jsonl"
-    transcript.write_text(json.dumps(line, ensure_ascii=False) + "\n", encoding="utf-8")
+    reply = {"type": "assistant", "message": {"role": "assistant", "content": [
+        {"type": "text", "text": "Сообщение готовности стенда"}]},
+        "timestamp": now, "gitBranch": "main"}
+    transcript.write_text(json.dumps(line, ensure_ascii=False) + "\n" +
+                          json.dumps(reply, ensure_ascii=False) + "\n", encoding="utf-8")
     registry = base / ".devkit" / "sessions.log"
     registry.parent.mkdir()
     registry.write_text(now + " сессия perf-chat задача - проект project1 дерево " + str(project) +

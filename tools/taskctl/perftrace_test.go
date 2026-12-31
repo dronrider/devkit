@@ -101,7 +101,7 @@ func TestPerfStageDelayAppearsInTrace(t *testing.T) {
 			if err := json.Unmarshal(data, &record); err != nil {
 				t.Fatal(err)
 			}
-			if time.Duration(record.DurationNS) < 20*time.Millisecond { // стенной порог: измеряется заданная задержка
+			if time.Duration(record.DurationNS) < 20*time.Millisecond || time.Duration(record.InjectedNS) < 20*time.Millisecond { // стенной порог: измеряется заданная задержка
 				t.Fatal("задержка не попала в замер")
 			}
 		})

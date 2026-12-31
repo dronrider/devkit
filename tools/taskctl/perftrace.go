@@ -50,6 +50,7 @@ func perfCountRead(n int) {
 }
 
 type perfStageRecord struct {
+	InjectedNS     int64  `json:"injected_ns"`
 	KnownReadBytes int64  `json:"known_read_bytes"`
 	Target         bool   `json:"target"`
 	Stage          string `json:"stage"`
@@ -70,15 +71,18 @@ func perfStageFrom(root, stage string, start time.Time) func() error {
 	if path == "" {
 		return func() error { return nil }
 	}
+	var injected time.Duration
 	if name, value, ok := strings.Cut(os.Getenv("DEVKIT_PERF_DELAY"), "="); ok && name == stage && (os.Getenv("DEVKIT_PERF_TARGET") == "" || os.Getenv("DEVKIT_PERF_TARGET") == root) {
 		millis, err := strconv.Atoi(value)
 		if err != nil || millis < 0 || millis > 30000 {
 			return func() error { return errors.New("неверная задержка замера") }
 		}
+		delayStart := time.Now()
 		perfSleep(time.Duration(millis) * time.Millisecond)
+		injected = time.Since(delayStart)
 	}
 	return func() error {
-		record := perfStageRecord{KnownReadBytes: perfReadBytes.Load(), Target: root != "" && root == os.Getenv("DEVKIT_PERF_TARGET"), Stage: stage, PID: os.Getpid(), StartNS: start.UnixNano(), DurationNS: time.Since(start).Nanoseconds()}
+		record := perfStageRecord{InjectedNS: injected.Nanoseconds(), KnownReadBytes: perfReadBytes.Load(), Target: root != "" && root == os.Getenv("DEVKIT_PERF_TARGET"), Stage: stage, PID: os.Getpid(), StartNS: start.UnixNano(), DurationNS: time.Since(start).Nanoseconds()}
 		data, err := json.Marshal(record)
 		if err != nil {
 			return errors.New("не записан след замера")

@@ -108,6 +108,9 @@ func (s *server) appPlanRead(sid string) ([]planItem, time.Time) {
 		}
 		return []planItem{{Text: "План Codex не прочитался", State: "pending", Src: planSrcErr}}, time.Time{}
 	}
+	if len(p.Plan) == 0 {
+		return nil, time.Time{}
+	}
 	out := make([]planItem, 0, len(p.Plan))
 	for _, step := range p.Plan {
 		state := step.Status

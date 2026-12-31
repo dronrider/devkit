@@ -285,11 +285,8 @@ func (s *task) readMergedTree() error {
 	if err != nil {
 		return err
 	}
-	base := shas[len(shas)-1] + "^"
-	raw, err := git(s.root, "diff", "--no-ext-diff", "--name-only", "-z", base, head, "--")
-	if err == nil {
-		s.paths = strings.FieldsFunc(raw, func(r rune) bool { return r == 0 })
-		s.diffKnown = true
+	s.readMergedPaths(shas)
+	if s.diffKnown {
 		docs, err := merged.CommitsDocsOnly(s.root, shas)
 		s.ctx.DocsBranch = err == nil && docs
 	}
@@ -387,4 +384,18 @@ func AnswerLinked(root, id, question, session string) error {
 		return fmt.Errorf("новый вопрос %s требует отдельного ответа", id)
 	}
 	return nil
+}
+
+// Сверяем результат всей сдачи, чтобы временные файлы между коммитами
+// не добавляли этапы в кольцо после закрытия.
+func (s *task) readMergedPaths(shas []string) {
+	if len(shas) == 0 {
+		return
+	}
+	base := shas[len(shas)-1] + "^"
+	raw, err := git(s.root, "diff", "--no-ext-diff", "--name-only", "-z", base, shas[0], "--")
+	if err == nil {
+		s.paths = strings.FieldsFunc(raw, func(r rune) bool { return r == 0 })
+		s.diffKnown = true
+	}
 }

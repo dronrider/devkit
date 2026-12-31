@@ -59,6 +59,15 @@ func TestChatRingClosedInOtherProject(t *testing.T) {
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
+	native := s.appPlanPath(sid)
+	put(native, `{"threadId":"owner","turnId":"turn-2","plan":[]}`)
+	later := time.Now().Add(time.Minute)
+	if err := os.Chtimes(native, later, later); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.appChatPlan(sid); len(got) != 1 || got[0].State != "completed" {
+		t.Fatalf("пустое событие нового хода: %+v", got)
+	}
 	put(panel, stale)
 	future := time.Now().Add(time.Hour)
 	if err := os.Chtimes(panel, future, future); err != nil {
@@ -73,5 +82,13 @@ func TestChatRingClosedInOtherProject(t *testing.T) {
 	}
 	if got, _ := s.appChatPlan(sid); len(got) != 1 || got[0].Text != "Новая работа" {
 		t.Fatalf("новый свободный план: %+v", got)
+	}
+	put(native, `{"threadId":"owner","turnId":"turn-2","plan":[{"step":"Следующая работа","status":"inProgress"}]}`)
+	last := future.Add(time.Minute)
+	if err := os.Chtimes(native, last, last); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.appChatPlan(sid); len(got) != 1 || got[0].Text != "Следующая работа" {
+		t.Fatalf("новый план Codex: %+v", got)
 	}
 }

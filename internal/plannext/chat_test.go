@@ -85,12 +85,20 @@ func TestChatProgressArchivedPaths(t *testing.T) {
 	root, _ := fixture(t, stages, false)
 	put(t, root, "docs/TASKS.md", strings.Replace(testBoard, sampleID, "XR-006", 1))
 	put(t, root, "docs/TASKS-archive.md", "| XR-005 | Стенд | task | P1 | M | 2026-01-01 |\n")
+	put(t, root, "migrations/tmp", "temporary")
+	g(t, root, "add", "migrations/tmp")
+	g(t, root, "commit", "-qm", "temporary")
+	prev, err := git(root, "rev-parse", "HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	g(t, root, "rm", "-q", "migrations/tmp")
 	put(t, root, "src.txt", "second\n")
-	g(t, root, "commit", "-qm", "edit", "--", "src.txt")
+	g(t, root, "commit", "-qm", "edit", "--", "src.txt", "migrations/tmp")
 	head, err := git(root, "rev-parse", "HEAD")
 	if err != nil {
 		t.Fatal(err)
 	}
-	put(t, root, "docs/tasks/archive/2026/XR-005.md", "# Стенд\n\n- Исключение: stand (только исходный код)\n\n## Выкат\n\n- 2026-01-01 слито: "+head+"\n")
+	put(t, root, "docs/tasks/archive/2026/XR-005.md", "# Стенд\n\n- Исключение: stand (только исходный код)\n\n## Выкат\n\n- 2026-01-01 слито: "+head+", "+prev+"\n")
 	wantChat(t, root, ChatStep{"work", "completed"}, ChatStep{"code", "completed"})
 }

@@ -79,16 +79,6 @@ func (s *task) archivedChatContext() error {
 		return err
 	}
 	s.boardDoc = doc
-	shas := taskform.LatestMergedShas(doc)
-	if len(shas) == 0 {
-		return nil
-	}
-	args := []string{"log", "--no-walk", "--no-ext-diff", "--format=", "--name-only", "-z"}
-	args = append(args, shas...)
-	raw, err := git(s.root, append(args, "--")...)
-	if err == nil {
-		s.paths = strings.FieldsFunc(raw, func(r rune) bool { return r == 0 })
-		s.diffKnown = true
-	}
+	s.readMergedPaths(taskform.LatestMergedShas(doc))
 	return nil
 }

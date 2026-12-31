@@ -6,10 +6,13 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -245,6 +248,196 @@ func TestScanCacheExpires(t *testing.T) {
 	if !strings.Contains(text, `"beta"`) {
 		t.Fatalf("заведённый проект не показался после срока: %s", text)
 	}
+}
+
+func TestScanCacheSharesConcurrentRequests(t *testing.T) {
+	e := newTestEnv(t)
+	root := filepath.Dir(e.proj)
+	mkProject(t, filepath.Join(root, "alpha"))
+	mkProject(t, filepath.Join(root, "side"))
+	log := filepath.Join(e.home, "git.log")
+	firstPassDone := filepath.Join(e.home, "first-pass")
+	writeScript(t, e.bin, "git", countingScript(log, fmt.Sprintf(`sleep 0.2
+case "$2" in
+  */side) printf '/repo/.git/worktrees/side\n/repo/.git\n' ;;
+  *) printf '.git\n.git\n' ;;
+esac
+touch '%s'`, firstPassDone)))
+
+	var elapsed atomic.Int64
+	base := time.Now()
+	// На первом обходе подменённый git переводит часы на два срока памяти.
+	e.s.now = func() time.Time {
+		if _, err := os.Stat(firstPassDone); err == nil {
+			return base.Add(2*scanTTL + time.Duration(elapsed.Load()))
+		}
+		return base
+	}
+
+	wave := func(t *testing.T, wantNames []string, wantCalls int) {
+		t.Helper()
+		const readers = 4
+		start := make(chan struct{})
+		var ready, done sync.WaitGroup
+		ready.Add(readers)
+		done.Add(readers)
+		for range readers {
+			go func() {
+				defer done.Done()
+				ready.Done()
+				<-start
+				ps, errs := e.s.projects()
+				var names []string
+				for _, p := range ps {
+					names = append(names, p.Name)
+				}
+				if !slices.Equal(names, wantNames) || len(errs) != 0 {
+					t.Errorf("проекты %v, ожидались %v, ошибки %v", names, wantNames, errs)
+				}
+			}()
+		}
+		ready.Wait()
+		close(start)
+		done.Wait()
+		if got := calls(t, log); got != wantCalls {
+			t.Fatalf("вызовов git %d, ожидалось %d", got, wantCalls)
+		}
+	}
+
+	t.Run("холодный обход", func(t *testing.T) {
+		wave(t, []string{"alpha", "demo"}, 3)
+	})
+	t.Run("срок считается от конца", func(t *testing.T) {
+		wave(t, []string{"alpha", "demo"}, 3)
+	})
+	if err := os.RemoveAll(filepath.Join(root, "alpha")); err != nil {
+		t.Fatal(err)
+	}
+	mkProject(t, filepath.Join(root, "beta"))
+	elapsed.Store(int64(scanTTL))
+	t.Run("истёкший срок", func(t *testing.T) {
+		wave(t, []string{"beta", "demo"}, 6)
+	})
+}
+
+func TestScanCacheChangesRootsDuringScan(t *testing.T) {
+	e := newTestEnv(t)
+	root, started, release := filepath.Join(e.home, "new-root"), filepath.Join(e.home, "started"), filepath.Join(e.home, "release")
+	mkProject(t, root)
+	missing := filepath.Join(e.home, "missing")
+	writeScript(t, e.bin, "git", fmt.Sprintf(`touch '%s'
+while [ ! -f '%s' ]; do sleep 0.025; done
+printf '.git\n.git\n'
+`, started, release))
+	type result struct {
+		projects []Project
+		errs     []string
+	}
+	done := make(chan result, 1)
+	go func() {
+		ps, errs := e.s.projects()
+		done <- result{ps, errs}
+	}()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		if _, err := os.Stat(started); err == nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("git не начал обход")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	e.s.mu.Lock()
+	e.s.cfg.Roots = []string{root, missing}
+	e.s.mu.Unlock()
+	if err := os.WriteFile(release, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	check := func(ps []Project, errs []string) {
+		t.Helper()
+		if len(ps) != 1 || ps[0].Path != root || len(errs) != 1 || !strings.Contains(errs[0], missing) {
+			t.Fatalf("обход новых корней: проекты %v, ошибки %v", ps, errs)
+		}
+	}
+	select {
+	case res := <-done:
+		check(res.projects, res.errs)
+	case <-time.After(5 * time.Second):
+		t.Fatal("обход не завершился после смены корней")
+	}
+	check(e.s.projects())
+}
+
+func TestScanCacheKeepsWorktreeVerdictAfterTimeout(t *testing.T) {
+	e := newTestEnv(t)
+	side := filepath.Join(filepath.Dir(e.proj), "side")
+	mkProject(t, side)
+	writeScript(t, e.bin, "git", `case "$2" in
+  */side) printf '/repo/.git/worktrees/side\n/repo/.git\n' ;;
+  *) printf '.git\n.git\n' ;;
+esac`)
+	ps, errs := e.s.projects()
+	if len(ps) != 1 || ps[0].Path != e.proj || len(errs) != 0 {
+		t.Fatalf("первый обход: проекты %v, ошибки %v", ps, errs)
+	}
+
+	writeScript(t, e.bin, "git", "exec sleep 60")
+	old := procTimeout
+	procTimeout = 200 * time.Millisecond
+	t.Cleanup(func() { procTimeout = old })
+	e.advance(2 * scanTTL)
+	ps, errs = e.s.projects()
+	if len(ps) != 1 || ps[0].Path != e.proj || len(errs) != 2 ||
+		!strings.Contains(errs[0], "проектом по прежнему обходу") ||
+		!strings.Contains(errs[1], "боковым деревом по прежнему обходу") {
+		t.Fatalf("обход после отказа git: проекты %v, ошибки %v", ps, errs)
+	}
+
+	writeScript(t, e.bin, "git", "printf '.git\n.git\n'")
+	e.advance(4 * scanTTL)
+	ps, errs = e.s.projects()
+	if len(ps) != 2 || len(errs) != 0 {
+		t.Fatalf("обход после восстановления git: проекты %v, ошибки %v", ps, errs)
+	}
+}
+
+func TestScanCacheRetriesAfterPanic(t *testing.T) {
+	root := t.TempDir()
+	mkProject(t, root)
+	synctest.Test(t, func(t *testing.T) {
+		atEnd := make(chan struct{})
+		release := make(chan struct{})
+		var timeCalls atomic.Int64
+		s := &server{
+			cfg:  &Config{Roots: []string{root}},
+			logf: t.Logf,
+			now: func() time.Time {
+				if timeCalls.Add(1) == 2 {
+					close(atEnd)
+					<-release
+					panic("сбой обхода")
+				}
+				return time.Now()
+			},
+		}
+		read := func() {
+			ps, errs := s.projects()
+			if len(ps) != 0 || len(errs) != 1 || !strings.Contains(errs[0], "сбой обхода") {
+				t.Errorf("обход с паникой: проекты %v, ошибки %v", ps, errs)
+			}
+		}
+		go read()
+		<-atEnd
+		go read()
+		synctest.Wait()
+		close(release)
+		synctest.Wait()
+		ps, errs := s.projects()
+		if len(ps) != 1 || ps[0].Path != root || len(errs) != 0 {
+			t.Fatalf("обход после паники: проекты %v, ошибки %v", ps, errs)
+		}
+	})
 }
 
 // barrierScript это тело фикстуры, которая обязана быть позванной разом n раз:

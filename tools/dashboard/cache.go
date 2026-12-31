@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime/debug"
+	"slices"
 	"sync"
 	"time"
 )
@@ -97,10 +98,16 @@ func (g *gate) counts() (int, int) {
 }
 
 type scanEntry struct {
+	roots    []string
 	projects []Project
 	errs     []string
 	born     time.Time
 	ok       bool
+}
+
+type scanFlight struct {
+	done   chan struct{}
+	result scanEntry
 }
 
 type boardEntry struct {
@@ -118,21 +125,61 @@ type boardFlight struct {
 	err  error
 }
 
-// projects отдаёт обход корней, свежий или из памяти. Результат читают, но не
-// правят: он лежит в кэше и уезжает следующему запросу тем же.
+// projects отдаёт общий результат обхода корней. Запросы ждут текущий обход
+// и читают его результат как есть, включая ошибки.
 func (s *server) projects() ([]Project, []string) {
-	now := s.now()
-	s.mu.Lock()
-	e := s.scan
-	s.mu.Unlock()
-	if e.ok && now.Sub(e.born) < scanTTL {
-		return e.projects, e.errs
+	for {
+		now := s.now()
+		s.mu.Lock()
+		e := s.scan
+		if e.ok && slices.Equal(e.roots, s.cfg.Roots) && now.Sub(e.born) < scanTTL {
+			s.mu.Unlock()
+			return e.projects, e.errs
+		}
+		fl := s.scanFlight
+		if fl == nil {
+			fl = &scanFlight{
+				done:   make(chan struct{}),
+				result: scanEntry{roots: slices.Clone(s.cfg.Roots)},
+			}
+			s.scanFlight = fl
+			s.mu.Unlock()
+			s.finishScan(fl)
+		} else {
+			s.mu.Unlock()
+			<-fl.done
+		}
+		s.mu.Lock()
+		same := slices.Equal(fl.result.roots, s.cfg.Roots)
+		s.mu.Unlock()
+		if same {
+			return fl.result.projects, fl.result.errs
+		}
 	}
-	projects, errs := scanProjects(s.cfg.Roots, s.wt)
-	s.mu.Lock()
-	s.scan = scanEntry{projects: projects, errs: errs, born: now, ok: true}
-	s.mu.Unlock()
-	return projects, errs
+}
+
+func (s *server) finishScan(fl *scanFlight) {
+	defer func() {
+		s.mu.Lock()
+		if fl.result.ok && slices.Equal(fl.result.roots, s.cfg.Roots) {
+			s.scan = fl.result
+		}
+		s.scanFlight = nil
+		close(fl.done)
+		s.mu.Unlock()
+	}()
+	defer func() {
+		if v := recover(); v != nil {
+			rec := &recovered{val: v, stack: debug.Stack()}
+			fl.result.errs = []string{rec.Error()}
+			s.notePanic("обход корней", rec)
+		}
+	}()
+	projects, errs := scanProjects(fl.result.roots, s.wt)
+	fl.result.born = s.now()
+	fl.result.projects = projects
+	fl.result.errs = errs
+	fl.result.ok = true
 }
 
 // boardStamp это отпечаток файла доски: время правки и размер. По нему память

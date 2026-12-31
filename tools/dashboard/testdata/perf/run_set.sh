@@ -5,7 +5,10 @@ if [ "$#" -ne 2 ]; then
   printf '%s\n' 'Использование: run_set.sh idle|writer|slow КАТАЛОГ' >&2
   exit 2
 fi
-case "$1" in idle|writer|slow) load=$1 ;; *) exit 2 ;; esac
+case "$1" in
+  idle|writer|slow) load=$1 ;;
+  *) printf '%s\n' 'Неизвестный режим нагрузки; допустимы idle, writer, slow.' >&2; exit 2 ;;
+esac
 mkdir -p "$2"
 for scenario in list task chat; do
   for temperature in cold warm; do

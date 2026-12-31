@@ -136,10 +136,11 @@ var timeNow = time.Now
 // Дата тут не про перевод в статус, а про последнюю правку строки:
 // отдельного поля под дату перевода в доске нет.
 func boardTimes(root string) map[int]int64 {
-	return boardTimesFrom(root, nil)
+	times, _ := boardTimesFrom(root, nil)
+	return times
 }
 
-func boardTimesFrom(root string, board []byte) map[int]int64 {
+func boardTimesFrom(root string, board []byte) (map[int]int64, error) {
 	args := []string{"-C", root, "blame", "--incremental"}
 	if board != nil {
 		args = append(args, "--contents", "-")
@@ -150,7 +151,7 @@ func boardTimesFrom(root string, board []byte) map[int]int64 {
 	}
 	out, err := cmd.Output()
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	type span struct {
 		sha   string
@@ -190,7 +191,7 @@ func boardTimesFrom(root string, board []byte) map[int]int64 {
 			byLine[sp.start-1+i] = sec
 		}
 	}
-	return byLine
+	return byLine, nil
 }
 
 func boardTimesChecked(root string) (map[int]int64, error) {

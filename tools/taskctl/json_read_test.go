@@ -476,3 +476,178 @@ func TestJSONInProgressRejectsChangedOwnRecord(t *testing.T) {
 		})
 	}
 }
+
+func TestJSONGitFailureCLIProcess(t *testing.T) {
+	if os.Getenv("TASKCTL_TEST_JSON_CLI") != "1" {
+		return
+	}
+	for i, arg := range os.Args {
+		if arg == "--" {
+			os.Args = append(os.Args[:1], os.Args[i+1:]...)
+			main()
+			os.Exit(0)
+		}
+	}
+	t.Fatal("не переданы аргументы taskctl")
+}
+
+func runTaskctlJSONCLI(t *testing.T, root string, args ...string) ([]byte, string) {
+	t.Helper()
+	bin, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(bin, append([]string{"-test.run=^TestJSONGitFailureCLIProcess$", "--", "-C", root}, args...)...)
+	cmd.Env = append(os.Environ(), "TASKCTL_TEST_JSON_CLI=1")
+	var stderr strings.Builder
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("JSON-команда завершилась ошибкой: %v\n%s", err, stderr.String())
+	}
+	return out, stderr.String()
+}
+
+func runJSONGitCLI(t *testing.T, root string, args ...string) (jsonRow, string) {
+	t.Helper()
+	out, stderr := runTaskctlJSONCLI(t, root, args...)
+	var row jsonRow
+	if args[0] == "list" {
+		var board jsonBoard
+		if err := json.Unmarshal(out, &board); err != nil {
+			t.Fatalf("испорчен ответ списка: %v\n%s", err, out)
+		}
+		if len(board.Sections) != 1 || len(board.Sections[0].Rows) != 1 {
+			t.Fatalf("ожидалась одна строка In progress: %s", out)
+		}
+		row = board.Sections[0].Rows[0]
+	} else if err := json.Unmarshal(out, &row); err != nil {
+		t.Fatalf("испорчен ответ карточки: %v\n%s", err, out)
+	}
+	if row.ID != "XR-005" {
+		t.Fatalf("ожидалась строка XR-005: %s", out)
+	}
+	return row, stderr
+}
+
+var jsonGitCLICommands = [][]string{
+	{"list", "in-progress", "--json"},
+	{"show", "XR-005", "--json"},
+}
+
+func injectJSONGitFailure(t *testing.T) {
+	t.Helper()
+	git, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bin := t.TempDir()
+	script := "#!/bin/sh\nif [ \"$3\" = \"$TASKCTL_TEST_FAIL_GIT\" ]; then\n" +
+		"  printf 'PRIVATE_GIT_ERROR: %s\\n' \"$2\" >&2\n  exit 75\nfi\n" +
+		"exec " + shQuote(git) + " \"$@\"\n"
+	if err := os.WriteFile(filepath.Join(bin, "git"), []byte(script), 0755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+}
+
+func TestJSONReadReportsGitFailureWithoutLosingRows(t *testing.T) {
+	root := setup(t)
+	gitSetup(t, root)
+	injectJSONGitFailure(t)
+
+	for _, fault := range []struct{ command, warning string }{
+		{"blame", "даты изменений строк доски"},
+		{"log", "сведения о слиянии задач"},
+		{"for-each-ref", "список веток"},
+	} {
+		t.Run(fault.command, func(t *testing.T) {
+			t.Setenv("TASKCTL_TEST_FAIL_GIT", fault.command)
+			if fault.command == "for-each-ref" {
+				gitOut(t, root, "branch", "xr-005-test")
+			}
+			for _, args := range jsonGitCLICommands {
+				t.Run(args[0], func(t *testing.T) {
+					row, stderr := runJSONGitCLI(t, root, args...)
+					if strings.Count(stderr, "предупреждение:") != 1 || !strings.Contains(stderr, fault.warning) ||
+						strings.Contains(stderr, "PRIVATE_GIT_ERROR") || strings.Contains(stderr, root) {
+						t.Errorf("ожидалось предупреждение без данных Git: %q", stderr)
+					}
+					if hasMoved := row.Moved != ""; hasMoved != (fault.command != "blame") {
+						t.Errorf("неверная дата строки: %q", row.Moved)
+					}
+					if idle := strings.Contains(strings.Join(row.Notes, " "), "работы за строкой нет"); idle != (fault.command == "blame") {
+						t.Errorf("неверная пометка простоя: %v", row.Notes)
+					}
+				})
+			}
+		})
+	}
+}
+
+func TestJSONReadStaysQuietWithoutGitFacts(t *testing.T) {
+	for _, state := range []string{"outside git", "unborn", "untracked board", "no main branch"} {
+		t.Run(state, func(t *testing.T) {
+			root := setup(t)
+			if state == "unborn" {
+				gitOut(t, root, "init", "-q", "-b", "main")
+			}
+			if state == "untracked board" {
+				gitSetup(t, root)
+				gitOut(t, root, "rm", "--cached", "docs/TASKS.md")
+				gitOut(t, root, "commit", "-m", "board moved out of Git")
+			}
+			if state == "no main branch" {
+				gitSetup(t, root)
+				gitOut(t, root, "branch", "-m", "topic")
+			}
+			for _, args := range jsonGitCLICommands {
+				t.Run(args[0], func(t *testing.T) {
+					row, stderr := runJSONGitCLI(t, root, args...)
+					if (row.Moved != "") != (state == "no main branch") || stderr != "" {
+						t.Errorf("неверная дата или лишнее предупреждение: %q, %q", row.Moved, stderr)
+					}
+				})
+			}
+		})
+	}
+}
+
+func TestJSONReadHidesRawGitFailureOnPrerequisite(t *testing.T) {
+	root := setup(t)
+	board := strings.Replace(fixtureBoard, "| XR-005 | Задача в работе | task | P2 | 30 (25+2+1+0+2) | - | [tasks/XR-005.md](tasks/XR-005.md) |\n", "", 1)
+	board = strings.Replace(board, "## Blocked", "| XR-005 | Ждёт [после XR-002] [взвод] | task | P2 | 30 (25+2+1+0+2) | - | - |\n\n## Blocked", 1)
+	if err := os.WriteFile(boardPath(root), []byte(board), 0644); err != nil {
+		t.Fatal(err)
+	}
+	gitSetup(t, root)
+	injectJSONGitFailure(t)
+	t.Setenv("TASKCTL_TEST_FAIL_GIT", "log")
+
+	t.Run("show", func(t *testing.T) {
+		row, stderr := runJSONGitCLI(t, root, "show", "XR-005", "--json")
+		if !slices.Equal(row.HeldBy, []string{"XR-002"}) || row.Arm == nil || row.Arm.State != armWaits {
+			t.Fatalf("сбой Git не должен снимать ребро: %+v", row)
+		}
+		checkJSONPrereqFailure(t, root, row.Arm.Note, stderr)
+	})
+	t.Run("dep list", func(t *testing.T) {
+		out, stderr := runTaskctlJSONCLI(t, root, "dep", "list", "XR-005", "--json")
+		var deps jsonDep
+		if err := json.Unmarshal(out, &deps); err != nil {
+			t.Fatalf("испорчен ответ зависимостей: %v\n%s", err, out)
+		}
+		if len(deps.Edges) != 1 || deps.Edges[0].State != "ждёт" || deps.Edges[0].ID != "XR-002" {
+			t.Fatalf("сбой Git не должен снимать ребро: %s", out)
+		}
+		checkJSONPrereqFailure(t, root, deps.Edges[0].Why, stderr)
+	})
+}
+
+func checkJSONPrereqFailure(t *testing.T, root, note, stderr string) {
+	t.Helper()
+	if !strings.Contains(note, "не спрошен") || !strings.Contains(stderr, "предупреждение:") ||
+		strings.Contains(note+stderr, "PRIVATE_GIT_ERROR") || strings.Contains(note+stderr, root) {
+		t.Fatalf("ожидалось объяснение без служебных деталей: %q; %q", note, stderr)
+	}
+}

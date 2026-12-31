@@ -76,7 +76,7 @@ type Book struct {
 	logErr      error
 	trees       []string
 	work        map[string]bool
-	edges       map[Prereq]Edge
+	edges       map[Prereq]edgeAnswer
 	want        []string
 	warmed      bool
 	docs        map[string]string

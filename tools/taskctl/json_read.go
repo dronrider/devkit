@@ -1,8 +1,10 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -86,14 +88,15 @@ func checkJSONRows(root string, rows []*Row) error {
 }
 
 type jsonBoardFacts struct {
-	edges     *edges
-	times     map[int]int64
-	branched  map[string]bool
-	mergeHold map[string]bool
+	edges           *edges
+	times           map[int]int64
+	branched        map[string]bool
+	mergeHold       map[string]bool
+	branchesUnknown bool
 }
 
 func (f *jsonBoardFacts) holdsRow(id string, sv *stageView) bool {
-	return f.branched[id] || rowSessionHold(id, sv) != "" || f.mergeHold[id]
+	return f.branched[id] || rowSessionHold(id, sv) != "" || f.branchesUnknown || f.mergeHold[id]
 }
 
 // checkedJSONFacts resolves the displayed edges, row dates and Git evidence
@@ -101,7 +104,7 @@ func (f *jsonBoardFacts) holdsRow(id string, sv *stageView) bool {
 // gives the merge book only the worktree release records captured under it.
 func checkedJSONFacts(root string, b *Board, arch *Archive, rows []*Row, withRowNotes bool) (*jsonBoardFacts, error) {
 	facts := &jsonBoardFacts{
-		edges:     &edges{b: b, arch: arch, book: &merged.Book{}},
+		edges:     &edges{b: b, arch: arch, book: &merged.Book{}, briefWhy: true},
 		branched:  map[string]bool{},
 		mergeHold: map[string]bool{},
 	}
@@ -135,11 +138,14 @@ func checkedJSONFacts(root string, b *Board, arch *Archive, rows []*Row, withRow
 		finish := perfStage(root, "edges")
 		var needMerge []string
 		if len(inProgress) != 0 {
-			branches := taskBranches(root)
-			for _, id := range inProgress {
-				facts.branched[id] = hasTaskBranch(branches, id)
-				if !facts.branched[id] {
-					needMerge = append(needMerge, id)
+			branches, err := taskBranches(root)
+			facts.branchesUnknown = err != nil
+			if err == nil {
+				for _, id := range inProgress {
+					facts.branched[id] = hasTaskBranch(branches, id)
+					if !facts.branched[id] {
+						needMerge = append(needMerge, id)
+					}
 				}
 			}
 		}
@@ -153,22 +159,29 @@ func checkedJSONFacts(root string, b *Board, arch *Archive, rows []*Row, withRow
 			slices.Sort(want)
 			facts.edges.book.Expect(slices.Compact(want))
 		}
+		mergeFailed := false
 		for _, id := range deps {
-			facts.edges.of(id)
+			_, err := facts.edges.book.EdgeChecked(facts.edges.prereq(id))
+			mergeFailed = mergeFailed || err != nil
 		}
 		for _, id := range needMerge {
 			verdict, err := facts.edges.book.Task(id)
+			mergeFailed = mergeFailed || err != nil
 			// При недоступном Git задача сохраняет след работы, как в holdsRow.
 			facts.mergeHold[id] = err != nil || verdict.Merged
 		}
 		if err := finish(); err != nil {
 			return err
 		}
+		var datesErr error
 		if withRowNotes {
 			finish = perfStage(root, "board_times")
-			facts.times = boardTimesFrom(root, board)
-			return finish()
+			facts.times, datesErr = boardTimesFrom(root, board)
+			if err := finish(); err != nil {
+				return err
+			}
 		}
+		warnJSONGit(root, facts.branchesUnknown, mergeFailed, datesErr != nil)
 		return nil
 	}
 	if cliTx == nil || len(recordIDs) == 0 && !withRowNotes {
@@ -227,4 +240,46 @@ func checkedJSONFacts(root string, b *Board, arch *Archive, rows []*Row, withRow
 		return resolve()
 	})
 	return facts, err
+}
+
+// These checks run only after a failed optional Git query. Successful JSON
+// reads do not need to probe the repository or the board's history again.
+func warnJSONGit(root string, branchesFailed, mergeFailed, datesFailed bool) {
+	if !(branchesFailed || mergeFailed || datesFailed) || !jsonGitRepository(root) {
+		return
+	}
+	if branchesFailed {
+		fmt.Fprintln(os.Stderr, "предупреждение: Git не прочитал список веток, пометка простоя недоступна")
+	}
+	if mergeFailed && (!jsonGitRevisionMissing(root, "main") || !jsonGitRevisionMissing(root, "master")) {
+		fmt.Fprintln(os.Stderr, "предупреждение: Git не прочитал сведения о слиянии задач")
+	}
+	if datesFailed && !jsonGitRevisionMissing(root, "HEAD") {
+		out, err := exec.Command("git", "-C", root, "ls-tree", "-z", "HEAD", "--", "docs/TASKS.md").Output()
+		if err != nil || len(out) != 0 {
+			fmt.Fprintln(os.Stderr, "предупреждение: Git не прочитал даты изменений строк доски")
+		}
+	}
+}
+
+func jsonGitRepository(root string) bool {
+	if _, err := gitRevParse(root, "--git-dir"); err == nil {
+		return true
+	}
+	// A failed Git executable cannot identify even a checkout on disk.
+	for dir := root; ; dir = filepath.Dir(dir) {
+		if _, err := os.Lstat(filepath.Join(dir, ".git")); !os.IsNotExist(err) {
+			return true
+		}
+		if filepath.Dir(dir) == dir {
+			return os.Getenv("GIT_DIR") != ""
+		}
+	}
+}
+
+func jsonGitRevisionMissing(root, revision string) bool {
+	_, err := gitRevParse(root, "--verify", "--quiet", revision)
+	var exit *exec.ExitError
+	// Exit 1 from quiet verification is the ordinary absence of a revision.
+	return errors.As(err, &exit) && exit.ExitCode() == 1
 }

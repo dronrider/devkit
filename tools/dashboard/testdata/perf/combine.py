@@ -26,7 +26,7 @@ def read_groups(paths):
             raise ValueError("invalid group")
         seen.add(key)
         item = dict(zip(DIMENSIONS, key))
-        for name in ("count", "errors", "setup_errors", "machine_load_1m_start", "machine_load_1m_end"):
+        for name in ("count", "errors", "incomplete", "setup_errors", "machine_load_1m_start", "machine_load_1m_end"):
             value = data[name]
             if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0:
                 raise ValueError("invalid group count")

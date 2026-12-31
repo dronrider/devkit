@@ -17,7 +17,8 @@ class FixtureTest(unittest.TestCase):
             self.assertTrue(all((p / ".git").is_dir() for p in projects))
             self.assertTrue(all((p / "docs" / "TASKS-archive.md").is_file() for p in projects))
             transcripts = list((home / ".claude" / "projects").glob("*/*.jsonl"))
-            self.assertEqual(len(transcripts), 1)
+            self.assertEqual(len(transcripts), 2)
+            transcripts = [path for path in transcripts if path.name == "perf-chat.jsonl"]
             messages = [json.loads(line) for line in transcripts[0].read_text(encoding="utf-8").splitlines()]
             self.assertEqual(messages[1]["message"]["content"][0]["text"], "Сообщение готовности стенда")
             with self.assertRaises(FileExistsError):

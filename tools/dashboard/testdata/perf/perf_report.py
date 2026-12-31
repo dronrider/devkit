@@ -6,7 +6,7 @@ import math
 import re
 import sys
 
-METRICS = ("useful_ms", "request_ms", "lock_ms", "file_ms", "git_ms",
+METRICS = ("useful_ms", "request_ms", "queue_ms", "lock_ms", "file_ms", "git_ms",
            "cli_ms", "server_ms", "transfer_ms", "longtask_ms",
            "processes", "read_bytes", "peak_bytes", "request_count", "cancelled_requests",
            "observed_processes", "sampled_peak_bytes", "sampled_disk_read_bytes",

@@ -96,7 +96,7 @@ async function sample(page) {
   const events = await (await page.request.get(base + "/__perf_events__")).json() || [];
   const overlap = events.filter((e) => e.end_ms >= measured.start_ms && e.start_ms <= measured.end_ms);
   if (overlap.length) {
-    measured.lock_ms = overlap.reduce((n, e) => n + e.queue_ms, 0);
+    measured.queue_ms = overlap.reduce((n, e) => n + e.queue_ms, 0);
     measured.cli_ms = overlap.reduce((n, e) => n + e.execution_ms, 0);
   }
   const serverEvents = await (await page.request.get(base + "/__perf_server__")).json() || [];
@@ -184,7 +184,7 @@ try {
   }
   if (temperature === "warm") await pair.context.close();
   const metrics = {};
-  for (const key of ["useful_ms", "request_count", "request_ms", "server_ms", "transfer_ms", "longtask_ms", "lock_ms", "cli_ms", "cancelled_requests", "cli_board_ms", "cli_archive_ms", "cli_edges_ms", "cli_board_times_ms", "cli_stage_view_ms", "cli_render_ms", "observed_processes", "sampled_peak_bytes", "sampled_disk_read_bytes", "resource_samples", "resource_unreadable", "cli_processes", "cli_known_read_bytes", "taskctl_peak_bytes", "taskctl_input_blocks"]) {
+  for (const key of ["useful_ms", "request_count", "request_ms", "server_ms", "transfer_ms", "longtask_ms", "queue_ms", "cli_ms", "cancelled_requests", "cli_board_ms", "cli_archive_ms", "cli_edges_ms", "cli_board_times_ms", "cli_stage_view_ms", "cli_render_ms", "observed_processes", "sampled_peak_bytes", "sampled_disk_read_bytes", "resource_samples", "resource_unreadable", "cli_processes", "cli_known_read_bytes", "taskctl_peak_bytes", "taskctl_input_blocks"]) {
     const values = samples.map((s) => s[key]).filter((value) => value !== undefined);
     if (values.length) metrics[key] = stats(values);
   }

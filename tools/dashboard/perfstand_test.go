@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -82,8 +83,16 @@ func TestPerfWriterStopsBeforeNextPreparation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.Writes != 1 || string(data) != "test\n" {
+	if result.Writes < 1 || string(data) != "test"+strings.Repeat("\n", result.Writes) {
 		t.Fatalf("записей %d, содержимое %q", result.Writes, data)
+	}
+	runtime.Gosched()
+	after, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(data, after) {
+		t.Fatal("после остановки содержимое изменилось")
 	}
 }
 

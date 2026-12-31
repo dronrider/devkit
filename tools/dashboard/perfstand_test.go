@@ -209,6 +209,7 @@ func TestPerfStandBrowser(t *testing.T) {
 		}
 	}()
 	monitor := exec.Command("python3", "testdata/perf/monitor.py", strconv.Itoa(os.Getpid()))
+	monitor.Dir = "."
 	monitorOut, err := monitor.StdoutPipe()
 	if err != nil {
 		t.Fatal(err)

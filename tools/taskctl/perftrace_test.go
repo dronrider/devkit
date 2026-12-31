@@ -334,3 +334,31 @@ func TestPerfLockPreservesBothErrorsWithoutPath(t *testing.T) {
 		t.Fatalf("ошибки замка и следа не сохранены: %v", err)
 	}
 }
+
+func TestPerfEmergencyClosePreservesBothErrors(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("DEVKIT_PERF_TRACE", filepath.Join(root, "trace"))
+	t.Setenv("DEVKIT_PERF_TARGET", root)
+	t.Setenv("DEVKIT_PERF_DELAY", "")
+	old := perfOpenTrace
+	calls := 0
+	perfOpenTrace = func(string) (perfTraceFile, error) {
+		calls++
+		if calls == 3 {
+			return nil, &os.PathError{Op: "open", Path: root, Err: syscall.ENOSPC}
+		}
+		return perfBrokenFile{}, nil
+	}
+	t.Cleanup(func() { perfOpenTrace = old })
+	lock, err := acquireCLILock(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	read := func(string) (map[string]drafttx.Image, error) {
+		return nil, &os.PathError{Op: "read", Path: root, Err: syscall.EACCES}
+	}
+	_, err = draftReadOutsideWith(root, "", lock, read, func() error { return nil })
+	if !errors.Is(err, syscall.EACCES) || !errors.Is(err, syscall.ENOSPC) || strings.Contains(err.Error(), root) {
+		t.Fatalf("ошибки чтения и аварийного закрытия не сохранены: %v", err)
+	}
+}

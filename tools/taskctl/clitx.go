@@ -64,27 +64,23 @@ func draftReadOutside(root, main string, lock *drafttx.Lock, check func() error)
 func draftReadOutsideWith(root, main string, lock *drafttx.Lock, read func(string) (map[string]drafttx.Image, error), check func() error) (*drafttx.Lock, error) {
 	canonical, err := filepath.EvalSymlinks(root)
 	if err != nil {
-		perfCloseLock(lock)
-		return nil, err
+		return nil, perfCloseOnError(lock, err)
 	}
 	before, err := perfReadDocuments(root, "docs_before", read)
 	if err != nil {
-		perfCloseLock(lock)
-		return nil, err
+		return nil, perfCloseOnError(lock, err)
 	}
 	var mainCanonical string
 	var mainBefore map[string]drafttx.Image
 	if main != "" {
 		mainCanonical, err = filepath.EvalSymlinks(main)
 		if err != nil {
-			perfCloseLock(lock)
-			return nil, err
+			return nil, perfCloseOnError(lock, err)
 		}
 		if mainCanonical != canonical {
 			mainBefore, err = perfReadDocuments(main, "docs_before", read)
 			if err != nil {
-				perfCloseLock(lock)
-				return nil, err
+				return nil, perfCloseOnError(lock, err)
 			}
 		}
 	}
@@ -100,33 +96,27 @@ func draftReadOutsideWith(root, main string, lock *drafttx.Lock, read func(strin
 	}
 	currentRoot, err := filepath.EvalSymlinks(root)
 	if err != nil || currentRoot != canonical {
-		perfCloseLock(lock)
-		return nil, fmt.Errorf("%w: путь проекта изменился", errDraftChanged)
+		return nil, perfCloseOnError(lock, fmt.Errorf("%w: путь проекта изменился", errDraftChanged))
 	}
 	if mainBefore != nil {
 		currentMain, mainErr := filepath.EvalSymlinks(main)
 		if mainErr != nil || currentMain != mainCanonical {
-			perfCloseLock(lock)
-			return nil, fmt.Errorf("%w: путь основного дерева изменился", errDraftChanged)
+			return nil, perfCloseOnError(lock, fmt.Errorf("%w: путь основного дерева изменился", errDraftChanged))
 		}
 		mainAfter, mainErr := perfReadDocuments(main, "docs_after", read)
 		if mainErr != nil {
-			perfCloseLock(lock)
-			return nil, mainErr
+			return nil, perfCloseOnError(lock, mainErr)
 		}
 		if !reflect.DeepEqual(mainBefore, mainAfter) {
-			perfCloseLock(lock)
-			return nil, errDraftChanged
+			return nil, perfCloseOnError(lock, errDraftChanged)
 		}
 	}
 	after, err := perfReadDocuments(root, "docs_after", read)
 	if err != nil {
-		perfCloseLock(lock)
-		return nil, err
+		return nil, perfCloseOnError(lock, err)
 	}
 	if !reflect.DeepEqual(before, after) {
-		perfCloseLock(lock)
-		return nil, errDraftChanged
+		return nil, perfCloseOnError(lock, errDraftChanged)
 	}
 	return lock, nil
 }
@@ -173,6 +163,14 @@ func cliNeedsDraftLock(args []string) bool {
 		return len(args) < 2 || args[1] != "prepared"
 	}
 	return false
+}
+
+func perfCloseOnError(lock *drafttx.Lock, primary error) error {
+	closeErr := perfCloseLock(lock)
+	if os.Getenv("DEVKIT_PERF_TRACE") == "" {
+		return primary
+	}
+	return perfJoinErrors(primary, closeErr)
 }
 
 func perfReadDocuments(root, stage string, read func(string) (map[string]drafttx.Image, error)) (map[string]drafttx.Image, error) {

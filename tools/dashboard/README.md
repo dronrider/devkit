@@ -6462,6 +6462,9 @@ tools/dashboard/testdata/perf/run_all.sh /tmp/dashboard-before.json
 tools/dashboard/testdata/perf/run_all.sh /tmp/dashboard-after.json /tmp/dashboard-before.json
 ```
 
+Исходный и результирующий отчёты должны быть разными файлами; совпадение
+проверяется до запуска стенда ([тест](testdata/perf/report_file_test.py)).
+
 Стенду нужны `devkitctl`, Go, Node, tmux, Python, Playwright в
 `~/.devkit/pw-runtime/node_modules` и Chromium из его кеша. Путь к браузеру
 можно задать через `DASHBOARD_CHROME`, к модулям через `DK1879_NODE_MODULES`.

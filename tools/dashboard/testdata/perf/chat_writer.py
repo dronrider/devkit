@@ -8,7 +8,7 @@ import time
 
 def append_message(path):
     message = {"type": "assistant", "message": {"role": "assistant", "content": [
-        {"type": "text", "text": "Ответ стенда"}]},
+        {"type": "text", "text": "Сообщение готовности стенда"}]},
         "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(), "gitBranch": "main"}
     with open(path, "a", encoding="utf-8") as transcript:
         transcript.write(json.dumps(message, ensure_ascii=False) + "\n")

@@ -17,6 +17,8 @@ def read_groups(paths):
         if not isinstance(version, str) or not re.fullmatch(r"[0-9a-f]{40,64}", version):
             raise ValueError("invalid version")
         versions.add(version)
+        if data.get("prefill_messages") != 0:
+            raise ValueError("prefilled chat is only for a control run")
         stand_hash = data["stand_hash"]
         if not isinstance(stand_hash, str) or not re.fullmatch(r"[0-9a-f]{64}", stand_hash):
             raise ValueError("invalid stand hash")

@@ -15,6 +15,7 @@ class ChatWriterTest(unittest.TestCase):
             messages = [json.loads(line) for line in transcript.read_text(encoding="utf-8").splitlines()]
             self.assertEqual(len(messages), 2)
             self.assertTrue(all(message["type"] == "assistant" for message in messages))
+            self.assertTrue(all(message["message"]["content"][0]["text"] == "Сообщение готовности стенда" for message in messages))
 
 
 if __name__ == "__main__":

@@ -71,7 +71,7 @@ async function act(page) {
     ]);
   } else {
     await page.locator("#cpin .cslot:not(.off) .cdrow").filter({ hasText: "Проверка стенда" }).click();
-    await page.locator("#cpin .cslot:not(.off) .chatfeed .msg").getByText("Сообщение готовности стенда", { exact: true }).waitFor();
+    await page.locator("#cpin .cslot:not(.off) .chatfeed .msg").getByText("Сообщение готовности стенда", { exact: true }).last().waitFor();
   }
 }
 
@@ -298,7 +298,7 @@ try {
     if (values.length) metrics[key] = stats(values);
   }
   process.stdout.write(JSON.stringify({ version: process.env.DK1879_VERSION, stand_hash: process.env.DK1879_STAND_HASH, scenario, temperature, load, count: repetitions,
-    errors, incomplete, setup_errors: setupErrors, machine_load_1m_start: loadStart, machine_load_1m_end: os.loadavg()[0], metrics, complete: false }));
+    errors, incomplete, setup_errors: setupErrors, prefill_messages: Number(process.env.DK1879_PREFILL_CHAT || "0"), machine_load_1m_start: loadStart, machine_load_1m_end: os.loadavg()[0], metrics, complete: false }));
 } finally {
   await browser.close();
 }

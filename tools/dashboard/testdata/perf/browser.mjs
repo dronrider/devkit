@@ -71,11 +71,15 @@ async function sample(page) {
   await prepare(page);
   if (temperature === "cold") await page.request.post(base + "/__perf_reset__");
   if (load === "slow") assert.equal((await page.request.post(base + "/__perf_neighbor__")).status(), 204);
-  await page.evaluate(() => {
+  if (process.env.DK1879_DELAY_STAGE === "queue") assert.equal((await page.request.post(base + "/__perf_queue__")).status(), 204);
+  await page.evaluate((delayBrowser) => {
     window.__perfStart = null;
-    document.addEventListener("click", () => { window.__perfStart = performance.now(); }, { once: true, capture: true });
+    document.addEventListener("click", () => {
+      window.__perfStart = performance.now();
+      if (delayBrowser) { const until = performance.now() + 250; while (performance.now() < until) {} }
+    }, { once: true, capture: true });
     performance.clearResourceTimings();
-  });
+  }, process.env.DK1879_DELAY_STAGE === "browser");
   let requestErrors = 0, cancelledRequests = 0;
   const onResponse = (response) => { if (response.url().includes("/api/") && response.status() >= 400) { requestErrors++; if (process.env.DK1879_DEBUG) process.stderr.write(`status ${response.status()} ${new URL(response.url()).pathname}\n`); } };
   const onFailure = (request) => { if (request.url().includes("/api/")) { if (request.failure()?.errorText === "net::ERR_ABORTED") cancelledRequests++; else requestErrors++; if (process.env.DK1879_DEBUG) process.stderr.write(`failure ${request.failure()?.errorText} ${new URL(request.url()).pathname}\n`); } };
@@ -117,6 +121,7 @@ async function sample(page) {
       request_count: resources.length,
       request_ms: resources.reduce((n, e) => n + e.duration, 0),
       transfer_ms: resources.reduce((n, e) => n + Math.max(0, e.responseEnd - e.responseStart), 0),
+      target_transfer_ms: resources.filter((e) => new URL(e.name).pathname === "/api/projects/project1/tasks/XR-0001").reduce((n, e) => n + Math.max(0, e.responseEnd - e.responseStart), 0),
       longtask_ms: window.__longTasks.filter((e) => e.start + e.duration >= start && e.start <= end).reduce((n, e) => n + e.duration, 0),
     };
   });
@@ -133,6 +138,8 @@ async function sample(page) {
   const serverEvents = await (await page.request.get(base + "/__perf_server__")).json() || [];
   const serverOverlap = serverEvents.filter((e) => e.end_ms >= measured.start_ms && e.start_ms <= measured.end_ms);
   if (serverOverlap.length) measured.server_ms = serverOverlap.reduce((n, e) => n + e.execution_ms, 0);
+  const targetServer = serverOverlap.filter((e) => e.target);
+  if (targetServer.length) measured.target_server_ms = targetServer.reduce((n, e) => n + e.execution_ms, 0);
   const snapshots = await (await page.request.get(base + "/__perf_resources__?start=" + measured.start_ms + "&end=" + measured.end_ms)).json() || [];
   const baseline = snapshots.filter((s) => s.time_ms < measured.start_ms).at(-1);
   const inside = snapshots.filter((s) => s.time_ms >= measured.start_ms && s.time_ms <= measured.end_ms);
@@ -221,7 +228,7 @@ try {
   }
   if (temperature === "warm") await pair.context.close();
   const metrics = {};
-  for (const key of ["useful_ms", "request_count", "request_ms", "server_ms", "transfer_ms", "longtask_ms", "queue_ms", "cli_ms", "cancelled_requests", "pending_requests", "cli_board_ms", "cli_archive_ms", "cli_edges_ms", "cli_board_times_ms", "cli_stage_view_ms", "cli_render_ms", "observed_processes", "sampled_peak_bytes", "sampled_disk_read_bytes", "resource_samples", "resource_unreadable", "cli_processes", "cli_known_read_bytes", "taskctl_peak_bytes", "taskctl_input_blocks", "git_ms", "git_processes", "cli_lock_wait_ms", "cli_lock_held_ms", "cli_docs_before_ms", "cli_docs_after_ms"]) {
+  for (const key of ["useful_ms", "request_count", "request_ms", "server_ms", "target_server_ms", "transfer_ms", "target_transfer_ms", "longtask_ms", "queue_ms", "cli_ms", "cancelled_requests", "pending_requests", "cli_board_ms", "cli_archive_ms", "cli_edges_ms", "cli_board_times_ms", "cli_stage_view_ms", "cli_render_ms", "observed_processes", "sampled_peak_bytes", "sampled_disk_read_bytes", "resource_samples", "resource_unreadable", "cli_processes", "cli_known_read_bytes", "taskctl_peak_bytes", "taskctl_input_blocks", "git_ms", "git_processes", "cli_lock_wait_ms", "cli_lock_held_ms", "cli_docs_before_ms", "cli_docs_after_ms"]) {
     const values = samples.map((s) => s[key]).filter((value) => value !== undefined);
     if (values.length) metrics[key] = stats(values);
   }

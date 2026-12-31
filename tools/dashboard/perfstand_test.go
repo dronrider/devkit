@@ -21,7 +21,46 @@ type perfServer struct {
 	handler http.Handler
 }
 
+type perfTransferWriter struct {
+	http.ResponseWriter
+	delay func()
+	first bool
+}
+
+func (w *perfTransferWriter) Write(p []byte) (int, error) {
+	if w.first || len(p) < 2 {
+		return w.ResponseWriter.Write(p)
+	}
+	w.first = true
+	n, err := w.ResponseWriter.Write(p[:1])
+	if err != nil {
+		return n, err
+	}
+	if f, ok := w.ResponseWriter.(http.Flusher); ok {
+		f.Flush()
+	}
+	w.delay()
+	m, err := w.ResponseWriter.Write(p[1:])
+	return n + m, err
+}
+
+func TestPerfTransferWriter(t *testing.T) {
+	out := httptest.NewRecorder()
+	calls := 0
+	w := &perfTransferWriter{ResponseWriter: out, delay: func() { calls++ }}
+	if _, err := w.Write([]byte("abcd")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.Write([]byte("ef")); err != nil {
+		t.Fatal(err)
+	}
+	if calls != 1 || out.Body.String() != "abcdef" || !out.Flushed {
+		t.Fatal("задержка не разделила ответ")
+	}
+}
+
 type perfBoardEvent struct {
+	Target      bool    `json:"target"`
 	StartMS     float64 `json:"start_ms"`
 	EndMS       float64 `json:"end_ms"`
 	QueueMS     float64 `json:"queue_ms"`
@@ -147,7 +186,7 @@ func TestPerfStandBrowser(t *testing.T) {
 			}
 			mu.Lock()
 			defer mu.Unlock()
-			events = append(events, perfBoardEvent{float64(start.UnixNano()) / 1e6, float64(start.Add(queue+execution).UnixNano()) / 1e6, float64(queue) / 1e6, float64(execution) / 1e6})
+			events = append(events, perfBoardEvent{Target: true, StartMS: float64(start.UnixNano()) / 1e6, EndMS: float64(start.Add(queue+execution).UnixNano()) / 1e6, QueueMS: float64(queue) / 1e6, ExecutionMS: float64(execution) / 1e6})
 		}
 		return perfServer{s, s.handler()}
 	}
@@ -159,6 +198,23 @@ func TestPerfStandBrowser(t *testing.T) {
 		events = nil
 		requestEvents = nil
 		mu.Unlock()
+		w.WriteHeader(http.StatusNoContent)
+	})
+	mux.HandleFunc("POST /__perf_queue__", func(w http.ResponseWriter, r *http.Request) {
+		if os.Getenv("DK1879_DELAY_STAGE") != "queue" {
+			http.Error(w, "нет задержки", http.StatusBadRequest)
+			return
+		}
+		g := taskctlGate
+		for i := 0; i < cap(g.slots); i++ {
+			g.enter()
+		}
+		go func() {
+			time.Sleep(800 * time.Millisecond)
+			for i := 0; i < cap(g.slots); i++ {
+				g.leave()
+			}
+		}()
 		w.WriteHeader(http.StatusNoContent)
 	})
 	var neighborMu sync.Mutex
@@ -326,14 +382,21 @@ func TestPerfStandBrowser(t *testing.T) {
 		mu.Lock()
 		s := current
 		mu.Unlock()
+		target := r.URL.Path == "/api/projects/project1/tasks/XR-0001" && r.Method == http.MethodGet
 		if strings.HasPrefix(r.URL.Path, "/api/") {
 			start := time.Now()
 			defer func() {
 				end := time.Now()
 				mu.Lock()
-				requestEvents = append(requestEvents, perfBoardEvent{StartMS: float64(start.UnixNano()) / 1e6, EndMS: float64(end.UnixNano()) / 1e6, ExecutionMS: float64(end.Sub(start)) / 1e6})
+				requestEvents = append(requestEvents, perfBoardEvent{Target: target, StartMS: float64(start.UnixNano()) / 1e6, EndMS: float64(end.UnixNano()) / 1e6, ExecutionMS: float64(end.Sub(start)) / 1e6})
 				mu.Unlock()
 			}()
+		}
+		if target && os.Getenv("DK1879_DELAY_STAGE") == "server" {
+			time.Sleep(250 * time.Millisecond)
+		}
+		if target && os.Getenv("DK1879_DELAY_STAGE") == "transfer" {
+			w = &perfTransferWriter{ResponseWriter: w, delay: func() { time.Sleep(250 * time.Millisecond) }}
 		}
 		s.handler.ServeHTTP(w, r)
 	})

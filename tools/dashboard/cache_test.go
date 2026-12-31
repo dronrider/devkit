@@ -257,35 +257,43 @@ func TestScanCacheSharesConcurrentRequests(t *testing.T) {
 	mkProject(t, filepath.Join(root, "side"))
 	log := filepath.Join(e.home, "git.log")
 	firstPassDone := filepath.Join(e.home, "first-pass")
-	writeScript(t, e.bin, "git", countingScript(log, fmt.Sprintf(`sleep 0.2
+	releaseGit := filepath.Join(e.home, "release-git")
+	writeScript(t, e.bin, "git", countingScript(log, fmt.Sprintf(`while [ ! -f '%s' ]; do sleep 0.01; done
 case "$2" in
   */side) printf '/repo/.git/worktrees/side\n/repo/.git\n' ;;
   *) printf '.git\n.git\n' ;;
 esac
-touch '%s'`, firstPassDone)))
+touch '%s'`, releaseGit, firstPassDone)))
 
-	var elapsed atomic.Int64
 	base := time.Now()
-	// На первом обходе подменённый git переводит часы на два срока памяти.
-	e.s.now = func() time.Time {
+	clock := func(elapsed time.Duration) time.Time {
 		if _, err := os.Stat(firstPassDone); err == nil {
-			return base.Add(2*scanTTL + time.Duration(elapsed.Load()))
+			return base.Add(2*scanTTL + elapsed)
 		}
 		return base
 	}
 
-	wave := func(t *testing.T, wantNames []string, wantCalls int) {
+	wave := func(t *testing.T, elapsed time.Duration, wantNames []string, wantCalls int) {
 		t.Helper()
 		const readers = 4
-		start := make(chan struct{})
-		var ready, done sync.WaitGroup
-		ready.Add(readers)
+		entered := make(chan struct{}, readers)
+		var clockCalls atomic.Int64
+		e.s.now = func() time.Time {
+			now := clock(elapsed)
+			if clockCalls.Add(1) <= readers {
+				entered <- struct{}{}
+			}
+			return now
+		}
+		if err := os.Remove(releaseGit); err != nil && !os.IsNotExist(err) {
+			t.Fatal(err)
+		}
+
+		var done sync.WaitGroup
 		done.Add(readers)
 		for range readers {
 			go func() {
 				defer done.Done()
-				ready.Done()
-				<-start
 				ps, errs := e.s.projects()
 				var names []string
 				for _, p := range ps {
@@ -296,27 +304,34 @@ touch '%s'`, firstPassDone)))
 				}
 			}()
 		}
-		ready.Wait()
-		close(start)
+		// Часы вызываются внутри projects. Пока туда не вошли все четыре
+		// читателя, git не может закончить обход и обновить память.
+		for range readers {
+			<-entered
+		}
+		if err := os.WriteFile(releaseGit, nil, 0o600); err != nil {
+			t.Error(err)
+		}
 		done.Wait()
 		if got := calls(t, log); got != wantCalls {
 			t.Fatalf("вызовов git %d, ожидалось %d", got, wantCalls)
 		}
 	}
 
-	t.Run("холодный обход", func(t *testing.T) {
-		wave(t, []string{"alpha", "demo"}, 3)
-	})
+	if !t.Run("холодный обход", func(t *testing.T) {
+		wave(t, 0, []string{"alpha", "demo"}, 3)
+	}) {
+		return
+	}
 	t.Run("срок считается от конца", func(t *testing.T) {
-		wave(t, []string{"alpha", "demo"}, 3)
+		wave(t, 0, []string{"alpha", "demo"}, 3)
 	})
 	if err := os.RemoveAll(filepath.Join(root, "alpha")); err != nil {
 		t.Fatal(err)
 	}
 	mkProject(t, filepath.Join(root, "beta"))
-	elapsed.Store(int64(scanTTL))
 	t.Run("истёкший срок", func(t *testing.T) {
-		wave(t, []string{"beta", "demo"}, 6)
+		wave(t, scanTTL, []string{"beta", "demo"}, 6)
 	})
 }
 

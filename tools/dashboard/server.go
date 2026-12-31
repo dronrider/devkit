@@ -21,6 +21,7 @@ import (
 // с её обвязкой и самого /api/login: без входа не отдаётся ни одна строка
 // данных, а статика логина данных не содержит.
 type server struct {
+	rings   map[[2]string]*ringProgress
 	cfg     *Config
 	static  fs.FS
 	logf    func(format string, args ...any)

@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/dronrider/devkit/internal/plans"
 	"github.com/dronrider/devkit/internal/trace"
@@ -37,6 +38,9 @@ type planItem struct {
 // пунктов без шапки, читаются как есть: шапки у них нет, и о шаблоне они
 // молчат.
 type planFile struct {
+	// Только set открывает новый план. Поздние step и done старого плана
+	// не должны вытеснять из кольца работающую задачу.
+	SetAt    int64      `json:"set_at,omitempty"`
 	Template string     `json:"template,omitempty"`
 	Items    []planItem `json:"items"`
 }
@@ -441,7 +445,7 @@ func planRun(home, op string, args []string, sid, label string, force bool, star
 				return "", err
 			}
 		}
-		fresh := planFile{Template: name, Items: planCarry(plan.Items, items)}
+		fresh := planFile{SetAt: time.Now().UnixNano(), Template: name, Items: planCarry(plan.Items, items)}
 		if err := planWrite(a.file, fresh); err != nil {
 			return "", err
 		}

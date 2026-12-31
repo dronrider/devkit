@@ -111,6 +111,10 @@ func (s *task) evaluate() Decision {
 	case s.section == "backlog":
 		return s.decision(plans.Stage{}, transition(Stopped, "backlog", "Задача в очереди.", "Взять задачу через shipctl start."), nil)
 	}
+	return s.chooseStep(s.stageResults())
+}
+
+func (s *task) stageResults() map[string]outcome {
 	stages := s.snapshot.Current().Template.Stages
 	byKey := make(map[string]plans.Stage, len(stages))
 	for _, step := range stages {
@@ -153,10 +157,18 @@ func (s *task) evaluate() Decision {
 		results[key] = result
 		return result
 	}
+	for _, step := range stages {
+		visit(step.Key)
+	}
+	return results
+}
+
+func (s *task) chooseStep(results map[string]outcome) Decision {
+	stages := s.snapshot.Current().Template.Stages
 	var first, ready, running plans.Stage
 	summary := make([]Skipped, 0, len(stages))
 	for _, step := range stages {
-		r := visit(step.Key)
+		r := results[step.Key]
 		if r.passed {
 			summary = append(summary, Skipped{StepKey: step.Key, Reason: r.reason})
 			continue

@@ -153,11 +153,14 @@ func (s *task) readBoard(lockBoard func(string) (*drafttx.Lock, error)) error {
 	s.accept = accept.KindOf(title)
 	s.ctx = trace.Ctx{ID: s.id, Root: s.root, Link: link, Accept: s.accept, Again: "этап"}
 	s.snapshot, err = plans.ReadTask(s.root, s.id)
-	if section == "archive" || section == "backlog" {
+	if section == "backlog" {
 		return nil
 	}
 	if err != nil {
 		s.stop("snapshot_invalid", err)
+		return nil
+	}
+	if section == "archive" {
 		return nil
 	}
 	if s.snapshot == nil {

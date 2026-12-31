@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"os"
 
 	"github.com/dronrider/devkit/internal/plannext"
 )
@@ -40,6 +41,9 @@ func planRecord(start, id string, result plannext.Result) (string, error) {
 	}
 	if err := plannext.Record(root, id, result); err != nil {
 		return "", err
+	}
+	if err := plannext.FollowChat(root, id); err != nil {
+		fmt.Fprintln(os.Stderr, "Не удалось связать кольцо с задачей:", err)
 	}
 	return planNext(start, id, false)
 }

@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/dronrider/devkit/internal/continuation"
+	"github.com/dronrider/devkit/internal/plannext"
 	"github.com/dronrider/devkit/internal/stage"
 )
 
@@ -17,6 +18,9 @@ func bindCodexStart(root, id string) (string, error) {
 		return "", nil
 	}
 	id = strings.ToUpper(id)
+	if err := plannext.FollowChat(root, id); err != nil {
+		fmt.Fprintln(os.Stderr, "Не удалось связать кольцо с задачей:", err)
+	}
 	client := os.Getenv("CODEX_THREAD_ID")
 	cmd := exec.Command("agentctl", "-C", root, "codex", "bind", id, "--json")
 	raw, err := cmd.Output()

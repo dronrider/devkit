@@ -122,6 +122,9 @@ func (s *server) appPlanRead(sid string) ([]planItem, time.Time) {
 func (s *server) appChatPlan(sid string) ([]planItem, string) {
 	native, nativeAt := s.appPlanRead(sid)
 	panel, template, panelAt, badFile := sessionPlanFile(s.cfg.Home, sid, "", time.Time{})
+	if steps := s.boardChatPlan(sid, panelAt, nativeAt); len(steps) > 0 {
+		return steps, ""
+	}
 	// Пустой снимок или ошибка не скрывают шаги из другого источника.
 	if len(panel) > 0 && (len(native) == 0 || panelAt.After(nativeAt)) {
 		return panel, template

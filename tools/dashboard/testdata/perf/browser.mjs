@@ -75,12 +75,12 @@ async function act(page) {
   }
 }
 
-async function sample(page) {
+async function sample(page, warmup = false) {
   await prepare(page);
   if (temperature === "cold") await page.request.post(base + "/__perf_reset__");
   if (load === "slow") assert.equal((await page.request.post(base + "/__perf_neighbor__")).status(), 204);
   if (process.env.DK1879_DELAY_STAGE === "queue") assert.equal((await page.request.post(base + "/__perf_queue__")).status(), 204);
-  if (load === "writer") assert.equal((await page.request.post(base + "/__perf_writer_start__")).status(), 204);
+  if (load === "writer" && !warmup) assert.equal((await page.request.post(base + "/__perf_writer_start__")).status(), 204);
   let measured, onRequest, onResponse, onFailure;
   try {
   await page.evaluate((delayBrowser) => {
@@ -240,7 +240,7 @@ async function sample(page) {
     if (onRequest) page.off("request", onRequest);
     if (onResponse) page.off("response", onResponse);
     if (onFailure) page.off("requestfailed", onFailure);
-    if (load === "writer") {
+    if (load === "writer" && !warmup) {
       const response = await page.request.post(base + "/__perf_writer_stop__");
       assert.equal(response.status(), 200);
       const result = await response.json();
@@ -260,7 +260,7 @@ try {
   if (temperature === "warm") {
     pair = await contextPage();
     for (;;) {
-      try { const warmup = await sample(pair.page); if (warmup.failed || warmup.incomplete) throw Error("warm setup failed"); break; }
+      try { const warmup = await sample(pair.page, true); if (warmup.failed || warmup.incomplete) throw Error("warm setup failed"); break; }
       catch (err) {
         setupErrors++;
         if (process.env.DK1879_DEBUG) process.stderr.write(String(err && err.stack || err) + "\n");
@@ -283,7 +283,7 @@ try {
       if (temperature === "warm") {
         await pair.context.close();
         pair = await contextPage();
-        const warmup = await sample(pair.page);
+        const warmup = await sample(pair.page, true);
         if (warmup.failed || warmup.incomplete) setupErrors++;
       }
     } finally {

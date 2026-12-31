@@ -179,6 +179,7 @@ func reopenCountFile(path string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
+	perfCountRead(len(data))
 	return stage.ReopenCount(string(data)), nil
 }
 

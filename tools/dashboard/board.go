@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"maps"
 	"os"
 	"os/exec"
@@ -94,6 +95,10 @@ func runProcIn(stdin, name string, args ...string) ([]byte, error) {
 // клиента: дорогам, которым нужен другой каталог, он безразличен, потому что
 // свои каталоги они называют сами («-c» у tmux-сессий, «-C» у утилит доски).
 func runProcEnv(env []string, stdin, name string, args ...string) ([]byte, error) {
+	return runProcEnvStderr(env, stdin, name, nil, args...)
+}
+
+func runProcEnvStderr(env []string, stdin, name string, stderr io.Writer, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), procTimeout)
 	defer cancel()
 	dir, err := serviceDir("")
@@ -103,6 +108,7 @@ func runProcEnv(env []string, stdin, name string, args ...string) ([]byte, error
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Dir = dir
 	cmd.Env = env
+	cmd.Stderr = stderr
 	if stdin != "" {
 		cmd.Stdin = strings.NewReader(stdin)
 	}
@@ -203,16 +209,16 @@ func taskctlMissing() string {
 // ней taskctl читает из ~/.devkit/runs и реестра клиента того же дома, что и
 // сам дашборд (DK-910), и в прогоне smoke с подменённым домом это один дом на
 // обоих. Пустой дом оставляет окружение как есть.
-func boardJSON(home, dir string) (json.RawMessage, error) {
+func (s *server) boardJSON(dir string) (json.RawMessage, error) {
 	bin := taskctlPath()
 	if bin == "" {
 		return nil, errors.New(taskctlMissing())
 	}
 	var env []string
-	if home != "" {
-		env = homeEnvAt(home, false)
+	if s.cfg.Home != "" {
+		env = homeEnvAt(s.cfg.Home, false)
 	}
-	out, err := runProcEnv(env, "", bin, "list", "--json", "-C", dir)
+	out, err := runTaskctlRead(s.logf, env, "", bin, "list", "--json", "-C", dir)
 	if err != nil {
 		var ee *exec.ExitError
 		if errors.As(err, &ee) && len(ee.Stderr) > 0 {

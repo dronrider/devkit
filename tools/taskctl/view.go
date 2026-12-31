@@ -318,17 +318,18 @@ func cmdList(root, sect string, debtOnly bool) (string, error) {
 	return strings.Join(out, "\n"), nil
 }
 
-// rowNotes собирает пометки строки, которые list и show печатают отдельной
-// строкой под самой строкой таблицы: они выводятся на лету и в саму доску
-// не пишутся (RULES.board.md запрещает заводить под них колонку). Метки
-// Check печатаются только в её секции, возраст, когда его удалось посчитать,
-// в любой; нет ни того, ни другого, значит nil, и вывод не меняется вовсе.
-// Строка этапа идёт второй строкой под пометками у всякой строки с открытым
-// этапом, в какой бы секции та ни стояла (DK-910): на Check и Blocked строки
-// тоже стоят на этапах, и их простой как раз надо видеть.
+// rowNotes оформляет пометки для текстовых list и show. Команды печатают
+// их под строкой таблицы (RULES.board.md запрещает заводить под них колонку).
+// Запись этапа видна и без других пометок. Когда пометки есть, этап
+// печатается после них. Секция не ограничивает видимость этапа: на Check
+// и Blocked строки тоже стоят на этапах, и их простой нужно видеть (DK-910).
+// При пустых пометках и без записи этапа под строкой таблицы ничего
+// не печатается. Пометки взвода и приёмки в этот момент уже учтены общим
+// расчётом для текста и JSON.
 func rowNotes(root string, ed *edges, sect string, r *Row, times map[int]int64, sv *stageView) []string {
 	var out []string
-	if notes := rowNoteParts(root, ed, sect, r, times, sv); len(notes) > 0 {
+	held := func() bool { return holdsRow(root, r, sv) != "" }
+	if notes := rowNoteParts(root, ed, sect, r, times, held); len(notes) > 0 {
 		out = append(out, "  "+strings.Join(notes, ", "))
 	}
 	if n := sv.note(r.ID); n != "" {
@@ -339,7 +340,7 @@ func rowNotes(root string, ed *edges, sect string, r *Row, times map[int]int64, 
 
 // rowNoteParts отдаёт те же пометки списком без вёрстки: печать склеивает их
 // в строку с отступом, --json кладёт как есть.
-func rowNoteParts(root string, ed *edges, sect string, r *Row, times map[int]int64, sv *stageView) []string {
+func rowNoteParts(root string, ed *edges, sect string, r *Row, times map[int]int64, held func() bool) []string {
 	var notes []string
 	kind := acceptOf(r.Title)
 	// Взвод и его три состояния идут первыми: это ответ на вопрос «стартует ли
@@ -364,7 +365,7 @@ func rowNoteParts(root string, ed *edges, sect string, r *Row, times map[int]int
 	// сессией, и без пометки простой в In progress виден одному возрасту. До
 	// срока пометка называет простой, после срока обещает возврат тиком, а у
 	// строки со следом работы пометки нет: место занимает сам след.
-	if sect == SectInProgress && !goalRow(r.Title) && holdsRow(root, r, sv) == "" {
+	if canShowIdleNote(sect, r) && !held() {
 		note := "работы за строкой нет"
 		if abandonedOverdue(times, r.LineIdx) {
 			note += ", тик вернёт её в очередь"
@@ -378,6 +379,10 @@ func rowNoteParts(root string, ed *edges, sect string, r *Row, times map[int]int
 		notes = append(notes, m)
 	}
 	return notes
+}
+
+func canShowIdleNote(sect string, r *Row) bool {
+	return sect == SectInProgress && !goalRow(r.Title)
 }
 
 // cmdShow печатает строку задачи, её секцию и путь файла задачи; закрытые

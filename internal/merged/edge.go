@@ -50,46 +50,69 @@ var failRe = regexp.MustCompile(`\[провал: ([^|\[\]]*)\]`)
 // молча. Признак, который не спросить (нет git или main), ребро тоже держит, и
 // снимает его тогда одно закрытие, как до решения 2.
 func (b *Book) Edge(p Prereq) Edge {
-	if e, ok := b.edges[p]; ok {
-		return e
+	e, err := b.EdgeChecked(p)
+	if err != nil {
+		e.Why += ": " + err.Error()
 	}
-	e := b.edge(p)
-	if b.edges == nil {
-		b.edges = map[Prereq]Edge{}
-	}
-	b.edges[p] = e
 	return e
 }
 
-func (b *Book) edge(p Prereq) Edge {
+type edgeAnswer struct {
+	edge Edge
+	err  error
+}
+
+// EdgeChecked separates the readable edge state from its diagnostic error.
+func (b *Book) EdgeChecked(p Prereq) (Edge, error) {
+	if answer, ok := b.edges[p]; ok {
+		return answer.edge, answer.err
+	}
+	e, err := b.edge(p)
+	if b.edges == nil {
+		b.edges = map[Prereq]edgeAnswer{}
+	}
+	b.edges[p] = edgeAnswer{edge: e, err: err}
+	return e, err
+}
+
+// FixedEdge resolves a prerequisite whose state is fully known from the board.
+func (p Prereq) FixedEdge() (Edge, bool) {
 	e := Edge{Dep: p.ID, State: StateWaits}
 	switch {
 	case p.Archived:
 		e.State, e.Why = StateClosed, p.ID+" закрыта"
-		return e
+		return e, true
 	case p.Title == "":
 		e.Why = p.ID + " нет ни на доске, ни в архиве"
-		return e
+		return e, true
 	case accept.KindOf(p.Title) == "user":
 		e.Why, e.Park = p.ID+" с приёмкой user держит ребро до закрытия", ParkClose
-		return e
+		return e, true
 	}
 	if m := failRe.FindStringSubmatch(p.Title); m != nil {
 		e.Why, e.Park = p.ID+" провалена: "+strings.TrimSpace(m[1]), ParkMerge
-		return e
+		return e, true
+	}
+	return e, false
+}
+
+func (b *Book) edge(p Prereq) (Edge, error) {
+	e, fixed := p.FixedEdge()
+	if fixed {
+		return e, nil
 	}
 	v, err := b.Task(p.ID)
 	if err != nil {
-		e.Why = "признак «слита» у " + p.ID + " не спрошен: " + err.Error()
-		return e
+		e.Why = "признак «слита» у " + p.ID + " не спрошен"
+		return e, err
 	}
 	e.Why = v.Said(p.ID)
 	if v.Merged {
 		e.State = StateMerged
-		return e
+		return e, nil
 	}
 	e.Park = ParkMerge
-	return e
+	return e, nil
 }
 
 var depsRe = regexp.MustCompile(`\[после ([^\]|]+)\]`)

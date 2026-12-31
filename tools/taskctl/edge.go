@@ -11,9 +11,10 @@ import (
 // заголовок строки предпосылки и архив. Лог main читается одной книгой на
 // команду, и `list --json` с десятками рёбер не зовёт git на каждое заново.
 type edges struct {
-	b    *Board
-	arch *Archive
-	book *merged.Book
+	b        *Board
+	arch     *Archive
+	book     *merged.Book
+	briefWhy bool
 }
 
 func newEdges(root string, b *Board, arch *Archive) *edges {
@@ -73,11 +74,20 @@ func boardIDs(b *Board) []string {
 
 // of это снятость ребра на предпосылку dep.
 func (e *edges) of(dep string) merged.Edge {
+	p := e.prereq(dep)
+	if e.briefWhy {
+		edge, _ := e.book.EdgeChecked(p)
+		return edge
+	}
+	return e.book.Edge(p)
+}
+
+func (e *edges) prereq(dep string) merged.Prereq {
 	p := merged.Prereq{ID: dep, Archived: e.arch != nil && e.arch.has(dep)}
 	if r := e.b.find(dep); r != nil {
 		p.Title = r.Title
 	}
-	return e.book.Edge(p)
+	return p
 }
 
 // held возвращает неснятые рёбра строки в порядке маркера.

@@ -173,7 +173,7 @@ func (s *server) goalFile(w http.ResponseWriter, r *http.Request) (found *Projec
 		writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
 		return nil, "", "", "", proof, false
 	}
-	raw, err := boardJSON(s.cfg.Home, found.Path)
+	raw, err := s.boardJSON(found.Path)
 	if err != nil {
 		writeJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error()})
 		return nil, "", "", "", proof, false

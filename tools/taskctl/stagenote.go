@@ -94,6 +94,7 @@ func readProgressRecord(main, id string) *stage.Record {
 	if err != nil {
 		return nil
 	}
+	perfCountRead(len(data))
 	rec := &stage.Record{ID: id, Root: main}
 	for _, ln := range taskform.SectionLines(string(data), taskform.Stages) {
 		s, span, ok := stage.ParseLine(ln)

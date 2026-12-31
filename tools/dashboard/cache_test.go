@@ -417,6 +417,7 @@ esac`)
 		t.Fatalf("обход после отказа git: проекты %v, ошибки %v", ps, errs)
 	}
 
+	procTimeout = old
 	writeScript(t, e.bin, "git", "printf '.git\n.git\n'")
 	e.advance(4 * scanTTL)
 	ps, errs = e.s.projects()

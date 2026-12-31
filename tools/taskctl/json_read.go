@@ -85,15 +85,33 @@ func checkJSONRows(root string, rows []*Row) error {
 	return nil
 }
 
-// checkedJSONEdges resolves just the prerequisites used by the selected rows.
-// Git and blame run outside the board lock. Blame uses the board we captured,
-// and the merge book reads only the worktree release records we captured.
-func checkedJSONEdges(root string, b *Board, arch *Archive, rows []*Row, withTimes bool) (*edges, map[int]int64, error) {
-	ed := &edges{b: b, arch: arch, book: &merged.Book{}}
-	var deps, want []string
+type jsonBoardFacts struct {
+	edges     *edges
+	times     map[int]int64
+	branched  map[string]bool
+	mergeHold map[string]bool
+}
+
+func (f *jsonBoardFacts) holdsRow(id string, sv *stageView) bool {
+	return f.branched[id] || rowSessionHold(id, sv) != "" || f.mergeHold[id]
+}
+
+// checkedJSONFacts resolves the displayed edges, row dates and Git evidence
+// of work on displayed In progress tasks. It runs Git outside the lock and
+// gives the merge book only the worktree release records captured under it.
+func checkedJSONFacts(root string, b *Board, arch *Archive, rows []*Row, withRowNotes bool) (*jsonBoardFacts, error) {
+	facts := &jsonBoardFacts{
+		edges:     &edges{b: b, arch: arch, book: &merged.Book{}},
+		branched:  map[string]bool{},
+		mergeHold: map[string]bool{},
+	}
+	var deps, edgeRecords, inProgress []string
 	seen := map[string]bool{}
 	sides := depSides(b)
 	for _, row := range rows {
+		if withRowNotes && canShowIdleNote(row.Sect, row) {
+			inProgress = append(inProgress, row.ID)
+		}
 		if s := sides[row.ID]; s != nil {
 			for _, id := range s.after {
 				if seen[id] {
@@ -101,42 +119,60 @@ func checkedJSONEdges(root string, b *Board, arch *Archive, rows []*Row, withTim
 				}
 				seen[id] = true
 				deps = append(deps, id)
-				if _, fixed := ed.prereq(id).FixedEdge(); !fixed {
-					want = append(want, id)
+				if _, fixed := facts.edges.prereq(id).FixedEdge(); !fixed {
+					edgeRecords = append(edgeRecords, id)
 				}
 			}
 		}
 	}
+	recordIDs := append(slices.Clone(edgeRecords), inProgress...)
+	slices.Sort(recordIDs)
+	recordIDs = slices.Compact(recordIDs)
 
 	var board []byte
-	var times map[int]int64
 	workRecords := map[string][]string{}
 	resolve := func() error {
 		finish := perfStage(root, "edges")
+		var needMerge []string
+		if len(inProgress) != 0 {
+			branches := taskBranches(root)
+			for _, id := range inProgress {
+				facts.branched[id] = hasTaskBranch(branches, id)
+				if !facts.branched[id] {
+					needMerge = append(needMerge, id)
+				}
+			}
+		}
+		want := append(edgeRecords, needMerge...)
 		if len(want) != 0 {
 			if board != nil {
-				ed.book = merged.OpenWithWorktreeRecords(root, workRecords)
+				facts.edges.book = merged.OpenWithWorktreeRecords(root, workRecords)
 			} else {
-				ed.book = merged.Open(root)
+				facts.edges.book = merged.Open(root)
 			}
-			ed.book.Expect(want)
+			slices.Sort(want)
+			facts.edges.book.Expect(slices.Compact(want))
 		}
 		for _, id := range deps {
-			ed.of(id)
+			facts.edges.of(id)
+		}
+		for _, id := range needMerge {
+			verdict, err := facts.edges.book.Task(id)
+			// При недоступном Git задача сохраняет след работы, как в holdsRow.
+			facts.mergeHold[id] = err != nil || verdict.Merged
 		}
 		if err := finish(); err != nil {
 			return err
 		}
-		if withTimes {
+		if withRowNotes {
 			finish = perfStage(root, "board_times")
-			times = boardTimesFrom(root, board)
+			facts.times = boardTimesFrom(root, board)
 			return finish()
 		}
 		return nil
 	}
-	if cliTx == nil || len(want) == 0 && !withTimes {
-		err := resolve()
-		return ed, times, err
+	if cliTx == nil || len(recordIDs) == 0 && !withRowNotes {
+		return facts, resolve()
 	}
 
 	// A linked tree reads the merge records from its own checkout and the
@@ -163,7 +199,7 @@ func checkedJSONEdges(root string, b *Board, arch *Archive, rows []*Row, withTim
 		} else if err := drafttx.CheckRelatedSnapshot(tree, common); err != nil {
 			return nil, err
 		}
-		for _, id := range want {
+		for _, id := range recordIDs {
 			var shas []string
 			for _, path := range merged.WorktreeRecordPaths(tree, id) {
 				img, err := readJSONDoc(tree, path)
@@ -190,5 +226,5 @@ func checkedJSONEdges(root string, b *Board, arch *Archive, rows []*Row, withTim
 		capture = false
 		return resolve()
 	})
-	return ed, times, err
+	return facts, err
 }

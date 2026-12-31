@@ -59,10 +59,8 @@ func holdsRow(root string, r *Row, sv *stageView) string {
 	if taskHasTree(root, r.ID) {
 		return "дерево задачи"
 	}
-	if sv != nil {
-		if life := peers.Judge(sv.peers, rowSessions(sv, r.ID), sv.now); life.State != peers.Gone {
-			return lifeWords(life)
-		}
+	if hold := rowSessionHold(r.ID, sv); hold != "" {
+		return hold
 	}
 	main, err := merged.Main(root)
 	if err != nil {
@@ -74,6 +72,16 @@ func holdsRow(root string, r *Row, sv *stageView) string {
 	}
 	if v.Merged {
 		return "слита в main, ждёт выката"
+	}
+	return ""
+}
+
+func rowSessionHold(id string, sv *stageView) string {
+	if sv == nil {
+		return ""
+	}
+	if life := peers.Judge(sv.peers, rowSessions(sv, id), sv.now); life.State != peers.Gone {
+		return lifeWords(life)
 	}
 	return ""
 }

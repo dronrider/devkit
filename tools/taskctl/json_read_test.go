@@ -310,3 +310,169 @@ func TestJSONBoardReadWaitsForRelatedRecovery(t *testing.T) {
 		t.Fatalf("связи недоступны после восстановления: %v\n%s", err, got)
 	}
 }
+
+func TestJSONInProgressBatchesGitOutsideLock(t *testing.T) {
+	main := setup(t)
+	var extra strings.Builder
+	for i := 10; i <= 18; i++ {
+		fmt.Fprintf(&extra, "| XR-%03d | В работе %d | task | P2 | 30 (25+2+1+0+2) | - | - |\n", i, i)
+	}
+	board := strings.Replace(fixtureBoard, "\n## Check", extra.String()+"\n## Check", 1)
+	if err := os.WriteFile(boardPath(main), []byte(board), 0644); err != nil {
+		t.Fatal(err)
+	}
+	gitSetup(t, main)
+	gitOut(t, main, "branch", "xr-005-wip")
+	if err := os.WriteFile(filepath.Join(main, "code.txt"), []byte("работа"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	gitOut(t, main, "add", "code.txt")
+	gitOut(t, main, "commit", "-m", "work without a task ID")
+	sha := gitOut(t, main, "rev-parse", "HEAD")
+	linked := filepath.Join(t.TempDir(), "linked")
+	gitOut(t, main, "worktree", "add", "-q", "--detach", linked)
+	for tree, id := range map[string]string{main: "XR-010", linked: "XR-011"} {
+		dir := filepath.Join(tree, "docs", "tasks", "archive", "2026")
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+		text := "## Выкат\n\n- Слияние: " + sha + "\n"
+		if err := os.WriteFile(filepath.Join(dir, id+".md"), []byte(text), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	git, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	trace := filepath.Join(t.TempDir(), "git-calls")
+	probe := boardLockProbe(t, linked)
+	bin := t.TempDir()
+	script := "#!/bin/sh\ncase \"$3\" in for-each-ref|log|cat-file|show)\n" +
+		"printf '%s\\n' \"$3\" >>" + shQuote(trace) + "\n" + probe + "\n" +
+		"printf 'unlocked:%s\\n' \"$3\" >>" + shQuote(trace) + "\n" +
+		";; esac\nexec " + shQuote(git) + " \"$@\"\n"
+	if err := os.WriteFile(filepath.Join(bin, "git"), []byte(script), 0755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	t.Run("list", func(t *testing.T) {
+		got, err := lockedJSONRead(t, linked, func(root string) (string, error) {
+			return cmdListJSON(root, "in-progress", false)
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var board jsonBoard
+		if err := json.Unmarshal([]byte(got), &board); err != nil {
+			t.Fatal(err)
+		}
+		if len(board.Sections) != 1 || len(board.Sections[0].Rows) != 10 {
+			t.Fatalf("ожидались десять строк In progress: %s", got)
+		}
+		for _, row := range board.Sections[0].Rows {
+			held := row.ID == "XR-005" || row.ID == "XR-010" || row.ID == "XR-011"
+			if idle := strings.Contains(strings.Join(row.Notes, " "), "работы за строкой нет"); idle == held {
+				t.Errorf("%s: неверная пометка: %q", row.ID, row.Notes)
+			}
+		}
+		checkJSONInProgressGit(t, trace)
+	})
+	t.Run("show", func(t *testing.T) {
+		if err := os.Remove(trace); err != nil {
+			t.Fatal(err)
+		}
+		got, err := lockedJSONRead(t, linked, func(root string) (string, error) {
+			return cmdShowJSON(root, "XR-010")
+		})
+		if err != nil || strings.Contains(got, "работы за строкой нет") {
+			t.Fatalf("потеряна запись выката из основного дерева: %v\n%s", err, got)
+		}
+		checkJSONInProgressGit(t, trace)
+	})
+}
+
+func checkJSONInProgressGit(t *testing.T, path string) {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(strings.TrimSpace(string(data)), "\n")
+	for _, command := range []string{"for-each-ref", "log", "cat-file", "show"} {
+		count, unlocked := 0, 0
+		for _, line := range lines {
+			if line == command {
+				count++
+			}
+			if line == "unlocked:"+command {
+				unlocked++
+			}
+		}
+		if count != 1 || unlocked != 1 {
+			t.Errorf("для %s нужен один запуск без замка, получено %d вызовов, %d без замка", command, count, unlocked)
+		}
+	}
+}
+
+var jsonInProgressReads = []struct {
+	name string
+	run  func(string) (string, error)
+}{
+	{"list", func(root string) (string, error) { return cmdListJSON(root, "in-progress", false) }},
+	{"show", func(root string) (string, error) { return cmdShowJSON(root, "XR-005") }},
+}
+
+func TestJSONInProgressRejectsSymlinkToOwnRecord(t *testing.T) {
+	for _, command := range jsonInProgressReads {
+		for _, checkout := range []string{"main", "linked"} {
+			t.Run(command.name+"/"+checkout, func(t *testing.T) {
+				main := setup(t)
+				gitSetup(t, main)
+				linked := filepath.Join(t.TempDir(), "linked")
+				gitOut(t, main, "worktree", "add", "-q", "--detach", linked)
+				tree := main
+				if checkout == "linked" {
+					tree = linked
+				}
+				archive := filepath.Join(tree, "docs", "tasks", "archive", "2026")
+				if err := os.MkdirAll(archive, 0755); err != nil {
+					t.Fatal(err)
+				}
+				outside := filepath.Join(t.TempDir(), "private.md")
+				if err := os.WriteFile(outside, []byte("личный материал"), 0644); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Symlink(outside, filepath.Join(archive, "XR-005.md")); err != nil {
+					t.Fatal(err)
+				}
+				got, err := lockedJSONRead(t, linked, command.run)
+				if err == nil || !strings.Contains(err.Error(), "символическая ссылка") || got != "" {
+					t.Fatalf("небезопасный путь к записи выката принят: %v\n%s", err, got)
+				}
+			})
+		}
+	}
+}
+
+func TestJSONInProgressRejectsChangedOwnRecord(t *testing.T) {
+	for _, command := range jsonInProgressReads {
+		t.Run(command.name, func(t *testing.T) {
+			main := setup(t)
+			gitSetup(t, main)
+			linked := filepath.Join(t.TempDir(), "linked")
+			gitOut(t, main, "worktree", "add", "-q", "--detach", linked)
+			archive := filepath.Join(main, "docs", "tasks", "archive", "2026")
+			if err := os.MkdirAll(archive, 0755); err != nil {
+				t.Fatal(err)
+			}
+			writeBetweenJSONLocks(t, linked, filepath.Join(archive, "XR-005.md"), "## Выкат\n\n- Слияние: abc1234\n")
+			got, err := lockedJSONRead(t, linked, command.run)
+			if !errors.Is(err, errDraftChanged) || got != "" {
+				t.Fatalf("изменение записи выката принято: %v\n%s", err, got)
+			}
+		})
+	}
+}

@@ -14,10 +14,11 @@ import (
 	"github.com/dronrider/devkit/internal/drafttx"
 )
 
-func TestPerfStageRecordsOnlyNumbersAndStage(t *testing.T) {
+func TestPerfStageRecordsNumbersAndTargetFlag(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "trace")
 	t.Setenv("DEVKIT_PERF_TRACE", path)
-	finish := perfStage("", "board")
+	t.Setenv("DEVKIT_PERF_TARGET", "target")
+	finish := perfStage("target", "board")
 	if err := finish(); err != nil {
 		t.Fatal(err)
 	}
@@ -29,7 +30,7 @@ func TestPerfStageRecordsOnlyNumbersAndStage(t *testing.T) {
 	if err := json.Unmarshal(data, &record); err != nil {
 		t.Fatal(err)
 	}
-	if record.Stage != "board" || record.PID != os.Getpid() || record.StartNS <= 0 || record.DurationNS < 0 {
+	if !record.Target || record.Stage != "board" || record.PID != os.Getpid() || record.StartNS <= 0 || record.DurationNS < 0 || record.KnownReadBytes < 0 || record.InjectedNS < 0 {
 		t.Fatalf("неверный замер: %+v", record)
 	}
 	if strings.Contains(string(data), path) {

@@ -72,6 +72,9 @@ async function sample(page) {
   if (temperature === "cold") await page.request.post(base + "/__perf_reset__");
   if (load === "slow") assert.equal((await page.request.post(base + "/__perf_neighbor__")).status(), 204);
   if (process.env.DK1879_DELAY_STAGE === "queue") assert.equal((await page.request.post(base + "/__perf_queue__")).status(), 204);
+  if (load === "writer") assert.equal((await page.request.post(base + "/__perf_writer_start__")).status(), 204);
+  let measured;
+  try {
   await page.evaluate((delayBrowser) => {
     window.__perfStart = null;
     window.__perfInjected = 0;
@@ -87,7 +90,7 @@ async function sample(page) {
     : "/api/projects/project1/sessions/perf-chat";
   const targetStarts = [];
   const onRequest = (request) => {
-    if (request.method() === "GET" && new URL(request.url()).pathname === targetPath) targetStarts.push(request.timing().startTime);
+    if (request.method() === "GET" && new URL(request.url()).pathname === targetPath) targetStarts.push({ request, observed: Date.now() });
   };
   page.on("request", onRequest);
   const onResponse = (response) => { if (response.url().includes("/api/") && response.status() >= 400) { requestErrors++; if (process.env.DK1879_DEBUG) process.stderr.write(`status ${response.status()} ${new URL(response.url()).pathname}\n`); } };
@@ -127,7 +130,7 @@ async function sample(page) {
     page.off("requestfailed", onFailure);
   }
   const failed = Boolean(actionError || requestErrors);
-  const measured = await page.evaluate(async () => {
+  measured = await page.evaluate(async () => {
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const end = performance.now(), start = window.__perfStart;
     if (start === null) return null;
@@ -146,7 +149,11 @@ async function sample(page) {
   if (!measured) return { failed: true, metrics: null };
   if (!failed) measured.useful_ms = measured.elapsed_ms;
   measured.api_errors = requestErrors;
-  measured.target_requests = targetStarts.filter((start) => start >= measured.start_ms && start <= measured.end_ms).length;
+  measured.target_requests = targetStarts.filter(({request, observed}) => {
+    const captured = request.timing().startTime;
+    const start = captured > 1e12 ? captured : observed;
+    return start >= measured.start_ms - 2 && start <= measured.end_ms + 2;
+  }).length;
   measured.cancelled_requests = cancelledRequests;
   const drainUntil = Date.now() + 2000;
   while (page.__perfPending.size && Date.now() < drainUntil) await new Promise((resolve) => setTimeout(resolve, 25));
@@ -220,6 +227,14 @@ async function sample(page) {
   delete measured.start_ms;
   delete measured.end_ms;
   return { failed, metrics: measured };
+  } finally {
+    if (load === "writer") {
+      const response = await page.request.post(base + "/__perf_writer_stop__");
+      assert.equal(response.status(), 200);
+      const result = await response.json();
+      if (measured) measured.writer_writes = result.writes;
+    }
+  }
 }
 
 function stats(values) {
@@ -265,7 +280,7 @@ try {
   if (temperature === "warm") await pair.context.close();
   const metrics = {};
   const injectedKeys = ["board", "archive", "edges", "board_times", "stage_view", "render", "lock_wait", "lock_held", "docs_before", "docs_after"].map((name) => "cli_" + name + "_injected_ms");
-  for (const key of [...injectedKeys, "git_injected_ms", "server_injected_ms", "transfer_injected_ms", "browser_injected_ms", "useful_ms", "elapsed_ms", "api_errors", "target_requests", "request_count", "request_ms", "server_ms", "target_server_ms", "transfer_ms", "target_transfer_ms", "longtask_ms", "queue_ms", "cli_ms", "cancelled_requests", "pending_requests", "cli_board_ms", "cli_archive_ms", "cli_edges_ms", "cli_board_times_ms", "cli_stage_view_ms", "cli_render_ms", "observed_processes", "sampled_peak_bytes", "sampled_disk_read_bytes", "resource_samples", "resource_unreadable", "cli_processes", "cli_known_read_bytes", "taskctl_peak_bytes", "taskctl_input_blocks", "git_ms", "git_processes", "cli_lock_wait_ms", "cli_lock_held_ms", "cli_docs_before_ms", "cli_docs_after_ms"]) {
+  for (const key of [...injectedKeys, "git_injected_ms", "server_injected_ms", "transfer_injected_ms", "browser_injected_ms", "useful_ms", "elapsed_ms", "api_errors", "target_requests", "writer_writes", "request_count", "request_ms", "server_ms", "target_server_ms", "transfer_ms", "target_transfer_ms", "longtask_ms", "queue_ms", "cli_ms", "cancelled_requests", "pending_requests", "cli_board_ms", "cli_archive_ms", "cli_edges_ms", "cli_board_times_ms", "cli_stage_view_ms", "cli_render_ms", "observed_processes", "sampled_peak_bytes", "sampled_disk_read_bytes", "resource_samples", "resource_unreadable", "cli_processes", "cli_known_read_bytes", "taskctl_peak_bytes", "taskctl_input_blocks", "git_ms", "git_processes", "cli_lock_wait_ms", "cli_lock_held_ms", "cli_docs_before_ms", "cli_docs_after_ms"]) {
     const values = samples.map((s) => s[key]).filter((value) => value !== undefined);
     if (values.length) metrics[key] = stats(values);
   }

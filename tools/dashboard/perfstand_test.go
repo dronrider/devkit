@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -15,6 +16,76 @@ import (
 	"testing"
 	"time"
 )
+
+type perfWriterResult struct {
+	Writes int   `json:"writes"`
+	Err    error `json:"-"`
+}
+
+func perfWriteLoop(path string, stop <-chan struct{}, done chan<- perfWriterResult, wrote chan<- struct{}) {
+	timer := time.NewTimer(50 * time.Millisecond)
+	defer timer.Stop()
+	result := perfWriterResult{}
+	defer func() { done <- result }()
+	for {
+		select {
+		case <-stop:
+			return
+		case <-timer.C:
+			f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0)
+			if err != nil {
+				result.Err = err
+				return
+			}
+			_, err = f.WriteString("\n")
+			closeErr := f.Close()
+			if err != nil {
+				result.Err = err
+				return
+			}
+			if closeErr != nil {
+				result.Err = closeErr
+				return
+			}
+			result.Writes++
+			if wrote != nil {
+				select {
+				case wrote <- struct{}{}:
+				default:
+				}
+			}
+			timer.Reset(250 * time.Millisecond)
+		}
+	}
+}
+
+func TestPerfWriterStopsBeforeNextPreparation(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "task")
+	if err := os.WriteFile(path, []byte("test"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	stop, done, wrote := make(chan struct{}), make(chan perfWriterResult, 1), make(chan struct{}, 1)
+	go perfWriteLoop(path, stop, done, wrote)
+	select {
+	case <-wrote:
+	case <-time.After(5 * time.Second):
+		close(stop)
+		<-done
+		t.Fatal("запись не началась")
+	}
+	close(stop)
+	result := <-done
+	if result.Err != nil {
+		t.Fatal(result.Err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Writes != 1 || string(data) != "test\n" {
+		t.Fatalf("записей %d, содержимое %q", result.Writes, data)
+	}
+}
 
 type perfServer struct {
 	server  *server
@@ -96,43 +167,38 @@ func TestPerfStandBrowser(t *testing.T) {
 	if load != "idle" && load != "writer" && load != "slow" {
 		t.Fatal("неизвестная нагрузка")
 	}
-	if load == "writer" {
-		stop, done := make(chan struct{}), make(chan error, 1)
-		go func() {
-			ticker := time.NewTicker(250 * time.Millisecond)
-			defer ticker.Stop()
-			path := filepath.Join(e.proj, "docs", "tasks", "XR-0001.md")
-			for {
-				select {
-				case <-stop:
-					done <- nil
-					return
-				case <-ticker.C:
-					f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0)
-					if err != nil {
-						done <- err
-						return
-					}
-					_, err = f.WriteString("\n")
-					closeErr := f.Close()
-					if err != nil {
-						done <- err
-						return
-					}
-					if closeErr != nil {
-						done <- closeErr
-						return
-					}
-				}
-			}
-		}()
-		defer func() {
-			close(stop)
-			if err := <-done; err != nil {
-				t.Errorf("запись стенда: %v", err)
-			}
-		}()
+	var writerMu sync.Mutex
+	var writerStop chan struct{}
+	var writerDone chan perfWriterResult
+	startWriter := func() error {
+		writerMu.Lock()
+		defer writerMu.Unlock()
+		if writerStop != nil {
+			return errors.New("запись уже идёт")
+		}
+		stop, done := make(chan struct{}), make(chan perfWriterResult, 1)
+		writerStop, writerDone = stop, done
+		path := filepath.Join(e.proj, "docs", "tasks", "XR-0001.md")
+		go perfWriteLoop(path, stop, done, nil)
+		return nil
 	}
+	stopWriter := func() perfWriterResult {
+		writerMu.Lock()
+		if writerStop == nil {
+			writerMu.Unlock()
+			return perfWriterResult{}
+		}
+		stop, done := writerStop, writerDone
+		writerStop, writerDone = nil, nil
+		close(stop)
+		writerMu.Unlock()
+		return <-done
+	}
+	defer func() {
+		if result := stopWriter(); result.Err != nil {
+			t.Errorf("запись стенда: %v", result.Err)
+		}
+	}()
 	monitor := exec.Command("python3", "testdata/perf/monitor.py", strconv.Itoa(os.Getpid()))
 	monitorOut, err := monitor.StdoutPipe()
 	if err != nil {
@@ -200,6 +266,25 @@ func TestPerfStandBrowser(t *testing.T) {
 		requestEvents = nil
 		mu.Unlock()
 		w.WriteHeader(http.StatusNoContent)
+	})
+	mux.HandleFunc("POST /__perf_writer_start__", func(w http.ResponseWriter, r *http.Request) {
+		if load != "writer" {
+			http.Error(w, "нет записи", http.StatusBadRequest)
+			return
+		}
+		if err := startWriter(); err != nil {
+			http.Error(w, "не удалось начать запись", http.StatusInternalServerError)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	mux.HandleFunc("POST /__perf_writer_stop__", func(w http.ResponseWriter, r *http.Request) {
+		result := stopWriter()
+		if result.Err != nil {
+			http.Error(w, "не удалось остановить запись", http.StatusInternalServerError)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(result)
 	})
 	mux.HandleFunc("POST /__perf_queue__", func(w http.ResponseWriter, r *http.Request) {
 		if os.Getenv("DK1879_DELAY_STAGE") != "queue" {

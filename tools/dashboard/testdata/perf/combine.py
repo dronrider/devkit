@@ -47,7 +47,7 @@ def read_groups(paths):
         raise ValueError("different versions or stand in one run")
     groups.sort(key=lambda item: tuple(item[name] for name in DIMENSIONS))
     return {"version": versions.pop(), "stand_hash": hashes.pop(), "stand": {"projects": 7, "documents": 2000,
-            "writer_interval_ms": 250, "neighbor_delay_ms": 500, "monitor_interval_ms": 50},
+            "writer_first_ms": 50, "writer_interval_ms": 250, "neighbor_delay_ms": 500, "monitor_interval_ms": 50},
             "groups": groups, "coverage": coverage(groups)}
 
 

@@ -14,6 +14,8 @@ import (
 	"github.com/dronrider/devkit/internal/taskform"
 )
 
+var errJSONDocDirectory = errors.New("необычный файл в материале транзакции")
+
 // checkJSONDoc retains the transaction's file checks for the paths read by
 // JSON commands. Check ancestors as well as the file itself.
 func checkJSONDoc(root, path string) error {
@@ -38,11 +40,23 @@ func checkJSONDoc(root, path string) error {
 		if info.Mode()&os.ModeSymlink != 0 {
 			return fmt.Errorf("символическая ссылка в материале транзакции: %s", dir)
 		}
+		if i == len(parts)-1 && info.IsDir() {
+			return fmt.Errorf("%w: %s", errJSONDocDirectory, dir)
+		}
 		if i == len(parts)-1 && !info.Mode().IsRegular() || i < len(parts)-1 && !info.IsDir() {
 			return fmt.Errorf("необычный файл в материале транзакции: %s", dir)
 		}
 	}
 	return nil
+}
+
+// A task detail can report an unreadable Markdown file after listing the row.
+func checkJSONTaskDoc(root, path string) error {
+	err := checkJSONDoc(root, path)
+	if errors.Is(err, errJSONDocDirectory) {
+		return nil
+	}
+	return err
 }
 
 func readJSONDoc(root, path string) (drafttx.Image, error) {
@@ -73,13 +87,14 @@ func loadJSONArchive(root string) (*Archive, error) {
 func checkJSONRows(root string, rows []*Row) error {
 	main := taskMainRoot(root)
 	for _, r := range rows {
-		for _, path := range []string{taskFilePath(root, r.ID), reviewDraftAbs(root, r.ID)} {
-			if err := checkJSONDoc(root, path); err != nil {
-				return err
-			}
+		if err := checkJSONTaskDoc(root, taskFilePath(root, r.ID)); err != nil {
+			return err
+		}
+		if err := checkJSONDoc(root, reviewDraftAbs(root, r.ID)); err != nil {
+			return err
 		}
 		if main != root {
-			if err := checkJSONDoc(main, taskFilePath(main, r.ID)); err != nil {
+			if err := checkJSONTaskDoc(main, taskFilePath(main, r.ID)); err != nil {
 				return err
 			}
 		}
@@ -216,6 +231,9 @@ func checkedJSONFacts(root string, b *Board, arch *Archive, rows []*Row, withRow
 			var shas []string
 			for _, path := range merged.WorktreeRecordPaths(tree, id) {
 				img, err := readJSONDoc(tree, path)
+				if errors.Is(err, errJSONDocDirectory) {
+					continue
+				}
 				if err != nil {
 					return nil, err
 				}

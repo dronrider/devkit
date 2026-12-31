@@ -651,3 +651,38 @@ func checkJSONPrereqFailure(t *testing.T, root, note, stderr string) {
 		t.Fatalf("ожидалось объяснение без служебных деталей: %q; %q", note, stderr)
 	}
 }
+
+func TestJSONBoardReadAllowsOnlyTaskDirectory(t *testing.T) {
+	for _, name := range []string{"task directory", "board directory", "task fifo"} {
+		t.Run(name, func(t *testing.T) {
+			root := jsonReadFixture(t)
+			path := taskFilePath(root, "XR-002")
+			if name == "board directory" {
+				path = boardPath(root)
+			}
+			if err := os.Remove(path); err != nil {
+				t.Fatal(err)
+			}
+			var err error
+			if name == "task fifo" {
+				err = syscall.Mkfifo(path, 0600)
+			} else {
+				err = os.Mkdir(path, 0700)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			got, err := lockedJSONRead(t, root, func(root string) (string, error) {
+				return cmdListJSON(root, "", false)
+			})
+			if name == "task directory" {
+				if err != nil || !strings.Contains(got, `"held_by":["XR-002"]`) {
+					t.Fatalf("ожидался список с неснятым ребром: %v\n%s", err, got)
+				}
+			} else if err == nil || !strings.Contains(err.Error(), "необычный файл") || got != "" {
+				t.Fatalf("небезопасный вход принят: %v\n%s", err, got)
+			}
+		})
+	}
+}

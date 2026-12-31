@@ -309,7 +309,7 @@ func cmdShowJSON(root, id string) (string, error) {
 			return "", err
 		}
 		if rel != "" {
-			if err := checkJSONDoc(root, filepath.Join(root, rel)); err != nil {
+			if err := checkJSONTaskDoc(root, filepath.Join(root, rel)); err != nil {
 				return "", err
 			}
 			out.File = rel

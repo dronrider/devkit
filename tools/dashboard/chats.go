@@ -18,7 +18,6 @@ import (
 	"unicode"
 
 	"github.com/dronrider/devkit/internal/chat"
-	"github.com/dronrider/devkit/internal/draftmeta"
 	"github.com/dronrider/devkit/internal/modelcatalog"
 	"github.com/dronrider/devkit/internal/sessions"
 )
@@ -3435,7 +3434,7 @@ func (s *server) handleChatSay(w http.ResponseWriter, r *http.Request) {
 				if !goalIDRe.MatchString(id) {
 					continue
 				}
-				if err := draftmeta.GuardRecord(root, id); err != nil {
+				if err := guardRecord(root, id); err != nil {
 					writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
 					return
 				}
@@ -4764,7 +4763,7 @@ func (s *server) handleTaskContinue(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": msg})
 		return
 	}
-	if err := draftmeta.GuardRecord(found.Path, id); err != nil {
+	if err := guardRecord(found.Path, id); err != nil {
 		writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
 		return
 	}

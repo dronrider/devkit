@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/dronrider/devkit/internal/chat"
-	"github.com/dronrider/devkit/internal/draftmeta"
 	"github.com/dronrider/devkit/internal/draftproposal"
 	"github.com/dronrider/devkit/internal/sessions"
 )
@@ -232,7 +231,7 @@ func (s *server) processedNativeConsent(tree, sid string) bool {
 		}
 		applied := true
 		for _, source := range context.Sources {
-			if draftmeta.GuardRecord(context.Tree, source) != nil {
+			if guardRecord(context.Tree, source) != nil {
 				applied = false
 				break
 			}

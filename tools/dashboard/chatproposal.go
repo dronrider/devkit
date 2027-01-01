@@ -183,7 +183,7 @@ func (s *server) handleProposalSay(w http.ResponseWriter, p *Project, sid, claim
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "неверный источник"})
 			return
 		}
-		if err := draftmeta.GuardRecord(answer.Tree, snap.Source); err != nil {
+		if err := guardRecord(answer.Tree, snap.Source); err != nil {
 			writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
 			return
 		}
@@ -336,7 +336,7 @@ func proposalDeliveryReservation(root string, snapshots []draftproposal.Snapshot
 		locks = append(locks, lock)
 	}
 	for _, snap := range snapshots {
-		if err := draftmeta.GuardRecord(root, snap.Source); err != nil {
+		if err := guardRecord(root, snap.Source); err != nil {
 			release()
 			return nil, err
 		}
@@ -402,7 +402,7 @@ func (s *server) proposalContinuation(root, sid string) string {
 			continue
 		}
 		seen[one] = true
-		if err := draftmeta.GuardRecord(one.tree, one.id); err != nil {
+		if err := guardRecord(one.tree, one.id); err != nil {
 			continue
 		}
 		out, _, err := s.taskctlDo(one.tree, "draft", "prepared", one.id)

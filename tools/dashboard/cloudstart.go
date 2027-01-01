@@ -127,7 +127,7 @@ func startReservedContext(ctx context.Context, root, tree, id, sess string, comm
 		locks = append(locks, l)
 	}
 	for _, r := range roots {
-		if err := draftmeta.GuardRecord(r, id); err != nil {
+		if err := guardRecord(r, id); err != nil {
 			for _, v := range locks {
 				v.Close()
 			}

@@ -123,6 +123,7 @@ DK-932).
 import importlib.util
 import json
 import cachekeep
+import dashboard as dashboard_mod
 import launchd
 import os
 import re
@@ -2447,6 +2448,13 @@ def run(now=None, idle=None, home=None, out=None, call=None, taskctl=None, shipc
     out.write(qreport + "\n")
     if qnote:
         log_line(qnote, home)
+    # Сторож носителя дашборда (DK-903): launchd после замены бинаря выкатом
+    # умеет застрять в spawn failed, и сам агент не поднимается. Тик спрашивает
+    # /healthz и перевзводит агента, пока дашборд молчит. Подставной дом пропускает
+    # проверку сам (launchd.own_home), службы машины из тестов не трогаются.
+    for dline in dashboard_mod.watchdog(home):
+        out.write(dline + "\n")
+        log_line(dline, home)
     try:
         signal_app_task_tick(home)
     except OSError as error:

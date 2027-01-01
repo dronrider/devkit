@@ -14,7 +14,6 @@ import (
 	"strings"
 
 	"github.com/dronrider/devkit/internal/chat"
-	"github.com/dronrider/devkit/internal/draftmeta"
 	"github.com/dronrider/devkit/internal/sessions"
 	"github.com/dronrider/devkit/internal/taskform"
 )
@@ -228,7 +227,7 @@ func (s *server) handleSelectionSay(w http.ResponseWriter, p *Project, sid, clai
 		writeJSON(w, http.StatusOK, map[string]any{"way": "dup", "task": answer.Task})
 		return
 	}
-	if err := draftmeta.GuardRecord(answer.Tree, answer.Task); err != nil {
+	if err := guardRecord(answer.Tree, answer.Task); err != nil {
 		writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
 		return
 	}

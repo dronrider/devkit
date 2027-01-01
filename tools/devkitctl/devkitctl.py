@@ -3386,8 +3386,19 @@ def machine_build(devkit, target, log=print):
     if findings:
         return findings
     version, commit = build.stamp(devkit)
-    return update.path_divergence(
+    findings = update.path_divergence(
         target, {name: (version, commit) for name in build.tools(devkit)})
+    if findings:
+        return findings
+    # Выкат заменяет бинарь dashboard в PATH, и живой демон должен подняться
+    # новым. Launchd после замены умеет застрять в spawn failed (DK-903),
+    # поэтому настоящий выкат в машинный каталог сверяет /healthz и версию и
+    # перевзводит агента, если новый процесс не поднялся. Подставной каталог
+    # теста сюда не доезжает: службы машины из стендов не трогаются.
+    if ("dashboard" in build.tools(devkit)
+            and Path(target).resolve() == update.bin_dir().resolve()):
+        findings += dashboard.after_build(commit, log=log)
+    return findings
 
 
 def build_binaries(release, out):

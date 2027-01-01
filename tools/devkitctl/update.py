@@ -768,6 +768,13 @@ def run(devkit, from_main, pin=False, check=False, restarted=False,
         findings = ["машина: %s" % m for m in findings]
     else:
         findings, fixed = check_wrapper(devkit, True)
+    # Обновление ставит бинари тем же движением, что и выкат, и живой дашборд
+    # обязан подняться новым бинарём; если launchd застрял, перевзводим агента
+    # тем же послевыкатным сторожем (DK-903). Раскладка машинного контура уже
+    # прошла строкой выше и могла сама поднять агента.
+    if machine:
+        import dashboard
+        findings += dashboard.after_build(head_commit(devkit), log=log)
     # Сделанное печатается как есть: каждая строка сама начинается с того, что
     # с машиной случилось, и общая помета перед ней только мешала бы читать.
     for m in fixed:

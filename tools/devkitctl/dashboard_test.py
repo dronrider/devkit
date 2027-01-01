@@ -68,7 +68,7 @@ class Stand(unittest.TestCase):
 
     def check(self, fix=False, call=None, platform="darwin", binary=True,
               fetch=ok_fetch, from_main=True, machine=None, waiter=no_wait,
-              tty=None, agent=None):
+              tty=None, agent=None, sleep=None, health_timeout=None):
         # Дом стенда объявляется домом машины: без этого проверка шла бы по
         # ветке подставного дома (DK-588) и launchd не трогала бы вовсе.
         # waiter по умолчанию не ждёт: реальное ожидание секрета разбирает
@@ -82,8 +82,16 @@ class Stand(unittest.TestCase):
                                home=self.home, platform=platform,
                                call=call, which=which, fetch=fetch,
                                machine=self.home if machine is None else machine,
-                               waiter=waiter, tty=tty, agent=agent)
+                               waiter=waiter, tty=tty, agent=agent,
+                               sleep=sleep, health_timeout=health_timeout)
         return f, d, call
+
+    def ready(self):
+        """Агент положен и сервер уже стартовал: в конфиге есть токен, без
+        которого проверка живости не стучится в /healthz."""
+        self.check(fix=True)
+        (self.home / ".devkit" / "dashboard.local").write_text(
+            "root = /x\ntoken = abc\n", encoding="utf-8")
 
 
 class AgentTest(Stand):
@@ -575,6 +583,222 @@ class InstallLoginTest(Stand):
         self.check(fix=True)
         f, d, _ = self.check(fetch=ok_fetch)
         self.assertEqual((f, d), ([], []))
+
+
+class SeqFetch:
+    """Подставной /healthz по очереди ответов; последний повторяется."""
+
+    def __init__(self, answers):
+        self.answers = list(answers)
+        self.calls = 0
+
+    def __call__(self, port):
+        item = self.answers[min(self.calls, len(self.answers) - 1)]
+        self.calls += 1
+        if isinstance(item, Exception):
+            raise item
+        return item
+
+
+def version_fetch(commit):
+    return json.dumps({"ok": True, "version": "dashboard v0.1 (%s)" % commit,
+                       "projects": 1, "errors": []})
+
+
+def dead_fetch(port):
+    raise OSError("connection refused")
+
+
+class ProbeFixTest(Stand):
+    """`doctor --fix` сам перевзводит агента, если /healthz молчит при
+    числящемся поднятым агенте: так launchd застревает после замены бинаря
+    выкатом (DK-903)."""
+
+    def test_fix_reloads_dead_dashboard_and_checks_health(self):
+        self.ready()
+        call = Fake()
+        seq = SeqFetch([OSError("connection refused"), ok_fetch(0)])
+        f, d, call = self.check(fix=True, call=call, fetch=seq,
+                                sleep=lambda _: None, health_timeout=0.5)
+        self.assertEqual(f, [], f)
+        self.assertEqual(len(d), 1, d)
+        self.assertIn("перевзведён", d[0])
+        self.assertTrue(call.argv_with("bootstrap"), call.calls)
+
+    def test_fix_reports_when_reload_did_not_help(self):
+        self.ready()
+        call = Fake()
+        f, d, call = self.check(fix=True, call=call, fetch=dead_fetch,
+                                sleep=lambda _: None, health_timeout=0)
+        self.assertEqual(len(f), 1, f)
+        self.assertIn("перевзведён", f[0])
+        self.assertIn("/healthz", f[0])
+        self.assertTrue(call.argv_with("bootstrap"), call.calls)
+
+    def test_fix_healthy_dashboard_is_not_reloaded(self):
+        self.ready()
+        call = Fake()
+        f, d, call = self.check(fix=True, call=call, fetch=ok_fetch)
+        self.assertEqual(f, [], f)
+        self.assertEqual(len(d), 1, d)
+        self.assertFalse(call.argv_with("bootstrap"), call.calls)
+
+
+class WatchdogTest(Stand):
+    """Тик сторожа поднимает застрявший launchd-агент дашборда."""
+
+    def test_healthy_dashboard_is_silent(self):
+        self.ready()
+        call = Fake()
+        lines = dashboard.watchdog(home=self.home, machine=self.home, call=call,
+                                   fetch=ok_fetch)
+        self.assertEqual(lines, [])
+        self.assertEqual(call.calls, [])
+
+    def test_dead_dashboard_reloads_agent(self):
+        self.ready()
+        call = Fake()
+        seq = SeqFetch([OSError("connection refused"), ok_fetch(0)])
+        lines = dashboard.watchdog(home=self.home, machine=self.home, call=call,
+                                   fetch=seq, sleep=lambda _: None, timeout=0.5)
+        self.assertEqual(len(lines), 1, lines)
+        self.assertIn("перевзведён", lines[0])
+        self.assertIn("/healthz", lines[0])
+        self.assertTrue(call.argv_with("bootstrap"), call.calls)
+
+    def test_foreign_healthz_reloads_agent(self):
+        self.ready()
+        call = Fake()
+        seq = SeqFetch(["<html>чужой сервер</html>", ok_fetch(0)])
+        lines = dashboard.watchdog(home=self.home, machine=self.home, call=call,
+                                   fetch=seq, sleep=lambda _: None, timeout=0.5)
+        self.assertEqual(len(lines), 1, lines)
+        self.assertIn("не своим /healthz", lines[0])
+        self.assertTrue(call.argv_with("bootstrap"), call.calls)
+
+    def test_still_dead_is_reported(self):
+        self.ready()
+        call = Fake()
+        lines = dashboard.watchdog(home=self.home, machine=self.home, call=call,
+                                   fetch=dead_fetch, sleep=lambda _: None, timeout=0)
+        self.assertEqual(len(lines), 1, lines)
+        self.assertIn("всё ещё не отвечает", lines[0])
+        self.assertTrue(call.argv_with("bootstrap"), call.calls)
+
+    def test_reload_refusal_is_reported(self):
+        self.ready()
+        call = Fake(code=5, out="Bootstrap failed")
+        lines = dashboard.watchdog(home=self.home, machine=self.home, call=call,
+                                   fetch=dead_fetch, sleep=lambda _: None, timeout=0)
+        self.assertEqual(len(lines), 1, lines)
+        self.assertIn("launchd не взял", lines[0])
+
+    def test_config_errors_are_not_reloaded(self):
+        self.ready()
+        call = Fake()
+
+        def errs(port):
+            return json.dumps({"ok": True, "errors": ["нет строки root"]})
+        lines = dashboard.watchdog(home=self.home, machine=self.home, call=call,
+                                   fetch=errs)
+        self.assertEqual(lines, [])
+        self.assertEqual(call.calls, [])
+
+    def test_no_token_skips_probe(self):
+        self.check(fix=True)
+        call = Fake()
+
+        def boom(port):
+            raise AssertionError("без токена стучаться некуда")
+        lines = dashboard.watchdog(home=self.home, machine=self.home, call=call,
+                                   fetch=boom)
+        self.assertEqual(lines, [])
+        self.assertEqual(call.calls, [])
+
+    def test_foreign_home_leaves_launchd_alone(self):
+        self.ready()
+        call = Fake()
+        lines = dashboard.watchdog(home=self.home, machine=self.dir / "machine-home",
+                                   call=call, fetch=dead_fetch)
+        self.assertEqual(lines, [])
+        self.assertEqual(call.calls, [])
+
+
+class AfterBuildTest(Stand):
+    """Выкат бинаря сверяет /healthz и коммит, а при застрявшем launchd
+    перевзводит агента (DK-903)."""
+    COMMIT = "abc123456789"
+
+    def test_new_version_is_quiet_without_reload(self):
+        self.ready()
+        call = Fake()
+        seq = SeqFetch([version_fetch("старый-коммит"),
+                        version_fetch(self.COMMIT)])
+        logs = []
+        found = dashboard.after_build(self.COMMIT, home=self.home,
+                                      machine=self.home, call=call, fetch=seq,
+                                      sleep=lambda _: None, timeout=1,
+                                      log=logs.append)
+        self.assertEqual(found, [])
+        self.assertEqual(logs, [])
+        self.assertEqual(call.calls, [])
+
+    def test_stuck_agent_is_revived(self):
+        self.ready()
+        call = Fake()
+        seq = SeqFetch([OSError("connection refused"),
+                        version_fetch(self.COMMIT)])
+        logs = []
+        found = dashboard.after_build(self.COMMIT, home=self.home,
+                                      machine=self.home, call=call, fetch=seq,
+                                      sleep=lambda _: None, timeout=0,
+                                      log=logs.append)
+        self.assertEqual(found, [], found)
+        self.assertEqual(len(logs), 1, logs)
+        self.assertIn("перевзведён", logs[0])
+        self.assertTrue(call.argv_with("bootstrap"), call.calls)
+
+    def test_failed_revival_is_a_finding(self):
+        self.ready()
+        call = Fake()
+        logs = []
+        found = dashboard.after_build(self.COMMIT, home=self.home,
+                                      machine=self.home, call=call,
+                                      fetch=dead_fetch, sleep=lambda _: None,
+                                      timeout=0, log=logs.append)
+        self.assertEqual(len(found), 1, found)
+        self.assertIn("всё ещё не отвечает", found[0])
+        self.assertEqual(logs, [])
+        self.assertTrue(call.argv_with("bootstrap"), call.calls)
+
+    def test_config_errors_are_not_a_build_failure(self):
+        self.ready()
+        call = Fake()
+
+        def errs(port):
+            return json.dumps({"ok": True, "errors": ["нет строки root"]})
+        found = dashboard.after_build(self.COMMIT, home=self.home,
+                                      machine=self.home, call=call, fetch=errs,
+                                      sleep=lambda _: None, timeout=0)
+        self.assertEqual(found, [], found)
+        self.assertEqual(call.calls, [])
+
+    def test_without_dashboard_agent_is_silent(self):
+        call = Fake()
+        found = dashboard.after_build(self.COMMIT, home=self.home,
+                                      machine=self.home, call=call,
+                                      fetch=dead_fetch)
+        self.assertEqual(found, [])
+        self.assertEqual(call.calls, [])
+
+    def test_foreign_home_leaves_launchd_alone(self):
+        self.ready()
+        call = Fake()
+        found = dashboard.after_build(self.COMMIT, home=self.home,
+                                      machine=self.dir / "machine-home",
+                                      call=call, fetch=dead_fetch)
+        self.assertEqual(found, [])
+        self.assertEqual(call.calls, [])
 
 
 if __name__ == "__main__":

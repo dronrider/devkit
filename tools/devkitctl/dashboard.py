@@ -34,6 +34,12 @@ LOG = "~/.devkit/dashboard.log"
 CONF = "~/.devkit/dashboard.local"
 DEFAULT_PORT = 7112
 HEALTHZ_TIMEOUT = 3
+# Сколько ждать живой /healthz после взвода агента или выката бинаря и как
+# часто спрашивать. Обычный подъём занимает секунду, запас покрывает
+# неторопливый старт на нагруженной машине.
+HEALTH_POLL = 0.2
+HEALTH_WAIT = 6.0
+BUILD_WAIT = 8.0
 # Ждём секрет входа, который кладёт сам `serve` при первом старте: launchd
 # поднимает процесс не мгновенно, и без этого ожидания первый прогон
 # devkitctl update/doctor --fix чаще всего не застал бы токен готовым.
@@ -302,31 +308,160 @@ def fetch_healthz(port):
         return resp.read().decode("utf-8", "replace")
 
 
-def probe(home, fetch=None):
-    """Находка по живости поднятого дашборда, пустая строка если всё отвечает.
+def healthz_state(home, fetch=None):
+    """Состояние /healthz дашборда: `ok`, `dead`, `foreign` либо `config`.
 
-    Ошибки конфига из /healthz тоже находка: сервер с пустым списком корней
-    честно работает, но доску не покажет, и молчать об этом нельзя."""
+    Отдельный вид нужен не для красоты: молчащий порт и чужой сервер на нём
+    лечатся перевзводом агента, а ошибки конфига перевзводом не лечатся, и
+    путать их нельзя. Возврат это (вид, строка находки, разобранный ответ)."""
     fetch = fetch_healthz if fetch is None else fetch
     port = conf_port(home)
     log = home_path(home, LOG)
     try:
         body = fetch(port)
     except Exception as e:
-        return ("дашборд поднят, но /healthz на порту %d не отвечает (%s): "
-                "смотреть журнал %s" % (port, e, log))
+        return ("dead", "дашборд поднят, но /healthz на порту %d не отвечает (%s): "
+                "смотреть журнал %s" % (port, e, log), {})
     try:
-        errors = json.loads(body).get("errors") or []
+        data = json.loads(body)
     except ValueError:
-        return "дашборд отвечает на порту %d не своим /healthz: %.80s" % (port, body)
+        return ("foreign", "дашборд отвечает на порту %d не своим /healthz: %.80s"
+                % (port, body), {})
+    if not isinstance(data, dict):
+        return ("foreign", "дашборд отвечает на порту %d не своим /healthz: %.80s"
+                % (port, body), {})
+    errors = data.get("errors") or []
     if errors:
-        return "в /healthz дашборда ошибки конфига: %s" % "; ".join(str(e) for e in errors)
-    return ""
+        return ("config", "в /healthz дашборда ошибки конфига: %s"
+                % "; ".join(str(e) for e in errors), data)
+    return "ok", "", data
+
+
+def probe(home, fetch=None):
+    """Находка по живости поднятого дашборда, пустая строка если всё отвечает.
+
+    Ошибки конфига из /healthz тоже находка: сервер с пустым списком корней
+    честно работает, но доску не покажет, и молчать об этом нельзя."""
+    kind, detail, _ = healthz_state(home, fetch)
+    return "" if kind == "ok" else detail
+
+
+def _version_matches(data, commit):
+    """Версия из /healthz несёт коммит бинаря: после выката ждём именно свой."""
+    if not commit:
+        return True
+    version = str(data.get("version") or "")
+    return commit[:12] in version
+
+
+def wait_healthy(home, fetch=None, commit="", timeout=None, poll=HEALTH_POLL,
+                 sleep=None):
+    """Дождаться живого /healthz, а с закреплённым коммитом ещё и нового
+    бинаря. Возврат: (готово ли, вид, строка находки, ответ). Отказ конфига
+    не ждём: он не проходит сам и перевзводом агента не лечится."""
+    timeout = HEALTH_WAIT if timeout is None else timeout
+    sleep = time.sleep if sleep is None else sleep
+    deadline = time.monotonic() + timeout
+    while True:
+        kind, detail, data = healthz_state(home, fetch)
+        if kind == "ok" and _version_matches(data, commit):
+            return True, kind, detail, data
+        if kind == "config" or time.monotonic() >= deadline:
+            return False, kind, detail, data
+        sleep(poll)
+
+
+def _reload_for_health(home, plist, why, fetch=None, call=None, sleep=None,
+                       timeout=None, commit=""):
+    """Перевзвести агента после отказа /healthz и дождаться ответа. Возврат
+    (готово ли, строка находки, последний вид, последний ответ)."""
+    err = reload_agent(plist, call)
+    if err:
+        return (False, "%s; launchd не взял агента дашборда %s: %s"
+                % (why, plist, err), "reload", {})
+    ok, kind, detail, data = wait_healthy(home, fetch=fetch, commit=commit,
+                                          sleep=sleep, timeout=timeout)
+    if ok:
+        return True, "", kind, data
+    if kind == "ok":
+        detail = "дашборд отвечает старой версией: %s" % (
+            str(data.get("version") or "без версии"))
+    if detail == why:
+        detail = "/healthz всё ещё не отвечает"
+    return False, "%s; агент дашборда перевзведён, но %s" % (why, detail), kind, data
+
+
+def watchdog(home=None, platform=None, call=None, fetch=None, sleep=None,
+             timeout=None, machine=None):
+    """Сторож подъёма дашборда для тика `devkitctl watch`.
+
+    Launchd после замены бинаря умеет застрять в spawn failed и сам агента не
+    поднимает; тогда /healthz молчит, а дашборд пропадает на часы. Тик
+    спрашивает /healthz и, если порт молчит или отвечает чужой сервер,
+    перевзводит агента из готового plist. Ошибки конфига и здоровый сервер не
+    трогаются. Возврат это строки для журнала тика, пустой список значит
+    делать было нечего."""
+    home = default_home() if home is None else home
+    platform = sys.platform if platform is None else platform
+    if platform != "darwin":
+        return []
+    if not launchd.own_home(home, machine):
+        return []
+    plist = home_path(home, PLIST)
+    # Дашбордом на этой машине не пользуются либо он ещё ни разу не стартовал:
+    # сторожить нечего, plist и токен заводит доктор.
+    if not plist.exists() or not _read_token(home):
+        return []
+    kind, detail, _ = healthz_state(home, fetch)
+    if kind not in ("dead", "foreign"):
+        return []
+    ok, line, _, _ = _reload_for_health(home, plist, detail, fetch=fetch,
+                                        call=call, sleep=sleep, timeout=timeout)
+    if ok:
+        return ["%s; агент дашборда перевзведён, /healthz снова отвечает" % detail]
+    return [line]
+
+
+def after_build(commit, home=None, platform=None, call=None, fetch=None,
+                sleep=None, timeout=None, machine=None, log=None):
+    """Проверка дашборда сразу после выката бинарей.
+
+    Выкат заменяет бинарь в PATH, и запущенный демон должен заметить замену
+    иноды, выйти и подняться новым. Если launchd подъём не сделал либо демон
+    отвечает старой версией, агент перевзводится тем же способом, что починил
+    DK-903. Возврат это находки (пустой список значит всё в порядке), а
+    удачный перевзвод пишется строкой в log."""
+    home = default_home() if home is None else home
+    platform = sys.platform if platform is None else platform
+    if platform != "darwin":
+        return []
+    if not launchd.own_home(home, machine):
+        return []
+    plist = home_path(home, PLIST)
+    if not plist.exists() or not _read_token(home):
+        return []
+    timeout = BUILD_WAIT if timeout is None else timeout
+    ok, kind, detail, data = wait_healthy(home, fetch=fetch, commit=commit,
+                                          sleep=sleep, timeout=timeout)
+    if ok:
+        return []
+    if kind == "config":
+        return []
+    why = detail or "дашборд после выката не поднялся на новый коммит"
+    ok, line, _, data = _reload_for_health(home, plist, why, fetch=fetch,
+                                           call=call, sleep=sleep, timeout=timeout,
+                                           commit=commit)
+    if ok:
+        if log is not None:
+            log("дашборд: %s; агент перевзведён, /healthz отвечает %s"
+                % (why, str(data.get("version") or "без версии")))
+        return []
+    return [line]
 
 
 def check(fix=False, main=None, from_main=True, home=None, platform=None,
           call=None, which=None, fetch=None, machine=None, waiter=None,
-          tty=None, agent=None):
+          tty=None, agent=None, sleep=None, health_timeout=None):
     """Носитель дашборда в машинном контуре доктора.
 
     Хоть plist и показывает на бинарь из PATH, а не на чекаут, класть его с
@@ -421,12 +556,23 @@ def check(fix=False, main=None, from_main=True, home=None, platform=None,
     # больше не доказательство старта), стучаться некуда и не в какой порт.
     if not _read_token(home):
         return [], []
-    bad = probe(home, fetch)
-    if bad:
-        return [bad], []
-    if not fix:
-        return [], []
-    # На обновлениях, когда чинить уже нечего, доктор всё равно печатает
-    # адрес входа одной строкой: новичок, вставивший строку из CONNECT.md
-    # заново, должен увидеть его и без свежей установки.
-    return [], [login_line(home, had_token, waiter, tty, agent)]
+    kind, detail, _ = healthz_state(home, fetch)
+    if kind == "ok":
+        if not fix:
+            return [], []
+        # На обновлениях, когда чинить уже нечего, доктор всё равно печатает
+        # адрес входа одной строкой: новичок, вставивший строку из CONNECT.md
+        # заново, должен увидеть его и без свежей установки.
+        return [], [login_line(home, had_token, waiter, tty, agent)]
+    if kind == "config" or not fix:
+        return [detail], []
+    # Агент числится поднятым, а /healthz молчит либо отвечает чужой сервер:
+    # ровно так launchd застревает после замены бинаря выкатом (DK-903).
+    # Перевзвод из своего plist лечит это без ручного launchctl.
+    ok, line, _, _ = _reload_for_health(home, plist, detail, fetch=fetch,
+                                        call=call, sleep=sleep,
+                                        timeout=health_timeout)
+    if not ok:
+        return [line], []
+    return [], ["дашборд перевзведён launchd-агентом %s после отказа /healthz; %s"
+                % (LABEL, login_line(home, had_token, waiter, tty, agent))]

@@ -647,7 +647,7 @@ func (s *server) handleDraftGroom(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if err := draftmeta.GuardRecord(found.Path, id); err != nil {
+	if err := guardRecord(found.Path, id); err != nil {
 		writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
 		return
 	}
@@ -684,7 +684,7 @@ func (s *server) handleDraftGroom(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		defer lock.Close()
-		if err := draftmeta.GuardRecord(found.Path, id); err != nil {
+		if err := guardRecord(found.Path, id); err != nil {
 			writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
 			return
 		}

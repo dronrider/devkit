@@ -162,10 +162,10 @@ class OpencodeGoProfileTest(unittest.TestCase):
             self.assertTrue(str(path).startswith("/подписка/"),
                             "путь [%s] %s ушёл мимо машинного каталога: %s" % (section, key, path))
 
-    def test_ladder_is_two_deepseek(self):
-        # Подписка отдаёт лёгкую flash и тяжёлую pro: нижние ярусы идёт flash,
-        # верхние pro, и повторение значения это две модели, а не забытое.
-        for tier, want in (("mini", "deepseek-v4.1-flash"), ("base", "deepseek-v4.1-flash"),
+    def test_ladder_is_free_mini_and_paid_deepseek(self):
+        # mini идёт на бесплатной iceman-contributor-free, base на платной flash,
+        # pro и max на pro: повторение значения это две модели, а не забытое.
+        for tier, want in (("mini", "iceman-contributor-free"), ("base", "deepseek-v4.1-flash"),
                            ("pro", "deepseek-v4-pro"), ("max", "deepseek-v4-pro")):
             self.assertEqual(self.prof.str_of("delegate", "map_" + tier), want,
                              "ярус %s маппится не в модель каталога подписки" % tier)

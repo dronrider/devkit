@@ -168,9 +168,9 @@ func TestProfileCodex(t *testing.T) {
 }
 
 // TestProfileOpencodeGo: профиль подписки opencode GO назван без предупреждений,
-// машинные пути считает от {home}, лестницу собирает из двух моделей deepseek,
-// а квоту оставляет пустой: съёмщика остатка у подписки нет, и выдуманного
-// профиль не называет.
+// машинные пути считает от {home}, mini идёт на бесплатной iceman-contributor-free,
+// base, pro и max остаются на платных deepseek, а квоту профиль оставляет пустой:
+// съёмщика остатка у подписки нет, и выдуманного профиль не называет.
 func TestProfileOpencodeGo(t *testing.T) {
 	p, err := loadProfile(filepath.Join("..", "..", "kit", "harness"), "opencode-go")
 	if err != nil {
@@ -185,7 +185,7 @@ func TestProfileOpencodeGo(t *testing.T) {
 		{"rules", "global_file", "{home}/CLAUDE.md"},
 		{"delegate", "mode", "cli"},
 		{"delegate", "agents_dir", "{home}/agents"},
-		{"delegate", "map_mini", "deepseek-v4.1-flash"},
+		{"delegate", "map_mini", "iceman-contributor-free"},
 		{"delegate", "map_base", "deepseek-v4.1-flash"},
 		{"delegate", "map_pro", "deepseek-v4-pro"},
 		{"delegate", "map_max", "deepseek-v4-pro"},

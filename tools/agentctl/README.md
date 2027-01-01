@@ -1466,19 +1466,31 @@ Base URL и токен devkit не держит вовсе: их клиент в
 что у второй подписки. Клиент это Claude Code на собственном каталоге
 конфигурации, служба это inference OpenCode Go с Anthropic-совместимым API.
 Адрес подписки берётся из официальной документации OpenCode,
-`https://opencode.ai/inference/go/anthropic`.
+`https://opencode.ai/inference/go/anthropic`. Каталог, цены и условия
+free-моделей описаны в [документации Go](https://opencode.ai/docs/go/).
 
 - `[detect]` пуст. Изнутри сессии подписка от первой переменными неотличима,
   детект дал бы неоднозначное совпадение;
-- лестница собирается из двух моделей deepseek. Уровни mini и base идут на
-  `deepseek-v4.1-flash`, уровни pro и max на `deepseek-v4-pro`;
+- лестница собирается из бесплатной `iceman-contributor-free` на mini и двух
+  платных моделей deepseek: base идёт на `deepseek-v4.1-flash`, pro и max на
+  `deepseek-v4-pro`. Free-модель бесплатна на ограниченное время
+  (Free/Unlimited в каталоге), обучается на данных запроса и ZDR не даёт.
+  Она отвечает только при включённом в рабочем пространстве Go разрешении
+  «Allow paid endpoints that train on request data» в `Settings -> Privacy`,
+  без него шлюз возвращает 400. Вторая free-модель каталога `beam-free` в
+  стране пользователя отвечает 403 «not available in your country» и в
+  лестницу не входит. `auto` у `opencode-go` выключен, поэтому на free-модель
+  не опираются автоматические назначения и бюджет;
 - `[quota]` пуста, и это не забытое. Съёмщика остатка у подписки нет, выдуманный
   скрипт обещал бы снимок, которого нечем снимать. Корректор для подписки
   выключен, её квота не меряется ни в чужих сессиях, ни в панели.
 
 В Console создайте личный API-ключ из workspace с подпиской Go. Для ключа
 нужно разрешение `Restricted -> Models: Request`. Для DeepSeek в
-`Settings -> Privacy -> Regions` разрешите `Global`. Подробности в
+`Settings -> Privacy -> Regions` разрешите `Global`. Для бесплатной
+`iceman-contributor-free` в `Settings -> Privacy` включите «Allow paid
+endpoints that train on request data»: она обучается на данных запроса и ZDR
+не даёт, без этого запросы к ней отвечают 400. Подробности в
 [документации OpenCode](https://opencode.ai/v2/docs/console/api#restricted-keys).
 
 В `enabled` файла `~/.devkit/harness.local` добавьте `opencode-go`, сохранив
@@ -1488,7 +1500,7 @@ Base URL и токен devkit не держит вовсе: их клиент в
 [opencode-go]
 home = "~/.devkit/claude-opencode-go"
 env = ["CLAUDE_CONFIG_DIR={home}"]
-mini = "deepseek-v4.1-flash"
+mini = "iceman-contributor-free"
 base = "deepseek-v4.1-flash"
 pro = "deepseek-v4-pro"
 max = "deepseek-v4-pro"
@@ -1529,8 +1541,9 @@ PY
 команда раскладывает из машинного слоя. Первый интерактивный запуск
 `agentctl exec --harness opencode-go -- claude` может показать выбор темы
 и информационный экран безопасности. Завершите начальную настройку, после
-этого в списке моделей дашборда доступны обе модели OpenCode Go.
-Проверьте ответ Flash, смену подписки и продолжение того же разговора.
+этого в списке моделей дашборда доступны модели OpenCode Go: бесплатная
+`iceman-contributor-free` на mini и платные Flash и Pro. Проверьте ответ
+Flash, free-модели, смену подписки и продолжение того же разговора.
 
 Формат истории, хуки и запуск головы остаются форматом Claude Code.
 Публичного съёмщика остатка Go в профиле нет; оставшийся бюджет смотрят
